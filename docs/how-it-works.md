@@ -92,7 +92,8 @@ command on the runner, directly and with no shell. With `install` only, the run 
 
 kind is part of the rollproof binary, as a Go library. It creates the nodes of the test cluster:
 one control-plane node and `cluster.workers` worker nodes, three by default. The container engine
-runs the nodes as containers on one machine.
+runs the nodes as containers on one machine. The old pods and the new pods both run on these
+nodes, and the Service reaches each of them there.
 
 rollproof sets one kernel value in each node: how long the kernel keeps an attempt to connect that
 had no answer. Linux keeps it for 120 s, and rollproof sets it to 5 s. Without it, a few attempts
