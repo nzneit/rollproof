@@ -84,9 +84,10 @@ With Helm, rollproof runs `helm upgrade --install` for the install, `helm upgrad
 and `helm rollback` for the rollback. It gives each command `--timeout` with the value of
 `limits.timeout`, and the flags that name the test cluster. It gives the deploy `--reset-values`.
 Helm then renders the candidate from its own chart and its own `values` alone. rollproof gives Helm
-no `--wait` and no `--atomic`, so Helm returns before the rollout is complete. With the commands
-driver, you name your own commands: `install`, `deploy` and `rollback`. rollproof starts each
-command on the runner, directly and with no shell. With `install` only, the run is a restart.
+no `--wait` and no flag that rolls a failed upgrade back. Helm therefore returns before the rollout
+is complete. With the commands driver, you name your own commands: `install`, `deploy` and
+`rollback`. rollproof starts each command on the runner, directly and with no shell. With
+`install` only, the run is a restart.
 
 ### kind and the container engine
 
