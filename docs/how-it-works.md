@@ -68,8 +68,9 @@ the old pods take to stop. That replacement is the example in each part below.
 
 Kubernetes replaces the pods. The controller of the workload starts the new pods and deletes the
 old pods. When an old pod starts to stop, the nodes stop sending new connections to it. In the test
-cluster, this takes about a second. When the controller deletes an old pod, its process receives
-SIGTERM. A process that ignores SIGTERM is gone only after the grace period of the pod.
+cluster, this takes about a second. A reading of the cluster's settings gives that figure. No run
+has timed it. When the controller deletes an old pod, its process receives SIGTERM. A process that
+ignores SIGTERM is gone only after the grace period of the pod.
 
 ### The workload
 
@@ -204,9 +205,10 @@ a missing file, or one that is not final, as not verified.
 Every pass ends with the list "not exercised". Its nine lines are these, each with its reason.
 
 - **The delay before a larger cluster stops routing to a stopping pod.** The test cluster applies
-  the change within about a second. A production cluster can take longer, and an ingress
-  controller or a cloud load balancer learns of the change on a path of its own. A pod that stops
-  sooner than its real cluster stops routing to it refuses connections there and passes here.
+  the change within about a second. No run has timed that figure (section 3). A production cluster
+  can take longer, and an ingress controller or a cloud load balancer learns of the change on a
+  path of its own. A pod that stops sooner than its real cluster stops routing to it refuses
+  connections there and passes here.
 - **Connections held open, and requests in flight on a pod after new connections left it.** The
   built-in probe opens a new connection for every request.
 - **The path through an ingress, a load balancer or a mesh.** The built-in probe enters at the
