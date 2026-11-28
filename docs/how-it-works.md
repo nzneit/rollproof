@@ -99,10 +99,10 @@ nodes, and the Service reaches each of them there.
 rollproof sets one kernel value in each node: how long the kernel keeps an attempt to connect that
 had no answer. Linux keeps it for 120 s, and rollproof sets it to 5 s. Without it, a few attempts
 of the built-in probe's start stay in the node. A later request from the same source port then
-times out, up to 120 s later. That would fail a release that did nothing wrong. With 5 s, the
-attempts are gone inside the install window, at the default `limits.settle`. The test cluster
-therefore differs from a node with the kernel's default. rollproof does not show a failure that
-the default causes.
+times out, up to 120 s later. That would keep a run from passing, though the release did nothing
+wrong. With 5 s, the attempts are gone inside the install window, at the default `limits.settle`.
+The test cluster therefore differs from a node with the kernel's default. rollproof does not show
+a failure that the default causes.
 
 ### The probe
 
