@@ -43,7 +43,7 @@ The windows of one run:
 set up     cluster, namespaces, registry, images, charts, setup commands
 install    previous release, wait until ready
 probe on   : install window | steady | deploy and settle | roll back and settle |
-              failures      | failures judged from here on                       |
+              failures      | failures judged from here on                      |
               counted, not judged
 verdict    report, evidence, exit code
 ```
