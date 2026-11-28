@@ -61,8 +61,8 @@ failures can begin after a rollout reports that it is complete.
 rollproof does not drain the old pods. Kubernetes replaces the pods, and the workload drains its
 own process. In a restart, rollproof changes the pod template annotation that `kubectl rollout
 restart` changes. In a deploy and a rollback, Helm or your commands make the change. rollproof
-watches the pods while the built-in probe sends requests to the Service. It also measures how long
-the old pods take to stop. That replacement is the example in each part below.
+watches the pods while the built-in probe sends requests to the workload. It also measures how
+long the old pods take to stop. That replacement is the example in each part below.
 
 ### Kubernetes
 
@@ -105,8 +105,8 @@ the default causes.
 
 ### The probe
 
-The built-in probe sends HTTP GET requests to the Service, 200 each second by default. It runs as
-a pod on the control-plane node. It opens a new connection for every request. It sees a new pod
+The built-in probe sends HTTP GET requests to its target, 200 each second by default. It runs as a
+pod on the control-plane node. It opens a new connection for every request. It sees a new pod
 that gets traffic before it can serve. It also sees an old pod that stops while the cluster still
 routes to it. It does not see a connection that a client keeps open. It does not see a request in
 flight on a pod after the new connections have left it. An old pod that serves for 5 s after SIGTERM
