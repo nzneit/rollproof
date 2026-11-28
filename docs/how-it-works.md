@@ -128,9 +128,9 @@ last one. rollproof then keeps the window open for `limits.settle`. The settle t
 quiet. A pod created or deleted in it puts the transition back in progress. A change of the spec
 of a watched workload does the same. The settle time then starts again.
 
-rollproof fails the run when the probe reported a failure in the window. It does the same for the
-rollback, which runs only when the deploy passes. The report names the pods that were stopping or
-starting at the first failure. It gives the quickest stop of each watched workload.
+rollproof fails the run when the probe reported a failure in a transition's window. It does the
+same for the rollback, which runs only when the deploy passes. The report names the pods that were
+stopping or starting at the first failure. It gives the quickest stop of each watched workload.
 
 ## 4. When a run passes, fails, or is not verified
 
