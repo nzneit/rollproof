@@ -1,8 +1,8 @@
 # How rollproof works
 
 This page is for a team that deploys to Kubernetes. It describes what rollproof does, what a pass
-shows, and what a pass does not show. It gives no instructions for installation or configuration:
-section 8 says where to read those.
+shows, and what a pass does not show. It is not a guide to installation or configuration. Section 8
+says where to read about them.
 
 ## 1. What the tool does
 
