@@ -201,24 +201,31 @@ a missing file, or one that is not final, as not verified.
 
 ## 6. What a pass does not show
 
-Every pass ends with the list "not exercised". Its main lines are these.
+Every pass ends with the list "not exercised". Its nine lines are these, each with its reason.
 
-- **The test cluster is small.** Its nodes stop sending new connections to a stopping pod within
-  about a second. A production cluster can take longer. A pod that stops before its real cluster
-  stops routing to it refuses connections there. It passes in the test cluster.
-- **The built-in probe opens a new connection for every request.** It does not see a connection
-  that a client kept open. It does not see a request still in flight on a pod after the new
-  connections left it.
-- **The nodes are containers on one machine.** There is no real network between them, no real node
-  capacity and no cloud load balancer.
-- **The probe enters at the Service, from one node with no zone.** The run does not exercise the
-  path through an ingress, a load balancer or a mesh. Routing that depends on where the client is
-  does not show.
-- **Other lines of the list.** The run does not exercise latency below the timeout, data
-  migrations, a node drain, or storage that attaches to one node at a time.
+- **The delay before a larger cluster stops routing to a stopping pod.** The test cluster applies
+  the change within about a second. A production cluster can take longer, and an ingress
+  controller or a cloud load balancer learns of the change on a path of its own. A pod that stops
+  sooner than its real cluster stops routing to it refuses connections there and passes here.
+- **Connections held open, and requests in flight on a pod after new connections left it.** The
+  built-in probe opens a new connection for every request.
+- **The path through an ingress, a load balancer or a mesh.** The built-in probe enters at the
+  Service. Those components learn of a pod change on a path of their own. The test cluster has no
+  cloud load balancer.
+- **Routing that depends on where the client is.** The probe runs on one node, which has no zone.
+- **Capacity while pods are down, and autoscaling.** The probe's load needs no capacity, and an
+  autoscaler has no metrics here. The nodes are containers on one machine, with no real network
+  between them and no real node capacity.
+- **Storage that attaches to one node at a time.** A volume here is a folder on a node, and a new
+  pod shares it.
+- **Latency below the timeout.** A request that answers inside `probe.http.timeout` is a pass. The
+  slowest one is reported.
+- **Data migrations.** rollproof runs none and checks none.
+- **A node drain.** A drain evicts pods under a disruption budget, and a rolling update is not
+  limited by one. A node drain is another transition.
 
-With a custom probe, the lines on held connections, on the ingress path and on latency leave the
-list. One line stands in their place: "whatever the custom probe does not check".
+With a custom probe, the second, the third and the seventh lines leave the list. One line stands
+in their place: "whatever the custom probe does not check".
 
 A chart may need values of its own for the test. The pass then covers the manifests with those
 values. A run with a deploy and no rollback does not exercise the candidate's shutdown, nor the
