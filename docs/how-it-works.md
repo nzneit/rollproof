@@ -195,8 +195,8 @@ that ran. It says whether the built-in probe reaches the workload, how many pods
 and the quickest stop. For one pod, rollproof notes when it first saw the deletion and when the
 pod was gone. The quickest stop is the shortest of these times for the workload. Only pods that
 are ready when rollproof first sees their deletion count. It is an upper bound. That pod served
-for at most this long after SIGTERM. The time includes the kubelet's clean-up. A small figure is a
-warning for a larger cluster. A large figure proves nothing.
+for at most this long after it was told to stop. The time includes the kubelet's clean-up. A small
+figure is a warning for a larger cluster. A large figure proves nothing.
 
 **`result.json`.** It holds the same facts for a program. rollproof writes a first file. It says
 `not-verified` and that the run did not finish. rollproof replaces it when the verdict exists. Treat
