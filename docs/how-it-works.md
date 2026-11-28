@@ -208,8 +208,8 @@ Every pass ends with the list "not exercised". Its nine lines are these, each wi
 
 - **The delay before a larger cluster stops routing to a stopping pod.** The test cluster applies
   the change within about a second. No run has timed that figure (section 3). A production cluster
-  can take longer, and an ingress controller or a cloud load balancer learns of the change on a
-  path of its own. A pod that stops sooner than its real cluster stops routing to it refuses
+  can take longer. An ingress controller or a cloud load balancer learns of the change on a path
+  of its own. A pod that stops sooner than its real cluster stops routing to it refuses
   connections there and passes here.
 - **Connections held open, and requests in flight on a pod after new connections left it.** The
   built-in probe opens a new connection for every request.
