@@ -1,0 +1,25 @@
+# The first run of the README: the chart and the two images of the project's own test suite.
+# Every path is relative to this file (design, section 8, "Paths").
+version: 1                  # required
+images:                     # images that are in the container engine and not in a registry yet
+  previous:  { local: rollproof-fixture:previous }
+  candidate: { local: rollproof-fixture:candidate }
+deploy:
+  namespace: orders        # where the release goes, and what the tool watches
+  helm:
+    release: orders        # the tool installs previous, upgrades to candidate and rolls back
+    previous:
+      chart: ../../fixtures/chart
+      values:              # the chart requires image.repository and image.digest
+        - image:
+            repository: "${images.previous.repository}"
+            digest: "${images.previous.digest}"
+    candidate:
+      chart: ../../fixtures/chart
+      values:
+        - image:
+            repository: "${images.candidate.repository}"
+            digest: "${images.candidate.digest}"
+probe:
+  http:                    # the built-in probe sends HTTP GET requests, from inside the cluster
+    url: http://orders.orders.svc/work?ms=20
