@@ -1,0 +1,47 @@
+# How rollproof is tested
+
+This page is for a reader who will change the tool and run its tests. The README's first run needs none of it.
+
+## 1. Status
+
+This page is written from section 12 ("How the project tests itself") and section 13 ("Layout, incubation and graduation") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. Where the page and the design differ, the design wins.
+
+The README says what has run, and on which engines.
+
+## 2. The suite
+
+A row is a fixture of the design's section 12, and a step is one of its build order (section 13); the tests' comments name both.
+
+Every fixture of the design's section 12 gives its expected verdict under Helm 3.22.1 and Helm 4.3.2, and the first fixture also on `kindest/node:v1.34.11`, in one run of the suite on 2026-11-19 and 2026-11-20.
+
+To run the suite: `go run ./hack/fetchhelm` fetches under `.tools/` the Helm binaries and, for linux/amd64 only, kubectl 1.37.0, which the suite needs; the suite's first run pulls busybox 1.37.0 by its digest into `.tools/`; `go test -tags e2e -p 1 ./e2e/ -timeout 360m` runs every row under both Helm majors, in about two and a half hours on a workstation.
+
+The variable `ROLLPROOF_E2E_HELM` set to `3` or `4` runs one major, as in `env ROLLPROOF_E2E_HELM=4 go test -tags e2e -p 1 ./e2e/ -timeout 180m`; not set, it runs both.
+
+The fourteenth row's control runs under Helm 3 either way.
+
+On nerdctl, put `env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0` before the command.
+
+## 3. The mirror job
+
+The mirror job, `go test -tags mirror -p 1 ./e2e/ -run TestMirror -v -timeout 60m` (with `env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0` before it on nerdctl), runs the first fixture through a mirror that needs a login, sits under a path and serves TLS from a private authority, with the nodes' route to public registries cut, and then a run whose candidate the mirror lacks.
+
+## 4. The workflows
+
+The workflows are in `.github/workflows/`, and all but the unit tests start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-proofs.yml` runs the proofs that need a hosted runner.
+
+`rollproof-unit.yml` runs the unit tests on every pull request.
+
+## 5. The configuration's keys
+
+Every key of version 1 is built: `registries` and `as` in `images` came with step 5.
+
+## 6. The unit tests
+
+Run the unit tests with `go test ./...`.
+
+## 7. The proofs and the plans
+
+`docs/proofs/` holds the proofs. A proof settles an open point of section 14 of the design before code rests on it. Its program is under `proofs/`, in the module `rollproof-proofs`, and runs from that folder; its record is under `docs/proofs/`, and `docs/proofs/README.md` lists each record with what the plan assumed and whether it held.
+
+`docs/plans/` holds the implementation plans, each in a folder or a file named for a date. The design's ["Build order"](specs/2026-11-13-rollproof-design.md#build-order) (section 13) says which steps each plan built.
