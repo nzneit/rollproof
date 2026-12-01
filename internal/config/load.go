@@ -252,6 +252,8 @@ func walk(n *yaml.Node, path string, visit func(path string, key, value *yaml.No
 			visit(p, nil, v)
 			walk(v, p, visit)
 		}
+	default:
+		// A scalar, an alias or a kind that yaml adds later: walk visits nothing under it.
 	}
 }
 

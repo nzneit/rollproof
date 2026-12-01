@@ -131,6 +131,9 @@ func fillValue(v reflect.Value, s string, moment time.Time) {
 		for _, f := range v.Fields() {
 			fillValue(f, s, moment)
 		}
+	default:
+		// Any other kind, one that reflect adds later included, is left as it is: nothing in it
+		// is filled.
 	}
 }
 
@@ -167,6 +170,9 @@ func stillHolding(v reflect.Value, s, path string, out *[]string) {
 		if v.String() == s {
 			*out = append(*out, path)
 		}
+	default:
+		// Any other kind, a map and one that reflect adds later included, is not walked: no
+		// path in it is appended.
 	}
 }
 
@@ -310,6 +316,8 @@ func noSharedMemory(t *testing.T, path string, got, want reflect.Value) {
 		for i := 0; i < got.NumField(); i++ {
 			noSharedMemory(t, path+"."+got.Type().Field(i).Name, got.Field(i), want.Field(i))
 		}
+	default:
+		// Any other kind, a string and one that reflect adds later included, is not checked.
 	}
 }
 

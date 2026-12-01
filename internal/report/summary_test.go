@@ -200,6 +200,9 @@ func plantedValue(v reflect.Value, s string) reflect.Value {
 			out.Field(i).Set(plantedValue(v.Field(i), s))
 		}
 		return out
+	default:
+		// Any other kind, one that reflect adds later included, falls to the return below: v is
+		// returned as it is, with nothing planted in it.
 	}
 	return v
 }

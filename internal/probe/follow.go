@@ -257,6 +257,8 @@ func (f *follower) take(s *stream, line, asCame string) {
 		f.emit(Event{Fault: &verdict.Condition{Code: verdict.ProbeLineInvalid, At: ts, Text: l.Fault}, FailedCheck: l.FailedCheck})
 	case JSONText:
 		f.jsonText.Add(1)
+	case Text:
+		// Log text is no event: it was written to raw and counted above.
 	}
 }
 

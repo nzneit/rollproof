@@ -75,6 +75,9 @@ func masked(v reflect.Value, m *mask.Masker) reflect.Value {
 			out.Field(i).Set(masked(v.Field(i), m))
 		}
 		return out
+	default:
+		// Any other kind, one that reflect adds later included, falls to the return below:
+		// v is returned as it is, unmasked.
 	}
 	return v
 }

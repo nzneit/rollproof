@@ -161,6 +161,14 @@ func reasonRecord(reason verdict.Reason, trs []transitionFacts) report.Reason {
 			if t.tr.LastEvent != "" {
 				out.Detail = append(out.Detail, "the last event: "+t.tr.LastEvent)
 			}
+		case verdict.PodUnschedulable, verdict.CommandFailed, verdict.ConfigRejected,
+			verdict.RunnerUnsupported, verdict.ClusterFailed, verdict.ChartFetchFailed,
+			verdict.SetupFailed, verdict.InstallFailed, verdict.NothingWatched,
+			verdict.WorkloadUnsupported, verdict.TargetUnsupported, verdict.ProbeNotStarted,
+			verdict.ProbeExited, verdict.ProbeLineInvalid, verdict.SteadyNotClean,
+			verdict.ProbeSilent, verdict.NoPodReplaced, verdict.RestartFailed,
+			verdict.Interrupted, verdict.InternalError:
+			// The reasons of these codes add no detail lines.
 		}
 	}
 	return out
@@ -338,6 +346,8 @@ func (p probeStop) note() string {
 		return "the run was interrupted while the tool waited for the probe to stop"
 	case stopFailed:
 		return "the tool failed while it stopped the probe"
+	case asked:
+		// No note: its Facts say how the probe stopped.
 	}
 	return ""
 }
