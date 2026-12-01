@@ -55,10 +55,14 @@ func TestCheckReportsEachFault(t *testing.T) {
 		want   func(o options) string // the fault, or its beginning when prefix is set
 		prefix bool
 	}{
-		{"verdict", func(t *testing.T, o *options) { o.verdict = "fail" },
-			func(options) string { return `verdict is "fail"; want "pass"` }, false},
-		{"out", func(t *testing.T, o *options) { o.out = "/elsewhere" },
-			func(o options) string { return `out is "/elsewhere"; want "` + o.wantOut + `"` }, false},
+		{
+			"verdict", func(t *testing.T, o *options) { o.verdict = "fail" },
+			func(options) string { return `verdict is "fail"; want "pass"` }, false,
+		},
+		{
+			"out", func(t *testing.T, o *options) { o.out = "/elsewhere" },
+			func(o options) string { return `out is "/elsewhere"; want "` + o.wantOut + `"` }, false,
+		},
 		{"result.json missing", func(t *testing.T, o *options) {
 			if err := os.Remove(filepath.Join(o.wantOut, "result.json")); err != nil {
 				t.Fatal(err)
@@ -182,8 +186,10 @@ func TestTheCommandsExitCodes(t *testing.T) {
 	// for a call it cannot read, with nothing on stdout in every case.
 	o := wholeRun(t)
 	args := func(verdict string, more ...string) []string {
-		return append([]string{"-verdict", verdict, "-out", o.out, "-want-verdict", "pass",
-			"-want-out", o.wantOut, "-step-files", o.stepFiles}, more...)
+		return append([]string{
+			"-verdict", verdict, "-out", o.out, "-want-verdict", "pass",
+			"-want-out", o.wantOut, "-step-files", o.stepFiles,
+		}, more...)
 	}
 	rows := []struct {
 		name   string

@@ -28,7 +28,8 @@ type HTTPOptions struct {
 // HTTPArgs gives the arguments that make the binary's probe http command run o: what the probe's
 // pod is started with.
 func HTTPArgs(o HTTPOptions) []string {
-	args := []string{"probe", "http",
+	args := []string{
+		"probe", "http",
 		"--url", o.URL,
 		"--rate", strconv.Itoa(o.Rate),
 		"--timeout", o.Timeout.String(),

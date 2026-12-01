@@ -300,8 +300,10 @@ func TestLoadAccepts(t *testing.T) {
 		{"a duration in m", "  timeout: 5m\n", "  timeout: 7m\n", limitsTimeout, 7 * time.Minute},
 		{"one status code", "    expect-status: 200-299\n", "    expect-status: 200\n", expect, [2]int{200, 200}},
 		{"a status range", "    expect-status: 200-299\n", "    expect-status: 200-204\n", expect, [2]int{200, 204}},
-		{"a chart version in quotes", "      version: \"1.4.2\"\n", "      version: \"1.10\"\n",
-			func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10"},
+		{
+			"a chart version in quotes", "      version: \"1.4.2\"\n", "      version: \"1.10\"\n",
+			func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10",
+		},
 		{"one worker", "  workers: 3\n", "  workers: 1\n", func(c *Config) any { return c.Cluster.Workers }, 1},
 		{"rate 1", "    rate: 200\n", "    rate: 1\n", func(c *Config) any { return c.Probe.HTTP.Rate }, 1},
 		{"custom env entries", httpProbe, customProbe(envOK), func(c *Config) any { return c.Probe.Custom.Env }, []EnvVar{

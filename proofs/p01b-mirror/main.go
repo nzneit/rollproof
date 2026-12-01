@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,8 +37,6 @@ import (
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (

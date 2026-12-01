@@ -210,8 +210,10 @@ func (x exit) fault(now func() time.Time) *verdict.Condition {
 	if at.IsZero() {
 		at = now()
 	}
-	return &verdict.Condition{Code: verdict.ProbeExited, At: at,
-		Text: fmt.Sprintf("the probe exited with exit code %d (%s)", x.code, x.reason)}
+	return &verdict.Condition{
+		Code: verdict.ProbeExited, At: at,
+		Text: fmt.Sprintf("the probe exited with exit code %d (%s)", x.code, x.reason),
+	}
 }
 
 // beforeStart is the error of Start for an exit before the first observation.
@@ -219,8 +221,10 @@ func (x exit) beforeStart() verdict.Condition {
 	if x.gone {
 		return verdict.Condition{Code: verdict.ProbeExited, Text: "the probe's pod is gone"}
 	}
-	return verdict.Condition{Code: verdict.ProbeExited,
-		Text: fmt.Sprintf("the probe exited before its first observation, with exit code %d (%s)", x.code, x.reason)}
+	return verdict.Condition{
+		Code: verdict.ProbeExited,
+		Text: fmt.Sprintf("the probe exited before its first observation, with exit code %d (%s)", x.code, x.reason),
+	}
 }
 
 // podStateText is the pod's state for the text of ProbeNotStarted. A pod that was never read is
@@ -442,8 +446,10 @@ func (p *Pod) replace(ctx context.Context, timeout <-chan time.Time) (time.Time,
 	asked := p.o.Now()
 	_, err = p.pods().Create(ctx, podSpec(p.o), metav1.CreateOptions{})
 	if apierrors.IsInvalid(err) || apierrors.IsForbidden(err) || apierrors.IsBadRequest(err) {
-		return asked, verdict.Condition{Code: verdict.ProbeNotStarted,
-			Text: "the API server refused the probe's pod: " + err.Error()}
+		return asked, verdict.Condition{
+			Code: verdict.ProbeNotStarted,
+			Text: "the API server refused the probe's pod: " + err.Error(),
+		}
 	}
 	return asked, err
 }
@@ -457,13 +463,17 @@ func (p *Pod) judgeStart(r *probeRun) error {
 	case r.exitFirst != nil:
 		return r.exitFirst.beforeStart()
 	case !r.firstNoted:
-		return verdict.Condition{Code: verdict.ProbeNotStarted,
-			Text: "no observation within limits.timeout; " + podStateText(r.lastPod, p.o.MirrorNote)}
+		return verdict.Condition{
+			Code: verdict.ProbeNotStarted,
+			Text: "no observation within limits.timeout; " + podStateText(r.lastPod, p.o.MirrorNote),
+		}
 	}
 	r.clock = r.firstRead.Sub(r.first)
 	if r.clock.Abs() > ClockBound {
-		return verdict.Condition{Code: verdict.RunnerUnsupported,
-			Text: fmt.Sprintf("the nodes' clock differs from the runner's by %v", r.clock.Abs())}
+		return verdict.Condition{
+			Code: verdict.RunnerUnsupported,
+			Text: fmt.Sprintf("the nodes' clock differs from the runner's by %v", r.clock.Abs()),
+		}
 	}
 	return nil
 }

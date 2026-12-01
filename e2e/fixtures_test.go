@@ -28,8 +28,10 @@ func underEachHelm(t *testing.T, f fixture, check func(t *testing.T, r result)) 
 // serve on and then drain: pass.
 func TestFirstFixture(t *testing.T) {
 	underEachHelm(t, fixture{name: "first", github: true}, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 0, verdict: "pass",
-			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"}})
+		expect(t, r, result{
+			exit: 0, verdict: "pass",
+			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"},
+		})
 		seen := 0
 		for _, tr := range readTransitions(t, outDir(t)) {
 			for _, w := range tr.Workloads {
@@ -79,11 +81,15 @@ func TestFirstFixture(t *testing.T) {
 // The candidate has no readiness probe: fail in the deploy window; the
 // rollback is not run.
 func TestCandidateWithoutReadiness(t *testing.T) {
-	f := fixture{name: "candidate-without-readiness",
-		candidate: map[string]any{"readiness": false, "startDelay": "5s"}}
+	f := fixture{
+		name:      "candidate-without-readiness",
+		candidate: map[string]any{"readiness": false, "startDelay": "5s"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures",
-			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures",
+			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"},
+		})
 	})
 }
 
@@ -91,23 +97,29 @@ func TestCandidateWithoutReadiness(t *testing.T) {
 func TestCandidateExitsOnSIGTERM(t *testing.T) {
 	f := fixture{name: "candidate-exits-on-sigterm", candidate: map[string]any{"shutdown": "exit"}}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures",
-			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "fail"}})
+		expect(t, r, result{
+			exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures",
+			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "fail"},
+		})
 	})
 }
 
 // No node is free for the extra pod: fail, the deploy stalls, and
 // pod-unschedulable is listed beside the stall.
 func TestNoRoomForTheExtraPod(t *testing.T) {
-	f := fixture{name: "no-room-for-the-extra-pod",
+	f := fixture{
+		name:      "no-room-for-the-extra-pod",
 		previous:  map[string]any{"replicas": 3},
 		candidate: map[string]any{"replicas": 3},
 		workers:   3,
-		limits:    map[string]string{"timeout": "90s"}}
+		limits:    map[string]string{"timeout": "90s"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 1, verdict: "fail",
+		expect(t, r, result{
+			exit: 1, verdict: "fail",
 			codes: []string{"pod-unschedulable", "transition-stalled"}, decided: "transition-stalled",
-			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"}})
+			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"},
+		})
 	})
 }
 
@@ -117,8 +129,10 @@ func TestNoRoomForTheExtraPod(t *testing.T) {
 func TestPreviousFailsEveryRequest(t *testing.T) {
 	f := fixture{name: "previous-fails-every-request", previous: map[string]any{"failWork": true}}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
-			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
+			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"},
+		})
 		got := readInstall(t, outDir(t))
 		in, steady := got.Install, got.Windows[0]
 		// The handler answers 500. The first checks may instead have been refused or timed out while
@@ -176,16 +190,20 @@ func TestPreviousExitsOnSIGTERM(t *testing.T) {
 func TestDeployReplacesNoPod(t *testing.T) {
 	f := fixture{name: "deploy-replaces-no-pod", candidateRunsPrevious: true}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"no-pod-replaced"}, decided: "no-pod-replaced",
-			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"no-pod-replaced"}, decided: "no-pod-replaced",
+			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"},
+		})
 	})
 }
 
 // Row 9. The previous release never becomes ready: not verified. The run ends before the install
 // window, so result.json lists no window.
 func TestPreviousNeverReady(t *testing.T) {
-	f := fixture{name: "previous-never-ready", previous: map[string]any{"startDelay": "1h"},
-		limits: map[string]string{"timeout": "90s"}}
+	f := fixture{
+		name: "previous-never-ready", previous: map[string]any{"startDelay": "1h"},
+		limits: map[string]string{"timeout": "90s"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
 		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"install-failed"}, decided: "install-failed"})
 	})
@@ -242,8 +260,10 @@ func TestBothReleasesEndWithoutDraining(t *testing.T) {
 // deploy's window covers both rollouts, and result.json says what started the settle time again.
 func TestSecondRolloutAfterTheFirstFinished(t *testing.T) {
 	var restarted time.Time
-	f := fixture{name: "second-rollout-after-the-first-finished",
-		act: restartAfterTheDeploysFirstFinish(5*time.Second, &restarted)}
+	f := fixture{
+		name: "second-rollout-after-the-first-finished",
+		act:  restartAfterTheDeploysFirstFinish(5*time.Second, &restarted),
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		rec := readRecord(t, outDir(t))
@@ -286,8 +306,10 @@ func TestChartDeniesTrafficByDefault(t *testing.T) {
 		if r.verdict == "pass" {
 			t.Fatal("the control passed: kind's network plugin does not enforce the policy, so row 14 shows nothing; stop for the maintainer (decision 24)")
 		}
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
-			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
+			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"},
+		})
 	})
 	if !controlled {
 		t.Fatal("the control did not give steady-not-clean, so the row is not run; stop for the maintainer (decision 24)")
@@ -407,9 +429,11 @@ func jobCompleted(t *testing.T, out, namespace, name string) time.Time {
 // limits.settle is 30 s so that failures 20 s after a pod listens fall after the finish and inside
 // the window.
 func TestCandidateFailsAfterTheRolloutFinished(t *testing.T) {
-	f := fixture{name: "candidate-fails-after-the-rollout-finished",
+	f := fixture{
+		name:      "candidate-fails-after-the-rollout-finished",
 		candidate: map[string]any{"failAfter": "20s", "failFor": "5s"},
-		limits:    map[string]string{"settle": "30s"}}
+		limits:    map[string]string{"settle": "30s"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
 		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures", windows: failedDeploy})
 		if d := readRecord(t, outDir(t)).window(t, "deploy"); d.Failed == 0 || d.FailedAfterFinish != d.Failed {
@@ -435,17 +459,21 @@ func TestCandidateValueBreaksTheSchema(t *testing.T) {
 func TestSIGINTDuringTheDeploy(t *testing.T) {
 	f := fixture{name: "sigint-during-the-deploy", act: interruptDuringTheDeploy, keepsCluster: true}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: -1, signal: "interrupt", verdict: "not-verified", codes: []string{"interrupted"}, decided: "interrupted",
-			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: -1, signal: "interrupt", verdict: "not-verified", codes: []string{"interrupted"}, decided: "interrupted",
+			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"},
+		})
 	})
 }
 
 // Row 28. The candidate changes a second workload only, which the probe does not reach: pass; the
 // probed workload reads "not replaced", and the deploy's line under "exercised" says so.
 func TestCandidateChangesOnlyAnUnprobedWorkload(t *testing.T) {
-	f := fixture{name: "candidate-changes-only-an-unprobed-workload", candidateRunsPrevious: true,
+	f := fixture{
+		name: "candidate-changes-only-an-unprobed-workload", candidateRunsPrevious: true,
 		previous:  map[string]any{"second": true, "secondRevision": "1"},
-		candidate: map[string]any{"second": true, "secondRevision": "2"}}
+		candidate: map[string]any{"second": true, "secondRevision": "2"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		rec := readRecord(t, outDir(t))

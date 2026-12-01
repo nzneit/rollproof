@@ -154,8 +154,10 @@ func (t *Tracker) InstallSettling(first, now time.Time) (Settling, bool) {
 		if cause.from.After(limit) {
 			text = "the install stopped being ready after limits.timeout, while it still settled"
 		}
-		cs = append(cs, verdict.Condition{Code: verdict.InstallFailed, At: failed,
-			Text: text + "\n" + cause.sentence})
+		cs = append(cs, verdict.Condition{
+			Code: verdict.InstallFailed, At: failed,
+			Text: text + "\n" + cause.sentence,
+		})
 	}
 	late, lateAt := in.unsupportedIn(func(seen time.Time) bool {
 		return !seen.Before(first) && !seen.After(s.Ended)
@@ -172,9 +174,11 @@ func (t *Tracker) InstallSettling(first, now time.Time) (Settling, bool) {
 		cs = append(cs, c)
 	}
 	if m, missed := t.missedBetween(first, s.Ended); missed {
-		cs = append(cs, verdict.Condition{Code: verdict.InternalError, At: m,
+		cs = append(cs, verdict.Condition{
+			Code: verdict.InternalError, At: m,
 			Text: fmt.Sprintf("the watch of the cluster missed changes %.1f s after the probe's first observation",
-				m.Sub(first).Seconds())})
+				m.Sub(first).Seconds()),
+		})
 	}
 	for _, c := range cs {
 		if c.At.Before(first) {

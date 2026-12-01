@@ -319,19 +319,27 @@ func TestHelmMajors(t *testing.T) {
 }
 
 func TestRunEnvKeepsTheJobsGitHubFilesOut(t *testing.T) {
-	base := []string{"HOME=/home/u", "PATH=/usr/bin:/bin", "GITHUB_ACTIONS=true",
-		"GITHUB_OUTPUT=/runner/out", "GITHUB_STEP_SUMMARY=/runner/sum", "CI=true"}
+	base := []string{
+		"HOME=/home/u", "PATH=/usr/bin:/bin", "GITHUB_ACTIONS=true",
+		"GITHUB_OUTPUT=/runner/out", "GITHUB_STEP_SUMMARY=/runner/sum", "CI=true",
+	}
 	for _, c := range []struct {
 		name string
 		base []string
 		gh   *githubFiles
 		want []string
 	}{
-		{"no files of its own", base, nil,
-			[]string{"HOME=/home/u", "PATH=/usr/bin:/bin", "GITHUB_ACTIONS=true", "CI=true", "PATH=/helm:/usr/bin:/bin"}},
-		{"files of its own", base, &githubFiles{"/r/github-output", "/r/github-summary"},
-			[]string{"HOME=/home/u", "PATH=/usr/bin:/bin", "CI=true", "GITHUB_ACTIONS=true",
-				"GITHUB_OUTPUT=/r/github-output", "GITHUB_STEP_SUMMARY=/r/github-summary", "PATH=/helm:/usr/bin:/bin"}},
+		{
+			"no files of its own", base, nil,
+			[]string{"HOME=/home/u", "PATH=/usr/bin:/bin", "GITHUB_ACTIONS=true", "CI=true", "PATH=/helm:/usr/bin:/bin"},
+		},
+		{
+			"files of its own", base, &githubFiles{"/r/github-output", "/r/github-summary"},
+			[]string{
+				"HOME=/home/u", "PATH=/usr/bin:/bin", "CI=true", "GITHUB_ACTIONS=true",
+				"GITHUB_OUTPUT=/r/github-output", "GITHUB_STEP_SUMMARY=/r/github-summary", "PATH=/helm:/usr/bin:/bin",
+			},
+		},
 		{"no PATH in base", []string{"HOME=/h"}, nil, []string{"HOME=/h", "PATH=/helm"}},
 		{"an empty PATH in base", []string{"HOME=/h", "PATH="}, nil, []string{"HOME=/h", "PATH=", "PATH=/helm"}},
 	} {
@@ -361,14 +369,22 @@ func TestSummaryFaults(t *testing.T) {
 		{"a good summary", good, "PASS", nil},
 		{"a warning appended after the results block", good + warning, "PASS", nil},
 		{"the summary twice", good + good, "PASS", []string{heading, fmt.Sprintf(results, 2)}},
-		{"no results line", strings.Replace(good, "results: "+out+"\n", "", 1), "PASS",
-			[]string{fmt.Sprintf(results, 0)}},
-		{"a first line that is not the heading", "notice\n" + good, "PASS",
-			[]string{"the summary's first line is \"notice\", want one that begins \"### rollproof: PASS\""}},
-		{"another word", good, "FAIL",
-			[]string{"the summary's first line is \"### rollproof: PASS `orders (Helm) on Kubernetes v1.37.0 in kind`\", want one that begins \"### rollproof: FAIL\""}},
-		{"a results line that names another folder", strings.Replace(good, "results: "+out, "results: /tmp/other", 1), "PASS",
-			[]string{fmt.Sprintf(results, 0)}},
+		{
+			"no results line", strings.Replace(good, "results: "+out+"\n", "", 1), "PASS",
+			[]string{fmt.Sprintf(results, 0)},
+		},
+		{
+			"a first line that is not the heading", "notice\n" + good, "PASS",
+			[]string{"the summary's first line is \"notice\", want one that begins \"### rollproof: PASS\""},
+		},
+		{
+			"another word", good, "FAIL",
+			[]string{"the summary's first line is \"### rollproof: PASS `orders (Helm) on Kubernetes v1.37.0 in kind`\", want one that begins \"### rollproof: FAIL\""},
+		},
+		{
+			"a results line that names another folder", strings.Replace(good, "results: "+out, "results: /tmp/other", 1), "PASS",
+			[]string{fmt.Sprintf(results, 0)},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if diff := cmp.Diff(c.want, summaryFaults(c.summary, out, c.word)); diff != "" {
@@ -410,32 +426,56 @@ func TestWorkflowCommandFaults(t *testing.T) {
 		want             []string
 	}{
 		{"off GitHub", "rollproof: PASS\nresults: /r\n", "", false, false, nil},
-		{"off GitHub, a stop line", stop + "\nrollproof: PASS\n", "", false, false,
-			[]string{`stdout holds the line "::stop-commands::ABCDEFGHIJKLMNOPQRSTUVWXYZ", which begins "::", though GITHUB_ACTIONS is not true`}},
-		{"off GitHub, an indented line on stderr", "rollproof: PASS\n", "  ::error::x\n", false, false,
-			[]string{`stderr holds the line "  ::error::x", which begins "::", though GITHUB_ACTIONS is not true`}},
+		{
+			"off GitHub, a stop line", stop + "\nrollproof: PASS\n", "", false, false,
+			[]string{`stdout holds the line "::stop-commands::ABCDEFGHIJKLMNOPQRSTUVWXYZ", which begins "::", though GITHUB_ACTIONS is not true`},
+		},
+		{
+			"off GitHub, an indented line on stderr", "rollproof: PASS\n", "  ::error::x\n", false, false,
+			[]string{`stderr holds the line "  ::error::x", which begins "::", though GITHUB_ACTIONS is not true`},
+		},
 		{"on GitHub", out, stop + "\n", true, false, nil},
 		{"on GitHub, after a signal", stop + "\nrollproof: NOT VERIFIED\nresults: /r\n", stop + "\n", true, true, nil},
-		{"no stop line", "rollproof: PASS\n" + resume + "\n", stop + "\n", true, false,
-			[]string{`stdout's first line is "rollproof: PASS", want "::stop-commands::" and a token of 26 characters`}},
-		{"a token of another form", "::stop-commands::abc\n" + resume + "\n", stop + "\n", true, false,
-			[]string{`stdout's first line is "::stop-commands::abc", want "::stop-commands::" and a token of 26 characters`}},
-		{"nothing on stdout", "", stop + "\n", true, false,
-			[]string{`stdout's first line is "", want "::stop-commands::" and a token of 26 characters`}},
-		{"stderr begins with another line", out, "warning\n" + stop + "\n", true, false,
-			[]string{`stderr's first line is "warning", want "::stop-commands::ABCDEFGHIJKLMNOPQRSTUVWXYZ", stdout's`}},
-		{"the stop line twice", stop + "\n" + out, stop + "\n", true, false,
-			[]string{"stdout holds the stop line 2 times, want once"}},
-		{"no resume line", stop + "\nrollproof: PASS\n", stop + "\n", true, false,
-			[]string{`stdout's last line is "rollproof: PASS", want "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::"`}},
-		{"the resume line twice", out + resume + "\n", stop + "\n", true, false,
-			[]string{`stdout holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::" 2 times, want once`}},
-		{"a resume line after a signal", out, stop + "\n", true, true,
-			[]string{`stdout holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::", though a signal ended the run`}},
-		{"a resume line on stderr", out, stop + "\n" + resume + "\n", true, false,
-			[]string{`stderr holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::", which only stdout's last line may be`}},
-		{"off GitHub, a line after a lone carriage return", "rollproof: PASS\rnext\r::error::x\n", "", false, false,
-			[]string{`stdout holds the line "::error::x", which begins "::", though GITHUB_ACTIONS is not true`}},
+		{
+			"no stop line", "rollproof: PASS\n" + resume + "\n", stop + "\n", true, false,
+			[]string{`stdout's first line is "rollproof: PASS", want "::stop-commands::" and a token of 26 characters`},
+		},
+		{
+			"a token of another form", "::stop-commands::abc\n" + resume + "\n", stop + "\n", true, false,
+			[]string{`stdout's first line is "::stop-commands::abc", want "::stop-commands::" and a token of 26 characters`},
+		},
+		{
+			"nothing on stdout", "", stop + "\n", true, false,
+			[]string{`stdout's first line is "", want "::stop-commands::" and a token of 26 characters`},
+		},
+		{
+			"stderr begins with another line", out, "warning\n" + stop + "\n", true, false,
+			[]string{`stderr's first line is "warning", want "::stop-commands::ABCDEFGHIJKLMNOPQRSTUVWXYZ", stdout's`},
+		},
+		{
+			"the stop line twice", stop + "\n" + out, stop + "\n", true, false,
+			[]string{"stdout holds the stop line 2 times, want once"},
+		},
+		{
+			"no resume line", stop + "\nrollproof: PASS\n", stop + "\n", true, false,
+			[]string{`stdout's last line is "rollproof: PASS", want "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::"`},
+		},
+		{
+			"the resume line twice", out + resume + "\n", stop + "\n", true, false,
+			[]string{`stdout holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::" 2 times, want once`},
+		},
+		{
+			"a resume line after a signal", out, stop + "\n", true, true,
+			[]string{`stdout holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::", though a signal ended the run`},
+		},
+		{
+			"a resume line on stderr", out, stop + "\n" + resume + "\n", true, false,
+			[]string{`stderr holds the line "::ABCDEFGHIJKLMNOPQRSTUVWXYZ::", which only stdout's last line may be`},
+		},
+		{
+			"off GitHub, a line after a lone carriage return", "rollproof: PASS\rnext\r::error::x\n", "", false, false,
+			[]string{`stdout holds the line "::error::x", which begins "::", though GITHUB_ACTIONS is not true`},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if diff := cmp.Diff(c.want, workflowCommandFaults(c.stdout, c.stderr, c.onGitHub, c.signal)); diff != "" {
@@ -504,8 +544,10 @@ func TestReadGitHubOutputs(t *testing.T) {
 		{"a value of two lines", "x<<E\na\nb\nE\n", map[string][]string{"x": {"a\nb"}}},
 		// The harness reads the last value as the step's output and checks the list: the order is
 		// the contract.
-		{"one name written twice", "verdict<<D1\nnot-verified\nD1\nverdict<<D2\npass\nD2\n",
-			map[string][]string{"verdict": {"not-verified", "pass"}}},
+		{
+			"one name written twice", "verdict<<D1\nnot-verified\nD1\nverdict<<D2\npass\nD2\n",
+			map[string][]string{"verdict": {"not-verified", "pass"}},
+		},
 		{"an empty file", "", map[string][]string{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -524,8 +566,10 @@ func TestReadGitHubOutputs(t *testing.T) {
 	for _, c := range []struct {
 		name, content, holds string
 	}{
-		{"the plain form after the delimiter form", "out<<D1\n/tmp/r\nD1\nverdict<<D2\nnot-verified\nD2\nverdict=pass\n",
-			`line 7: "verdict=pass" is not NAME<<DELIMITER`},
+		{
+			"the plain form after the delimiter form", "out<<D1\n/tmp/r\nD1\nverdict<<D2\nnot-verified\nD2\nverdict=pass\n",
+			`line 7: "verdict=pass" is not NAME<<DELIMITER`,
+		},
 		{"a line in the plain form", "good=1\nno separator\n", `line 1: "good=1" is not NAME<<DELIMITER`},
 		// The delimiter quoted, so that a path that holds the letter cannot pass for it.
 		{"a delimiter that never comes", "x<<E\na\n", `"E"`},

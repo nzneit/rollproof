@@ -199,14 +199,20 @@ func TestRegistriesAccepts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hosts := []string{"registry.example", "registry.example:5000", "10.1.2.3", "10.1.2.3:5000",
+	hosts := []string{
+		"registry.example", "registry.example:5000", "10.1.2.3", "10.1.2.3:5000",
 		"localhost", "localhost:5000", "[fd00::5]", "[fd00::5]:5000", "myregistry:5000", "docker.io",
-		"index.docker.io:443", "rollproof.test:5000"} // the last two: a port makes another host than a rejected name (decision 13)
-	mirrors := []string{"mirror.example", "mirror.example/registry-example",
-		"cache.example/v2/proxy-project", "mirror.example:8443/A_b.c~d-e", "mirror.example/cache/v2"}
-	ases := []string{"registry.example/team/orders", "registry.example:5000/orders",
+		"index.docker.io:443", "rollproof.test:5000",
+	} // the last two: a port makes another host than a rejected name (decision 13)
+	mirrors := []string{
+		"mirror.example", "mirror.example/registry-example",
+		"cache.example/v2/proxy-project", "mirror.example:8443/A_b.c~d-e", "mirror.example/cache/v2",
+	}
+	ases := []string{
+		"registry.example/team/orders", "registry.example:5000/orders",
 		"docker.io/library/orders", "docker.io/team/orders", "localhost:5000/a/b", "[fd00::5]:5000/a",
-		"registry.example/a__b/c.d/e-f"}
+		"registry.example/a__b/c.d/e-f",
+	}
 	for _, host := range hosts {
 		t.Run("a host "+strconv.Quote(host), func(t *testing.T) {
 			load(t, "  - host: \""+host+"\"\n    ca: certs/ca.pem\n")

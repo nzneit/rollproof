@@ -322,14 +322,16 @@ func TestRunEvidenceKeepsEachStreamsLinesWhole(t *testing.T) {
 	m := mask.New([]mask.Credential{{Username: "ci", Password: "hunter2secret"}})
 	evidence := t.TempDir()
 	environ := append(os.Environ(), "ROLLPROOF_TEST_HEAD=user hunter2", "ROLLPROOF_TEST_TAIL=secret ok")
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: environ,
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: environ,
 		Evidence: func(name string) (io.WriteCloser, error) {
 			f, err := os.Create(filepath.Join(evidence, name))
 			if err != nil {
 				return nil, err
 			}
 			return m.Writer(f), nil
-		}})
+		},
+	})
 	script := `printf %s "$ROLLPROOF_TEST_HEAD"; sleep 0.2; echo warn >&2; sleep 0.2; printf '%s\n' "$ROLLPROOF_TEST_TAIL"`
 	if res := r.Run(context.Background(), Command{Name: "split", Args: []string{"sh", "-c", script}}); res.Ending != Succeeded {
 		t.Fatalf("ending %s", res.Ending)
@@ -489,6 +491,7 @@ func (c *closeRecorder) Close() error {
 	c.closed = true
 	return nil
 }
+
 func (c *closeRecorder) isClosed() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -539,8 +542,10 @@ func TestRunReturnsAtOnceWhenCtxEndsDuringTheGrace(t *testing.T) {
 func TestCloseKillsPendingStops(t *testing.T) {
 	setKillAfter(t, 5*time.Second)
 	rec := &closeRecorder{}
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
-		Evidence: func(string) (io.WriteCloser, error) { return rec, nil }})
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
+		Evidence: func(string) (io.WriteCloser, error) { return rec, nil },
+	})
 	t.Cleanup(r.Close)
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -592,8 +597,10 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			evidence := t.TempDir()
-			r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: tc.kubeconfig, Environ: os.Environ(),
-				Evidence: func(name string) (io.WriteCloser, error) { return os.Create(filepath.Join(evidence, name)) }})
+			r := NewRunner(RunnerOptions{
+				Dir: t.TempDir(), Kubeconfig: tc.kubeconfig, Environ: os.Environ(),
+				Evidence: func(name string) (io.WriteCloser, error) { return os.Create(filepath.Join(evidence, name)) },
+			})
 			res := r.Run(context.Background(), Command{Name: "c", Args: []string{"true"}})
 			if res.Ending != NotStarted || res.ExitCode != -1 {
 				t.Errorf("got %s with code %d, want not-started with code -1", res.Ending, res.ExitCode)
@@ -701,8 +708,10 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 	setKillAfter(t, 5*time.Second)
 	setWaitDelay(t, 300*time.Millisecond)
 	rec := &closeRecorder{}
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
-		Evidence: func(string) (io.WriteCloser, error) { return rec, nil }})
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
+		Evidence: func(string) (io.WriteCloser, error) { return rec, nil },
+	})
 	t.Cleanup(r.Close)
 	dir := t.TempDir()
 	pidFile, holderFile := filepath.Join(dir, "pid"), filepath.Join(dir, "holder")
@@ -736,8 +745,10 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 
 func TestRunMaxStdout(t *testing.T) {
 	h := newHarness(t, os.Environ())
-	r := h.runner.Run(context.Background(), Command{Name: "max", MaxStdout: 2 << 20,
-		Args: []string{"sh", "-c", "head -c 3145728 /dev/zero"}})
+	r := h.runner.Run(context.Background(), Command{
+		Name: "max", MaxStdout: 2 << 20,
+		Args: []string{"sh", "-c", "head -c 3145728 /dev/zero"},
+	})
 	if r.Ending != Succeeded {
 		t.Fatalf("ending %s", r.Ending)
 	}

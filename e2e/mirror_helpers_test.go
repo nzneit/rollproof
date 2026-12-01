@@ -86,14 +86,18 @@ func mirrorReplacesItsHost(in mirrorInputs) fixture {
 func mirrorSetup(in mirrorInputs) [][]string {
 	password := "${env." + passwordVar + "}"
 	return [][]string{
-		{in.engine, "run", "-d", "--name", mirrorName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
+		{
+			in.engine, "run", "-d", "--name", mirrorName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
 			"-e", "STANDIN_PASSWORD=" + password, standinImage, "-listen", ":8443", "-cert", "/certs/server.pem",
 			"-key", "/certs/server-key.pem", "-user", jobUser, "-prefix", "/docker-io", "-prefix", "/real",
-			"-load", "rollproof/fixture=/images/previous.tar"},
-		{in.engine, "run", "-d", "--name", realName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
+			"-load", "rollproof/fixture=/images/previous.tar",
+		},
+		{
+			in.engine, "run", "-d", "--name", realName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
 			"-e", "STANDIN_PASSWORD=" + password, standinImage, "-listen", ":5443", "-cert", "/certs/server.pem",
 			"-key", "/certs/server-key.pem", "-user", jobUser,
-			"-load", "team/candidate=/images/candidate.tar"},
+			"-load", "team/candidate=/images/candidate.tar",
+		},
 		{in.engine, "exec", mirrorName, "/standin", "-check", "https://127.0.0.1:8443/v2/"},
 		{in.engine, "exec", realName, "/standin", "-check", "https://127.0.0.1:5443/v2/"},
 		{in.engine, "exec", "rollproof-e2e-worker", "crictl", "pull", "registry.k8s.io/pause:3.10"},
@@ -101,8 +105,10 @@ func mirrorSetup(in mirrorInputs) [][]string {
 		{in.engine, "exec", "rollproof-e2e-worker", "sh", "-c", cutScript},
 		{in.engine, "exec", "rollproof-e2e-worker2", "sh", "-c", cutScript},
 		{in.engine, "exec", "rollproof-e2e-worker3", "sh", "-c", cutScript},
-		{in.engine, "exec", "rollproof-e2e-worker", "sh", "-c",
-			`if timeout 15 crictl pull registry.k8s.io/pause:3.10; then echo "rollproof: a public pull passed the cut" >&2; exit 1; fi`},
+		{
+			in.engine, "exec", "rollproof-e2e-worker", "sh", "-c",
+			`if timeout 15 crictl pull registry.k8s.io/pause:3.10; then echo "rollproof: a public pull passed the cut" >&2; exit 1; fi`,
+		},
 		{in.engine, "exec", "rollproof-e2e-worker", "getent", "hosts", realName},
 		{"sh", "-c", "printf '%s\\n' \"$" + passwordVar + "\"; printf '%s' \"" + jobUser + ":$" + passwordVar + "\" | base64 -w0; echo"},
 	}
@@ -354,12 +360,18 @@ func TestLoopbackProblems(t *testing.T) {
 	}{
 		{"loopback only", "READY\nCONN 127.0.0.1:40000\nCONN 127.0.0.1:40002\n", nil},
 		{"no CONN line", "READY\nLOAD team/candidate@sha256:d\n", []string{noLoopback}},
-		{"loopback and a node", "READY\nCONN 127.0.0.1:40000\nCONN 10.89.0.3:51000\n",
-			[]string{"real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"}},
-		{"a node only", "CONN 10.89.0.3:51000\n",
-			[]string{noLoopback, "real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"}},
-		{"an address with no port", "CONN 127.0.0.1:40000\nCONN 127.0.0.1\n",
-			[]string{"real logged a connection from 127.0.0.1, want none from an address other than 127.0.0.1"}},
+		{
+			"loopback and a node", "READY\nCONN 127.0.0.1:40000\nCONN 10.89.0.3:51000\n",
+			[]string{"real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"},
+		},
+		{
+			"a node only", "CONN 10.89.0.3:51000\n",
+			[]string{noLoopback, "real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"},
+		},
+		{
+			"an address with no port", "CONN 127.0.0.1:40000\nCONN 127.0.0.1\n",
+			[]string{"real logged a connection from 127.0.0.1, want none from an address other than 127.0.0.1"},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			if diff := cmp.Diff(r.want, loopbackProblems("real", r.text)); diff != "" {

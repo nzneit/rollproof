@@ -48,15 +48,27 @@ func TestCreateKindRetries(t *testing.T) {
 	}{
 		{"the first attempt succeeds", []error{nil}, nil, false, 1, 0, "", nil},
 		{"a missed line twice, then success", []error{missedLine(1), missedLine(2), nil}, nil, false, 3, 2, "", nil},
-		{"a missed line four times", []error{missedLine(1), missedLine(2), missedLine(3), missedLine(4), nil}, nil, false, 4, 3,
-			missedLine(4).Error(), nil},
+		{
+			"a missed line four times",
+			[]error{missedLine(1), missedLine(2), missedLine(3), missedLine(4), nil},
+			nil, false, 4, 3,
+			missedLine(4).Error(), nil,
+		},
 		{"another failure is not tried again", []error{other, nil}, nil, false, 1, 0, other.Error(), nil},
 		{"another failure after a missed line", []error{missedLine(1), other, nil}, nil, false, 2, 1, other.Error(), nil},
 		// The stub cancels ctx and returns at once, and untilDone may see either first.
-		{"ctx has ended", []error{missedLine(1), nil}, nil, true, 1, 0, "",
-			[]string{missedLine(1).Error(), context.Canceled.Error()}},
-		{"the delete of a failed attempt fails", []error{missedLine(1), nil}, errors.New("exit status 1"), false, 1, 1,
-			missedLine(1).Error() + "; delete the failed attempt 1: exit status 1", nil},
+		{
+			"ctx has ended",
+			[]error{missedLine(1), nil},
+			nil, true, 1, 0, "",
+			[]string{missedLine(1).Error(), context.Canceled.Error()},
+		},
+		{
+			"the delete of a failed attempt fails",
+			[]error{missedLine(1), nil},
+			errors.New("exit status 1"), false, 1, 1,
+			missedLine(1).Error() + "; delete the failed attempt 1: exit status 1", nil,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -186,8 +198,10 @@ func TestCreatePullsTheNodeImageByTheEnginesName(t *testing.T) {
 		want   string // what the pull of the node image is given
 	}{
 		{"podman, no node image", "podman", "", podmanName(DefaultNodeImage())},
-		{"podman, a node image with a digest", "podman", "kindest/node:v1.34.11" + digest,
-			"docker.io/kindest/node" + digest},
+		{
+			"podman, a node image with a digest", "podman", "kindest/node:v1.34.11" + digest,
+			"docker.io/kindest/node" + digest,
+		},
 		{"nerdctl, no node image", "nerdctl", "", DefaultNodeImage()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

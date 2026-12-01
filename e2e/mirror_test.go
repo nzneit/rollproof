@@ -32,15 +32,19 @@ func TestMirror(t *testing.T) {
 	}
 	t.Setenv(passwordVar, pw)
 	holdRunImages(t)
-	in := mirrorInputs{engine: engine, certs: certs, archives: filepath.Dir(archives["previous"]), ca: ca,
-		previousDigest: archiveDigests["previous"], candidateDigest: archiveDigests["candidate"]}
+	in := mirrorInputs{
+		engine: engine, certs: certs, archives: filepath.Dir(archives["previous"]), ca: ca,
+		previousDigest: archiveDigests["previous"], candidateDigest: archiveDigests["candidate"],
+	}
 	forms := passwordForms(jobUser, pw)
 
 	t.Run("through the mirror", func(t *testing.T) {
 		clearStandins(t)
 		r := runFixture(t, throughTheMirror(in))
-		expect(t, r, result{exit: 0, verdict: "pass",
-			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"}})
+		expect(t, r, result{
+			exit: 0, verdict: "pass",
+			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"},
+		})
 
 		mirrorLog := standinLogOf(t, mirrorName)
 		_, reqs := parseStandinLog(mirrorLog)
@@ -61,9 +65,11 @@ func TestMirror(t *testing.T) {
 	t.Run("a mirror replaces its host", func(t *testing.T) {
 		clearStandins(t)
 		r := runFixture(t, mirrorReplacesItsHost(in))
-		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"transition-stalled"},
+		expect(t, r, result{
+			exit: 1, verdict: "fail", codes: []string{"transition-stalled"},
 			decided: "transition-stalled",
-			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"}})
+			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"},
+		})
 
 		note := "only from its mirror " + mirrorHost + "/real"
 		named := false

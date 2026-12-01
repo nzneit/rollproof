@@ -165,8 +165,10 @@ func runCommand(args []string, stdout, stderr io.Writer, getenv func(string) str
 	}
 	ctx, release := runContext()
 	defer release()
-	return runOf(ctx, run.Options{ConfigPath: *file, Out: *out, Name: *name, KeepCluster: *keepCluster,
-		Stdout: stdout, Stderr: stderr, Version: version, Getenv: getenv}, realUnits(*keepCluster))
+	return runOf(ctx, run.Options{
+		ConfigPath: *file, Out: *out, Name: *name, KeepCluster: *keepCluster,
+		Stdout: stdout, Stderr: stderr, Version: version, Getenv: getenv,
+	}, realUnits(*keepCluster))
 }
 
 // probeCommand runs the built-in probe as its pod runs it.

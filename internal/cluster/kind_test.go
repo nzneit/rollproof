@@ -199,8 +199,10 @@ func cancelWhenEntered(t *testing.T, b *blocker, f func(ctx context.Context) err
 func TestASignalDuringEachCallIntoKind(t *testing.T) {
 	const name = "rollproof-test-unit"
 	spec := func(t *testing.T) Spec {
-		return Spec{Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
-			Timeout: time.Minute}
+		return Spec{
+			Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
+			Timeout: time.Minute,
+		}
 	}
 	engine := Engine{Binary: "rollproof-test-no-such-engine"}
 	// create runs Create with s until b is entered, cancels it then, and returns its condition.

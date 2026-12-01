@@ -19,18 +19,26 @@ func TestParseLine(t *testing.T) {
 		fault string              // for Invalid: a part of Fault
 	}{
 		{raw: `{"ok":true}`, kind: Observed, obs: pass},
-		{raw: `{"ok":false,"class":"refused","ms":12.5,"lag":3}`, kind: Observed,
-			obs: verdict.Observation{Written: written, T: written, N: 1, Class: "refused", Ms: 12.5, Lag: 3, HasMs: true, HasLag: true}},
+		{
+			raw: `{"ok":false,"class":"refused","ms":12.5,"lag":3}`, kind: Observed,
+			obs: verdict.Observation{Written: written, T: written, N: 1, Class: "refused", Ms: 12.5, Lag: 3, HasMs: true, HasLag: true},
+		},
 		{raw: `   {"ok":true}`, kind: Observed, obs: pass},
 		{raw: "\t{\"ok\":true}   ", kind: Observed, obs: pass},
 		{raw: "{\"ok\":true}\r", kind: Observed, obs: pass},
-		{raw: `{"ok":true,"n":200,"t":"2026-11-13T10:00:07.120Z","ms":41,"lag":6}`, kind: Observed,
-			obs: verdict.Observation{Written: written, T: given, OK: true, N: 200, Ms: 41, Lag: 6, HasMs: true, HasLag: true}},
-		{raw: `{"ok":true,"t":"2026-11-13T11:00:07.12+01:00"}`, kind: Observed,
-			obs: verdict.Observation{Written: written, T: given, OK: true, N: 1}},
+		{
+			raw: `{"ok":true,"n":200,"t":"2026-11-13T10:00:07.120Z","ms":41,"lag":6}`, kind: Observed,
+			obs: verdict.Observation{Written: written, T: given, OK: true, N: 200, Ms: 41, Lag: 6, HasMs: true, HasLag: true},
+		},
+		{
+			raw: `{"ok":true,"t":"2026-11-13T11:00:07.12+01:00"}`, kind: Observed,
+			obs: verdict.Observation{Written: written, T: given, OK: true, N: 1},
+		},
 		{raw: `{"ok":true,"t":"2026-11-13T10:00:07.5Z"}`, kind: Observed, obs: pass},
-		{raw: `{"ok":true,"ms":0,"lag":0}`, kind: Observed,
-			obs: verdict.Observation{Written: written, T: written, OK: true, N: 1, HasMs: true, HasLag: true}},
+		{
+			raw: `{"ok":true,"ms":0,"lag":0}`, kind: Observed,
+			obs: verdict.Observation{Written: written, T: written, OK: true, N: 1, HasMs: true, HasLag: true},
+		},
 
 		// Log text.
 		{raw: `starting`, kind: Text},

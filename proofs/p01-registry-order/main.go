@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,8 +30,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
 	kindexec "sigs.k8s.io/kind/pkg/exec"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -593,8 +592,10 @@ func (p *proof) caseD() {
 	}
 	p.c.verdict("d",
 		pulled(ref, out, pullErr),
-		cond{!hasSuffix(runReqs, "/manifests/whatever", 0) && !hasSuffix(realReqs, "/manifests/whatever", 0),
-			"neither registry had a request whose path ends in /manifests/whatever"},
+		cond{
+			!hasSuffix(runReqs, "/manifests/whatever", 0) && !hasSuffix(realReqs, "/manifests/whatever", 0),
+			"neither registry had a request whose path ends in /manifests/whatever",
+		},
 	)
 }
 

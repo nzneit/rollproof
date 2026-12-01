@@ -103,8 +103,10 @@ func (w *Watcher) noteFinish() {
 // items are copies of the pods, so that it can be encoded after the caller's lock is released.
 func (t *Tracker) podList() corev1.PodList {
 	// Items is never nil, so that a namespace with no pod gives a list, as the API server does.
-	list := corev1.PodList{TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"},
-		Items: []corev1.Pod{}}
+	list := corev1.PodList{
+		TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"},
+		Items:    []corev1.Pod{},
+	}
 	for _, p := range t.pods {
 		if p.gone.IsZero() {
 			list.Items = append(list.Items, *p.obj)

@@ -113,8 +113,10 @@ func TestSetupCommandsReadNoInput(t *testing.T) {
 		t.Errorf("the setup commands took %v; a read waited for input", d)
 	}
 
-	drv := NewCommands(CommandsOptions{Commands: config.Commands{Install: []string{"sh", "-c", "read answer || exit 5"}},
-		Timeout: 30 * time.Second, Runner: h.runner})
+	drv := NewCommands(CommandsOptions{
+		Commands: config.Commands{Install: []string{"sh", "-c", "read answer || exit 5"}},
+		Timeout:  30 * time.Second, Runner: h.runner,
+	})
 	if r := drv.Install(t.Context()); r.Ending != ExitedNonZero || r.ExitCode != 5 || r.Ended.Sub(r.Began) > 5*time.Second {
 		t.Errorf("the install gave %+v, want exit-nonzero, exit code 5, within 5 s", r)
 	}

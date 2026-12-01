@@ -78,8 +78,10 @@ func record(f facts) report.Run {
 	}
 	r.Transitions = transitionRecords(f.transitions)
 	for _, x := range f.releases {
-		r.Releases = append(r.Releases, report.Release{Role: x.Role, Program: x.Program, Chart: x.Chart,
-			Version: x.Version, Source: x.Source, ValuesFiles: x.ValueFiles, InlineKeys: x.InlineKeys})
+		r.Releases = append(r.Releases, report.Release{
+			Role: x.Role, Program: x.Program, Chart: x.Chart,
+			Version: x.Version, Source: x.Source, ValuesFiles: x.ValueFiles, InlineKeys: x.InlineKeys,
+		})
 	}
 	r.RemovedVariables = f.removed
 	if f.cfg == nil {
@@ -121,8 +123,10 @@ func installRecord(f facts) *report.Install {
 	if f.install.Ready.IsZero() {
 		return nil
 	}
-	in := report.Install{Ready: f.install.Ready, Settled: timePtr(f.settling.Settled),
-		SettleRestartedBy: f.settling.Restarts}
+	in := report.Install{
+		Ready: f.install.Ready, Settled: timePtr(f.settling.Settled),
+		SettleRestartedBy: f.settling.Restarts,
+	}
 	for _, w := range f.decision.Windows {
 		if w.Name != verdict.Install || w.Start.IsZero() {
 			continue
@@ -138,8 +142,10 @@ func installRecord(f facts) *report.Install {
 
 func reasonRecord(reason verdict.Reason, trs []transitionFacts) report.Reason {
 	lines := strings.Split(strings.ReplaceAll(reason.Text, "\r\n", "\n"), "\n")
-	out := report.Reason{Code: string(reason.Code), Verdict: string(reason.Verdict),
-		Window: string(reason.Window), Text: lines[0], Decided: reason.Decided}
+	out := report.Reason{
+		Code: string(reason.Code), Verdict: string(reason.Verdict),
+		Window: string(reason.Window), Text: lines[0], Decided: reason.Decided,
+	}
 	out.Detail = append(out.Detail, lines[1:]...)
 	for _, t := range trs {
 		if t.tr.Name != reason.Window {
@@ -192,11 +198,13 @@ func podText(w verdict.WindowName, p watch.PodNote, what string) string {
 }
 
 func windowRecord(w verdict.WindowResult) report.Window {
-	out := report.Window{Name: string(w.Name), Start: timePtr(w.Start), End: timePtr(w.End),
+	out := report.Window{
+		Name: string(w.Name), Start: timePtr(w.Start), End: timePtr(w.End),
 		Result: string(w.Result), Checks: w.Checks, Failed: w.Failed, FailedAfterFinish: w.AfterFinish,
 		CrossedStart: w.Crossed, FirstFailure: timePtr(w.FirstFailure),
 		SlowestMs: floatPtr(w.SlowestMs, w.HasSlowest), LagMs: floatPtr(w.LagMs, w.HasLag),
-		FailedByClass: classCopy(w.ByClass)}
+		FailedByClass: classCopy(w.ByClass),
+	}
 	return out
 }
 
@@ -242,8 +250,10 @@ func transitionRecords(trs []transitionFacts) []report.Transition {
 			x.Command = new(string(t.cmd.Ending))
 		}
 		for _, c := range t.tr.Workloads {
-			w := report.Workload{Workload: c.Workload.String(), PodsAtStart: c.AtStart, PodsReplaced: c.Replaced,
-				PodsCreated: c.Created, Added: c.Added, Removed: c.Removed, Probed: c.Probed}
+			w := report.Workload{
+				Workload: c.Workload.String(), PodsAtStart: c.AtStart, PodsReplaced: c.Replaced,
+				PodsCreated: c.Created, Added: c.Added, Removed: c.Removed, Probed: c.Probed,
+			}
 			if c.QuickestStop != 0 {
 				ms := c.QuickestStop.Milliseconds()
 				w.QuickestStopMs = &ms
@@ -296,8 +306,10 @@ func customRecord(f facts, cu *config.Custom) report.Probe {
 	for _, e := range cu.Env {
 		names = append(names, e.Name)
 	}
-	return withStop(f, report.Probe{Kind: "custom", Target: cu.Image, EnvNames: names,
-		CommandCount: len(cu.Command), ArgsCount: len(cu.Args), Notes: f.target.Notes})
+	return withStop(f, report.Probe{
+		Kind: "custom", Target: cu.Image, EnvNames: names,
+		CommandCount: len(cu.Command), ArgsCount: len(cu.Args), Notes: f.target.Notes,
+	})
 }
 
 // withStop gives p the probe's counts and stop. When the tool asked the probe to stop and Stop

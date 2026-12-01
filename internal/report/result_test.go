@@ -106,9 +106,11 @@ func passRun() Run {
 			{Name: "deploy", Start: at(10_000), End: at(43_400), Result: "pass", Checks: 6680, SlowestMs: new(212.0), LagMs: new(38.0)},
 			{Name: "rollback", Start: at(43_400), End: at(77_300), Result: "pass", Checks: 6780, SlowestMs: new(187.0), LagMs: new(35.0)},
 		},
-		Install: &Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Settled: at(0),
+		Install: &Install{
+			Ready: *at(-21_000), FirstObservation: at(-15_000), Settled: at(0),
 			Checks: 3000, Failed: 6, FailedByClass: map[string]int{"refused": 5, "timeout": 1},
-			LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0)},
+			LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0),
+		},
 		Transitions: []Transition{
 			{Name: "deploy", Command: new("ok"), Workloads: []Workload{ordersReplaced(5300)}},
 			{Name: "rollback", Command: new("ok"), Workloads: []Workload{ordersReplaced(5200)}},
@@ -382,20 +384,26 @@ func TestNoNulls(t *testing.T) {
 // The install record at each ending of a run (section 12): no record before the install was
 // ready; no time of the first observation and no counts before it; no time of settling before it.
 func TestInstallRecordAtEachEnding(t *testing.T) {
-	counts := Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
-		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0)}
+	counts := Install{
+		Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
+		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0),
+	}
 	for _, c := range []struct {
 		name    string
 		install *Install
 		want    string // the install's value in result.json, with no white space
 	}{
 		{"before the install was ready", nil, `null`},
-		{"before the probe's first observation", &Install{Ready: *at(-21_000)},
+		{
+			"before the probe's first observation", &Install{Ready: *at(-21_000)},
 			`{"ready":"2026-11-13T09:59:31.000Z","first_observation":null,"settled":null,"settle_restarted_by":[],` +
-				`"checks":0,"failed":0,"failed_by_class":{},"last_failure":null,"slowest_ms":null,"lag_ms":null}`},
-		{"before the install had settled", &counts,
+				`"checks":0,"failed":0,"failed_by_class":{},"last_failure":null,"slowest_ms":null,"lag_ms":null}`,
+		},
+		{
+			"before the install had settled", &counts,
 			`{"ready":"2026-11-13T09:59:31.000Z","first_observation":"2026-11-13T09:59:37.000Z","settled":null,"settle_restarted_by":[],` +
-				`"checks":1200,"failed":6,"failed_by_class":{"refused":5,"timeout":1},"last_failure":"2026-11-13T09:59:37.100Z","slowest_ms":44,"lag_ms":9}`},
+				`"checks":1200,"failed":6,"failed_by_class":{"refused":5,"timeout":1},"last_failure":"2026-11-13T09:59:37.100Z","slowest_ms":44,"lag_ms":9}`,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, err := encode(Run{Verdict: "not-verified", Install: c.install})

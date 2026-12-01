@@ -44,7 +44,8 @@ func testCluster(t *testing.T) *cluster.Cluster {
 		n := "rollproof-test-images"
 		shared, sharedErr = cluster.Create(context.Background(), cluster.Spec{
 			Name: n, RunDir: cluster.RunDir(n), Workers: 1, Namespace: "app", Timeout: 5 * time.Minute,
-			AsHosts: []string{"registry.example:5000", "docker.io"}}, e)
+			AsHosts: []string{"registry.example:5000", "docker.io"},
+		}, e)
 	})
 	if sharedErr != nil {
 		t.Fatalf("test cluster: %v", sharedErr)

@@ -111,8 +111,10 @@ func TestHelmCommandLines(t *testing.T) {
 	archive := filepath.Join(runDir, "charts", "previous", "orders-1.4.2.tgz")
 	cl := []string{"--namespace", "orders", "--kubeconfig", kubeconfig, "--kube-context", kubeContext}
 	want := []Command{
-		{Name: "pull-previous", Args: []string{"helm", "pull", "oci://registry.example/charts/orders", "--version", "1.4.2",
-			"--destination", filepath.Join(runDir, "charts", "previous")}, Timeout: timeout},
+		{Name: "pull-previous", Args: []string{
+			"helm", "pull", "oci://registry.example/charts/orders", "--version", "1.4.2",
+			"--destination", filepath.Join(runDir, "charts", "previous"),
+		}, Timeout: timeout},
 		{Name: "show-previous", Args: []string{"helm", "show", "chart", archive}, Timeout: timeout},
 		{Name: "show-candidate", Args: []string{"helm", "show", "chart", "/work/app/chart"}, Timeout: timeout},
 		{Name: "install", Args: slices.Concat([]string{"helm", "upgrade", "--install", "orders", archive}, cl,
@@ -300,8 +302,10 @@ func TestHelmTransitionsAndReleases(t *testing.T) {
 	}
 	want := []Release{
 		{Role: "previous", Chart: "orders", Version: "1.4.2", Source: "oci://registry.example/charts/orders", InlineKeys: []string{"replicas"}},
-		{Role: "candidate", Chart: "orders", Version: "1.5.0", Source: "./chart", ValueFiles: []string{"values-kind.yaml"},
-			InlineKeys: []string{"args", "enabled", "image", "port", "replicas", "zone"}},
+		{
+			Role: "candidate", Chart: "orders", Version: "1.5.0", Source: "./chart", ValueFiles: []string{"values-kind.yaml"},
+			InlineKeys: []string{"args", "enabled", "image", "port", "replicas", "zone"},
+		},
 	}
 	if d := cmp.Diff(want, drv.Releases()); d != "" {
 		t.Errorf("Releases (-want +got):\n%s", d)
@@ -331,10 +335,14 @@ func TestHelmWithNoPreviousCommandLines(t *testing.T) {
 	want := []Command{
 		{Name: "show-candidate", Args: []string{"helm", "show", "chart", "/work/app/chart"}, Timeout: timeout},
 		{Name: "install", Args: slices.Concat([]string{"helm", "upgrade", "--install", "orders", "/work/app/chart"}, cl,
-			[]string{"--timeout", "5m0s", "--values", "/work/app/test/values-kind.yaml",
-				"--values", filepath.Join(runDir, "values", "candidate-2.yaml")}), Timeout: timeout},
-		{Name: "status-install", Args: slices.Concat([]string{"helm", "status", "orders"}, cl, []string{"-o", "json"}),
-			Timeout: timeout, MaxStdout: 64 << 20},
+			[]string{
+				"--timeout", "5m0s", "--values", "/work/app/test/values-kind.yaml",
+				"--values", filepath.Join(runDir, "values", "candidate-2.yaml"),
+			}), Timeout: timeout},
+		{
+			Name: "status-install", Args: slices.Concat([]string{"helm", "status", "orders"}, cl, []string{"-o", "json"}),
+			Timeout: timeout, MaxStdout: 64 << 20,
+		},
 	}
 	if d := cmp.Diff(want, f.calls); d != "" {
 		t.Errorf("commands (-want +got):\n%s", d)
@@ -368,8 +376,10 @@ func TestHelmWithNoPreviousTransitionsAndReleases(t *testing.T) {
 	if err := drv.Fetch(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	want := []Release{{Role: "candidate", Chart: "orders", Version: "1.5.0", Source: "./chart",
-		ValueFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"args", "enabled", "image", "port", "replicas"}}}
+	want := []Release{{
+		Role: "candidate", Chart: "orders", Version: "1.5.0", Source: "./chart",
+		ValueFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"args", "enabled", "image", "port", "replicas"},
+	}}
 	if d := cmp.Diff(want, drv.Releases()); d != "" {
 		t.Errorf("Releases (-want +got):\n%s", d)
 	}
@@ -572,8 +582,10 @@ func TestHelmSourceOfAPathChart(t *testing.T) {
 func TestHelmRunFolderWithAPatternCharacter(t *testing.T) {
 	f := scripted()
 	runDir := filepath.Join(t.TempDir(), "rollproof-run[1]")
-	drv := NewHelm(HelmOptions{Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
-		RunDir: runDir, Dir: "/work/app", Timeout: timeout, Runner: f})
+	drv := NewHelm(HelmOptions{
+		Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
+		RunDir: runDir, Dir: "/work/app", Timeout: timeout, Runner: f,
+	})
 	if err := drv.Fetch(context.Background()); err != nil {
 		t.Fatalf("a good pull into a folder with a [ in its path: %v", err)
 	}
@@ -588,8 +600,10 @@ func TestHelmFetchNeedsItsOwnRunFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := scripted()
-	drv := NewHelm(HelmOptions{Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
-		RunDir: dir, Dir: "/work/app", Timeout: timeout, Runner: f})
+	drv := NewHelm(HelmOptions{
+		Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
+		RunDir: dir, Dir: "/work/app", Timeout: timeout, Runner: f,
+	})
 	var c verdict.Condition
 	if err := drv.Fetch(context.Background()); !errors.As(err, &c) || c.Code != verdict.InternalError ||
 		c.Text != "the run folder's name must begin with rollproof-" {
@@ -631,8 +645,10 @@ func TestHelmFetchNeedsAnAbsoluteRunFolder(t *testing.T) {
 				t.Fatal(err)
 			}
 			f := scripted()
-			drv := NewHelm(HelmOptions{Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
-				RunDir: runDir, Dir: "/work/app", Timeout: timeout, Runner: f})
+			drv := NewHelm(HelmOptions{
+				Helm: helmConfig(), Namespace: "orders", Kubeconfig: kubeconfig, Context: kubeContext,
+				RunDir: runDir, Dir: "/work/app", Timeout: timeout, Runner: f,
+			})
 			var c verdict.Condition
 			if err := drv.Fetch(context.Background()); !errors.As(err, &c) || c.Code != verdict.InternalError ||
 				c.Text != "the run folder must be an absolute path" {

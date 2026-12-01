@@ -16,7 +16,8 @@ func TestHTTPArgs(t *testing.T) {
 		ExpectMin: 200,
 		ExpectMax: 200,
 	}
-	want := []string{"probe", "http",
+	want := []string{
+		"probe", "http",
 		"--url", "http://orders.orders.svc/api/orders/latest",
 		"--rate", "50",
 		"--timeout", "500ms",
@@ -32,8 +33,10 @@ func TestHTTPArgs(t *testing.T) {
 func TestHTTPArgsRoundTrip(t *testing.T) {
 	for _, o := range []HTTPOptions{
 		{URL: "http://orders.orders.svc/api/orders/latest", Rate: 200, Timeout: 2 * time.Second, ExpectMin: 200, ExpectMax: 299},
-		{URL: "http://orders.orders.svc/", Headers: map[string]string{"Host": "orders.example", "X-Query": "a=b"},
-			Rate: 50, Timeout: 500 * time.Millisecond, ExpectMin: 200, ExpectMax: 200},
+		{
+			URL: "http://orders.orders.svc/", Headers: map[string]string{"Host": "orders.example", "X-Query": "a=b"},
+			Rate: 50, Timeout: 500 * time.Millisecond, ExpectMin: 200, ExpectMax: 200,
+		},
 		{URL: "https://orders.orders.svc:8443/health?full=1", Rate: 1, Timeout: 90 * time.Second, ExpectMin: 200, ExpectMax: 399},
 	} {
 		got, err := ParseHTTPArgs(HTTPArgs(o))

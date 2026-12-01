@@ -133,9 +133,11 @@ func TestPass(t *testing.T) {
 	if code := w.run(context.Background()); code != 0 {
 		t.Fatalf("exit %d, want 0\n%s", code, w.stdout.String())
 	}
-	want := []string{"load", "check", "create", "store", "deployer", "fetch", "setup", "watcher",
+	want := []string{
+		"load", "check", "create", "store", "deployer", "fetch", "setup", "watcher",
 		"install", "install-ready", "target", "probe", "start", "install-settled", "deploy", "transition-deploy",
-		"rollback", "transition-rollback", "probe-stop", "end-commands", "watch-stop", "delete"}
+		"rollback", "transition-rollback", "probe-stop", "end-commands", "watch-stop", "delete",
+	}
 	if diff := cmp.Diff(want, w.calls.list()); diff != "" {
 		t.Errorf("calls (-want +got):\n%s", diff)
 	}
@@ -226,8 +228,10 @@ func TestEachBeforeFailure(t *testing.T) {
 			w.watcher.installErr = verdict.Condition{Code: verdict.NothingWatched, Text: "must not be used"}
 		}, "install-failed", then("watcher", "install", "install-ready", "end-commands", "watch-stop", "delete")},
 		{"nothing watched", func(w *world) {
-			w.watcher.installErr = verdict.Condition{Code: verdict.NothingWatched,
-				Text: "15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet"}
+			w.watcher.installErr = verdict.Condition{
+				Code: verdict.NothingWatched,
+				Text: "15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet",
+			}
 		}, "nothing-watched", then("watcher", "install", "install-ready", "end-commands", "watch-stop", "delete")},
 		{"probe options", func(w *world) {
 			w.cluster.probeErr = verdict.Condition{Code: verdict.ConfigRejected, Text: "probe.custom.env[0]: not a form a pod's env takes"}
@@ -365,8 +369,10 @@ func TestAnImageWithAsIsRun(t *testing.T) {
 func TestCustomProbeHasNoTargetCheck(t *testing.T) {
 	w := newWorld(t)
 	image := "registry.example/tools/busybox@sha256:" + strings.Repeat("0", 64)
-	w.cfg.Probe = config.Probe{Custom: &config.Custom{Image: image, Command: []string{"sh", "-c", "echo S3CRET-VALUE"},
-		Env: []config.EnvVar{{Name: "TOKEN", ValueFrom: map[string]any{"secretKeyRef": map[string]any{"name": "probe-token", "key": "token"}}}}}}
+	w.cfg.Probe = config.Probe{Custom: &config.Custom{
+		Image: image, Command: []string{"sh", "-c", "echo S3CRET-VALUE"},
+		Env: []config.EnvVar{{Name: "TOKEN", ValueFrom: map[string]any{"secretKeyRef": map[string]any{"name": "probe-token", "key": "token"}}}},
+	}}
 	for _, name := range []verdict.WindowName{verdict.Deploy, verdict.Rollback} {
 		tr := w.watcher.transitions[name]
 		tr.Workloads = slices.Clone(tr.Workloads)
@@ -399,8 +405,10 @@ func TestCustomProbeHasNoTargetCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := file["probes"].([]any)[0].(map[string]any)
-	want := map[string]any{"kind": "custom", "target": image, "env_names": []any{"TOKEN"},
-		"command_count": 3.0, "args_count": 0.0, "certificate_checked": nil}
+	want := map[string]any{
+		"kind": "custom", "target": image, "env_names": []any{"TOKEN"},
+		"command_count": 3.0, "args_count": 0.0, "certificate_checked": nil,
+	}
 	for k, v := range want {
 		if diff := cmp.Diff(v, p[k]); diff != "" {
 			t.Errorf("probes[0].%s (-want +got):\n%s", k, diff)
@@ -541,7 +549,8 @@ func TestLateFailure(t *testing.T) {
 func TestProbeFaultIsPlacedByItsTime(t *testing.T) {
 	w := newWorld(t)
 	w.probe.events = append(w.probe.events, probe.Event{Fault: &verdict.Condition{
-		Code: verdict.ProbeExited, Text: "the probe exited with code 1", At: t0.Add(50 * time.Second)}})
+		Code: verdict.ProbeExited, Text: "the probe exited with code 1", At: t0.Add(50 * time.Second),
+	}})
 	if code := w.run(context.Background()); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
@@ -808,7 +817,8 @@ func TestToolFaultAfterTheLastWindow(t *testing.T) {
 	w := newWorld(t)
 	w.probe.events = append(w.probe.events, probe.Event{Fault: &verdict.Condition{
 		Code: verdict.InternalError, Text: "the probe's log could not be followed without a gap",
-		At: t0.Add(80 * time.Second)}})
+		At: t0.Add(80 * time.Second),
+	}})
 	if code := w.run(context.Background()); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
@@ -827,8 +837,10 @@ func TestToolFaultAfterTheLastWindow(t *testing.T) {
 // drainFault is one bad line that the drain gives, written at t0+71s, after
 // the rollback's end at t0+70s; failedCheck says it is a failed check's line.
 func drainFault(failedCheck bool) probe.Event {
-	return probe.Event{Fault: &verdict.Condition{Code: verdict.ProbeLineInvalid,
-		At: t0.Add(71 * time.Second), Text: "the line holds ok twice"}, FailedCheck: failedCheck}
+	return probe.Event{Fault: &verdict.Condition{
+		Code: verdict.ProbeLineInvalid,
+		At:   t0.Add(71 * time.Second), Text: "the line holds ok twice",
+	}, FailedCheck: failedCheck}
 }
 
 // Section 6 and section 14, point 29: a failed check's line that is a fault, written during the
@@ -1322,13 +1334,21 @@ func TestSignalAfterTheVerdictOnEveryCleanUpPath(t *testing.T) {
 		wantDelete  int
 		wantWarning []string
 	}{
-		{"the deletion failed", false, errors.New("the engine did not answer"), 1,
-			[]string{"the cluster was not deleted: the engine did not answer",
-				"interrupted after the verdict was decided"}},
-		{"the cluster is kept", true, nil, 0,
-			[]string{"interrupted after the verdict was decided"}},
-		{"the cluster is left because of the signal", false, nil, 0,
-			[]string{"interrupted after the verdict was decided"}},
+		{
+			"the deletion failed", false, errors.New("the engine did not answer"), 1,
+			[]string{
+				"the cluster was not deleted: the engine did not answer",
+				"interrupted after the verdict was decided",
+			},
+		},
+		{
+			"the cluster is kept", true, nil, 0,
+			[]string{"interrupted after the verdict was decided"},
+		},
+		{
+			"the cluster is left because of the signal", false, nil, 0,
+			[]string{"interrupted after the verdict was decided"},
+		},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -1395,8 +1415,10 @@ func TestANoClusterRunWarnsOfASignalAfterTheVerdict(t *testing.T) {
 	defer cancel()
 	out := &cancelOnWrite{cancel: cancel}
 	u := w.units()
-	code := Run(ctx, Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
-		Stdout: out, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" }}, u)
+	code := Run(ctx, Options{
+		ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+		Stdout: out, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" },
+	}, u)
 	if code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
@@ -1415,8 +1437,10 @@ func TestSignalEndsTheSteadyWait(t *testing.T) {
 	u.Clock = clk
 	done := make(chan int, 1)
 	go func() {
-		done <- Run(ctx, Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
-			Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" }}, u)
+		done <- Run(ctx, Options{
+			ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+			Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" },
+		}, u)
 	}()
 	select {
 	case <-clk.at: // the run is in the steady window's wait
@@ -1491,9 +1515,11 @@ func TestAPanicInACommandGoroutine(t *testing.T) {
 func TestTheEventReaderHandsAPanicToTheMainFlow(t *testing.T) {
 	s := &runState{}
 	events := make(chan probe.Event, 1)
-	r := &reader{events: events, ask: make(chan chan struct{}),
+	r := &reader{
+		events: events, ask: make(chan chan struct{}),
 		stop: make(chan struct{}), done: make(chan struct{}),
-		add: func(probe.Event) { panic("the timeline broke") }}
+		add: func(probe.Event) { panic("the timeline broke") },
+	}
 	s.reader = r
 	go s.read(r)
 	events <- probe.Event{}
@@ -1520,12 +1546,14 @@ func TestTheEventReaderHandsAPanicToTheMainFlow(t *testing.T) {
 	t.Run("the panic lands while a request waits", func(t *testing.T) {
 		s := &runState{}
 		events := make(chan probe.Event, 1)
-		r := &reader{events: events, ask: make(chan chan struct{}),
+		r := &reader{
+			events: events, ask: make(chan chan struct{}),
 			stop: make(chan struct{}), done: make(chan struct{}),
 			add: func(probe.Event) { panic("the timeline broke") },
 			// The reader takes the request first, and only then meets the event that panics:
 			// it never closes the reply.
-			onAsk: func() { events <- probe.Event{} }}
+			onAsk: func() { events <- probe.Event{} },
+		}
 		s.reader = r
 		go s.read(r)
 		caught := make(chan any, 1)
@@ -1591,10 +1619,14 @@ func (w *world) readMarks() ([]mark, error) {
 
 func TestTheRecordKeepsThePodsAtTheFirstFailure(t *testing.T) {
 	w := newWorld(t)
-	w.watcher.stopping = []watch.PodNote{{Name: "orders-6d5f9c-x2k4q", Workload: orders, Old: true,
-		For: 300 * time.Millisecond}}
-	w.watcher.starting = []watch.PodNote{{Name: "orders-7f8e9d-k3m2p", Workload: orders,
-		For: 800 * time.Millisecond}}
+	w.watcher.stopping = []watch.PodNote{{
+		Name: "orders-6d5f9c-x2k4q", Workload: orders, Old: true,
+		For: 300 * time.Millisecond,
+	}}
+	w.watcher.starting = []watch.PodNote{{
+		Name: "orders-7f8e9d-k3m2p", Workload: orders,
+		For: 800 * time.Millisecond,
+	}}
 	w.probe.events = append(w.probe.events, failureAt(20*time.Second, 20*time.Second))
 	if code := w.run(context.Background()); code != 1 {
 		t.Fatalf("exit %d, want 1", code)
@@ -1654,10 +1686,16 @@ func TestTheEvidenceWrapperWarns(t *testing.T) {
 		want  string
 		write int
 	}{
-		{"a write fails", stubFile{writeErr: errors.New("no room")},
-			"the evidence deploy could not be written: no room", 2},
-		{"a close fails", stubFile{closeErr: errors.New("no room")},
-			"the evidence deploy could not be written: no room", 0},
+		{
+			"a write fails",
+			stubFile{writeErr: errors.New("no room")},
+			"the evidence deploy could not be written: no room", 2,
+		},
+		{
+			"a close fails",
+			stubFile{closeErr: errors.New("no room")},
+			"the evidence deploy could not be written: no room", 0,
+		},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -1922,8 +1960,10 @@ func TestASignalLeavesTheProbeUnasked(t *testing.T) {
 	defer cancel()
 	u := w.units()
 	u.Clock = &lateClock{fakeClock: w.clock, before: cancel} // the signal comes in the steady window
-	code := Run(ctx, Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
-		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" }}, u)
+	code := Run(ctx, Options{
+		ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" },
+	}, u)
 	if code != 2 {
 		t.Errorf("exit %d, want 2", code)
 	}
@@ -2224,8 +2264,10 @@ func TestADecisionAfterASignalThatPanics(t *testing.T) {
 	if window, text := r.windowOf("internal-error"); window != "deploy" || text != "the watcher broke" {
 		t.Errorf("internal-error in window %q with text %q", window, text)
 	}
-	want := []string{"the tool failed after the verdict was decided: the verdict broke",
-		"interrupted after the verdict was decided"}
+	want := []string{
+		"the tool failed after the verdict was decided: the verdict broke",
+		"interrupted after the verdict was decided",
+	}
 	if diff := cmp.Diff(want, r.Warnings); diff != "" {
 		t.Errorf("warnings (-want +got):\n%s", diff)
 	}
@@ -2273,8 +2315,10 @@ func TestADecisionThatPanicsWhileItKeepsThePods(t *testing.T) {
 	if n := w.calls.count("probe-stop"); n != 1 {
 		t.Errorf("the probe's Stop was called %d times, want 1", n)
 	}
-	want := []string{"the tool failed after the verdict was decided: the watch unit broke",
-		"interrupted after the verdict was decided"}
+	want := []string{
+		"the tool failed after the verdict was decided: the watch unit broke",
+		"interrupted after the verdict was decided",
+	}
 	if diff := cmp.Diff(want, r.Warnings); diff != "" {
 		t.Errorf("warnings (-want +got):\n%s", diff)
 	}
@@ -2321,8 +2365,10 @@ func TestASignalPlacedBeforeAToolFailureIsPlacedOnce(t *testing.T) {
 		cancel() // the signal comes in the steady window
 		w.probe.send(passes(1, 1)[0])
 	}}
-	code := Run(ctx, Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
-		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" }}, u)
+	code := Run(ctx, Options{
+		ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" },
+	}, u)
 	if code != 2 {
 		t.Errorf("exit %d, want 2", code)
 	}
@@ -2430,8 +2476,10 @@ func TestTheInstallRecordAtEachEnding(t *testing.T) {
 // the probe then never starts. Both reasons are listed, and neither has a window.
 func TestFaultsBeforeAFailedStartAreReasons(t *testing.T) {
 	w := newWorld(t)
-	w.probe.events = []probe.Event{{Fault: &verdict.Condition{Code: verdict.ProbeLineInvalid,
-		Text: "the line is not one JSON object", At: w.clock.Now()}}}
+	w.probe.events = []probe.Event{{Fault: &verdict.Condition{
+		Code: verdict.ProbeLineInvalid,
+		Text: "the line is not one JSON object", At: w.clock.Now(),
+	}}}
 	w.probe.startErr = verdict.Condition{Code: verdict.ProbeNotStarted, Text: "no observation within limits.timeout"}
 	if code := w.run(context.Background()); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
@@ -2558,8 +2606,10 @@ func TestAFailedCheckInTheInstallWindowDecidesNothing(t *testing.T) {
 func TestTheInstallWindowNotVerified(t *testing.T) {
 	first := t0.Add(-15 * time.Second)
 	failed := verdict.Condition{Code: verdict.InstallFailed, Text: "the install was not ready when limits.timeout passed"}
-	agent := verdict.Condition{Code: verdict.WorkloadUnsupported, At: t0.Add(-6 * time.Second),
-		Text: "daemonset/agent updates with OnDelete; the tool judges only a workload that updates by rolling"}
+	agent := verdict.Condition{
+		Code: verdict.WorkloadUnsupported, At: t0.Add(-6 * time.Second),
+		Text: "daemonset/agent updates with OnDelete; the tool judges only a workload that updates by rolling",
+	}
 	settling := func(s watch.Settling) func(*world) {
 		return func(w *world) { w.watcher.settle = func(time.Time) watch.Settling { return s } }
 	}
@@ -2570,21 +2620,29 @@ func TestTheInstallWindowNotVerified(t *testing.T) {
 		end          time.Time // the install window's end in windows.json
 	}{
 		{"the probe exits", func(w *world) {
-			w.probe.events = append(w.probe.events, probe.Event{Fault: &verdict.Condition{Code: verdict.ProbeExited,
-				Text: "the probe exited with exit code 1 (Error)", At: t0.Add(-5 * time.Second)}})
+			w.probe.events = append(w.probe.events, probe.Event{Fault: &verdict.Condition{
+				Code: verdict.ProbeExited,
+				Text: "the probe exited with exit code 1 (Error)", At: t0.Add(-5 * time.Second),
+			}})
 		}, "probe-exited", "install", t0},
 		{"the probe is silent and then writes again", func(w *world) {
 			w.probe.events = append(passes(-15, -12), passes(-5, 70)...)
 		}, "probe-silent", "install", t0},
-		{"the install fails while it settles",
+		{
+			"the install fails while it settles",
 			settling(watch.Settling{First: first, Ended: t0.Add(25 * time.Second), InWindow: []verdict.Condition{failed}}),
-			"install-failed", "install", t0.Add(25 * time.Second)},
-		{"a workload the tool cannot judge appears",
+			"install-failed", "install", t0.Add(25 * time.Second),
+		},
+		{
+			"a workload the tool cannot judge appears",
 			settling(watch.Settling{First: first, Settled: t0, Ended: t0, InWindow: []verdict.Condition{agent}}),
-			"workload-unsupported", "install", t0},
-		{"the install had failed before the first observation",
+			"workload-unsupported", "install", t0,
+		},
+		{
+			"the install had failed before the first observation",
 			settling(watch.Settling{First: first, Ended: first, Before: []verdict.Condition{failed}}),
-			"install-failed", "", first},
+			"install-failed", "", first,
+		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			w := newWorld(t)
@@ -2776,11 +2834,15 @@ func installWindowJudgedLate(t *testing.T, failedCheck bool) {
 	w := newWorld(t)
 	u := w.units()
 	u.Clock = &lateClock{fakeClock: w.clock, before: func() {
-		w.probe.send(probe.Event{Fault: &verdict.Condition{Code: verdict.ProbeLineInvalid,
-			Text: "the line is not one JSON object", At: t0.Add(-5 * time.Second)}, FailedCheck: failedCheck})
+		w.probe.send(probe.Event{Fault: &verdict.Condition{
+			Code: verdict.ProbeLineInvalid,
+			Text: "the line is not one JSON object", At: t0.Add(-5 * time.Second),
+		}, FailedCheck: failedCheck})
 	}}
-	code := Run(context.Background(), Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
-		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" }}, u)
+	code := Run(context.Background(), Options{
+		ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+		Stdout: &w.stdout, Stderr: &w.stderr, Version: "test", Getenv: func(string) string { return "" },
+	}, u)
 	if code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
@@ -2851,8 +2913,10 @@ func TestRestartTransition(t *testing.T) {
 // workload and the server's text, and never as a transition that replaced no pod.
 func TestRestartStopsAtARefusal(t *testing.T) {
 	w := restartWorld(t)
-	w.watcher.restart = watch.Restart{Accepted: false, Workload: "statefulset/db",
-		Text: `admission webhook "deny" denied the request`}
+	w.watcher.restart = watch.Restart{
+		Accepted: false, Workload: "statefulset/db",
+		Text: `admission webhook "deny" denied the request`,
+	}
 	w.watcher.transitions[verdict.Restart] = watch.Transition{}
 	if code := w.run(context.Background()); code != 2 {
 		t.Fatalf("exit %d, want 2\n%s", code, w.stdout.String())
@@ -2879,16 +2943,20 @@ func TestRestartOnlyInstallNamesTheCandidate(t *testing.T) {
 	settleWith := func(text string) func(w *world) {
 		return func(w *world) {
 			w.watcher.settle = func(first time.Time) watch.Settling {
-				return watch.Settling{First: first, Ended: first.Add(5 * time.Second),
-					InWindow: []verdict.Condition{{Code: verdict.InstallFailed, At: first.Add(5 * time.Second), Text: text}}}
+				return watch.Settling{
+					First: first, Ended: first.Add(5 * time.Second),
+					InWindow: []verdict.Condition{{Code: verdict.InstallFailed, At: first.Add(5 * time.Second), Text: text}},
+				}
 			}
 		}
 	}
 	settleBefore := func(text string) func(w *world) {
 		return func(w *world) {
 			w.watcher.settle = func(first time.Time) watch.Settling {
-				return watch.Settling{First: first, Ended: first.Add(5 * time.Second),
-					Before: []verdict.Condition{{Code: verdict.InstallFailed, Text: text}}}
+				return watch.Settling{
+					First: first, Ended: first.Add(5 * time.Second),
+					Before: []verdict.Condition{{Code: verdict.InstallFailed, Text: text}},
+				}
 			}
 		}
 	}
@@ -2917,18 +2985,36 @@ func TestRestartOnlyInstallNamesTheCandidate(t *testing.T) {
 		{"not ready within the limit, with a previous release", both, func(w *world) {
 			w.watcher.installErr = verdict.Condition{Code: verdict.InstallFailed, Text: within}
 		}, "", "the install was not ready within limits.timeout", []string{"deployment/orders: 0 of 2 ready"}},
-		{"not ready when the limit passed, restart only", restartOnly, settleWith(passed),
-			"install", "the install of the candidate was not ready when limits.timeout passed", []string{"pod orders-1 was deleted"}},
-		{"not ready when the limit passed, with a previous release", both, settleWith(passed),
-			"install", "the install was not ready when limits.timeout passed", []string{"pod orders-1 was deleted"}},
-		{"stopped being ready, restart only", restartOnly, settleWith(stopped),
-			"install", "the install of the candidate stopped being ready after limits.timeout, while it still settled", []string{"pod orders-1 was deleted"}},
-		{"stopped being ready, with a previous release", both, settleWith(stopped),
-			"install", "the install stopped being ready after limits.timeout, while it still settled", []string{"pod orders-1 was deleted"}},
-		{"stopped being ready before the install window, restart only", restartOnly, settleBefore(stopped),
-			"", "the install of the candidate stopped being ready after limits.timeout, while it still settled", []string{"pod orders-1 was deleted"}},
-		{"stopped being ready before the install window, with a previous release", both, settleBefore(stopped),
-			"", "the install stopped being ready after limits.timeout, while it still settled", []string{"pod orders-1 was deleted"}},
+		{
+			"not ready when the limit passed, restart only", restartOnly, settleWith(passed),
+			"install", "the install of the candidate was not ready when limits.timeout passed",
+			[]string{"pod orders-1 was deleted"},
+		},
+		{
+			"not ready when the limit passed, with a previous release", both, settleWith(passed),
+			"install", "the install was not ready when limits.timeout passed",
+			[]string{"pod orders-1 was deleted"},
+		},
+		{
+			"stopped being ready, restart only", restartOnly, settleWith(stopped),
+			"install", "the install of the candidate stopped being ready after limits.timeout, while it still settled",
+			[]string{"pod orders-1 was deleted"},
+		},
+		{
+			"stopped being ready, with a previous release", both, settleWith(stopped),
+			"install", "the install stopped being ready after limits.timeout, while it still settled",
+			[]string{"pod orders-1 was deleted"},
+		},
+		{
+			"stopped being ready before the install window, restart only", restartOnly, settleBefore(stopped),
+			"", "the install of the candidate stopped being ready after limits.timeout, while it still settled",
+			[]string{"pod orders-1 was deleted"},
+		},
+		{
+			"stopped being ready before the install window, with a previous release", both, settleBefore(stopped),
+			"", "the install stopped being ready after limits.timeout, while it still settled",
+			[]string{"pod orders-1 was deleted"},
+		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			w := newWorld(t)
@@ -3106,8 +3192,10 @@ func formsOf(t *testing.T, user, pw string) map[string]string {
 func TestPasswordsAreMaskedEverywhere(t *testing.T) {
 	const pw1, pw2 = "s3cret-pass", "pa\"ss<&"
 	w := newWorld(t)
-	w.cfg.Registries = []config.Registry{{Host: "registry.example", Username: "ci", Password: pw1},
-		{Host: "docker.io", Username: "ci2", Password: pw2}}
+	w.cfg.Registries = []config.Registry{
+		{Host: "registry.example", Username: "ci", Password: pw1},
+		{Host: "docker.io", Username: "ci2", Password: pw2},
+	}
 	probePod, err := json.Marshal(map[string]string{"message": pw2})
 	if err != nil {
 		t.Fatal(err)
@@ -3157,8 +3245,10 @@ func TestPasswordsAreMaskedEverywhere(t *testing.T) {
 	for name, f := range formsOf(t, "ci2", pw2) {
 		forms["pw2's "+name] = f
 	}
-	texts := map[string]string{"stdout": w.stdout.String(), "stderr": w.stderr.String(),
-		"GITHUB_OUTPUT": readFile(t, output), "GITHUB_STEP_SUMMARY": readFile(t, summary)}
+	texts := map[string]string{
+		"stdout": w.stdout.String(), "stderr": w.stderr.String(),
+		"GITHUB_OUTPUT": readFile(t, output), "GITHUB_STEP_SUMMARY": readFile(t, summary),
+	}
 	err = filepath.WalkDir(w.out, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -3238,10 +3328,14 @@ func TestStderrIsMasked(t *testing.T) {
 		w    *panicWriter
 		want string
 	}{
-		{"the final write panics", &panicWriter{text: "the results writer broke: " + pw1},
-			"rollproof: cannot write results: the results writer broke: ***\n"},
-		{"the final write fails", &panicWriter{err: errors.New("the disk said " + pw1)},
-			"rollproof: cannot write results: the disk said ***\n"},
+		{
+			"the final write panics", &panicWriter{text: "the results writer broke: " + pw1},
+			"rollproof: cannot write results: the results writer broke: ***\n",
+		},
+		{
+			"the final write fails", &panicWriter{err: errors.New("the disk said " + pw1)},
+			"rollproof: cannot write results: the disk said ***\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -3284,8 +3378,10 @@ func TestProbeLogIsClosed(t *testing.T) {
 	}{
 		{"a run that passes", false, nil, 0, 1, "probe-stop"},
 		{"a signal in the deploy", true, nil, 2, 0, ""},
-		{"Cluster.Probe fails", false, verdict.Condition{Code: verdict.ConfigRejected,
-			Text: "the probe's pod cannot be written"}, 2, 0, "probe"},
+		{"Cluster.Probe fails", false, verdict.Condition{
+			Code: verdict.ConfigRejected,
+			Text: "the probe's pod cannot be written",
+		}, 2, 0, "probe"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newWorld(t)
@@ -3489,8 +3585,12 @@ func TestWhatVerdictSaysAfterEachEnding(t *testing.T) {
 		summary  bool
 		refused  bool
 	}{
-		{"a pass", func(t *testing.T, w *world, cancel context.CancelFunc) {},
-			0, []string{"not-verified", "pass"}, true, false},
+		{
+			"a pass", func(t *testing.T, w *world, cancel context.CancelFunc) {},
+			0,
+			[]string{"not-verified", "pass"},
+			true, false,
+		},
 		{"a fail", func(t *testing.T, w *world, cancel context.CancelFunc) {
 			w.probe.events = append(w.probe.events, failureAt(20*time.Second, 20*time.Second))
 		}, 1, []string{"not-verified", "fail"}, true, false},

@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strings"
 	"syscall"
@@ -31,8 +32,6 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
 	"sigs.k8s.io/yaml"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (

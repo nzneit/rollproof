@@ -79,8 +79,11 @@ func TestCommandsReleases(t *testing.T) {
 		commands config.Commands
 		want     []Release
 	}{
-		{"all three", allThree(), []Release{{Role: "install", Program: "kubectl"},
-			{Role: "deploy", Program: "kubectl"}, {Role: "rollback", Program: "./rollback.sh"}}},
+		{"all three", allThree(), []Release{
+			{Role: "install", Program: "kubectl"},
+			{Role: "deploy", Program: "kubectl"},
+			{Role: "rollback", Program: "./rollback.sh"},
+		}},
 		{"install only", config.Commands{Install: allThree().Install}, []Release{{Role: "install", Program: "kubectl"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -134,8 +137,10 @@ func TestCommandsRunInTheFolderWithoutHelmVariables(t *testing.T) {
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "HELM_") })
 	env = append(env, "HELM_KUBEAPISERVER=https://elsewhere.example:6443", "HELM_DRIVER=sql")
 	h := newHarness(t, env)
-	d := NewCommands(CommandsOptions{Commands: config.Commands{Install: []string{"sh", "-c", "pwd -P; env"}},
-		Timeout: time.Minute, Runner: h.runner})
+	d := NewCommands(CommandsOptions{
+		Commands: config.Commands{Install: []string{"sh", "-c", "pwd -P; env"}},
+		Timeout:  time.Minute, Runner: h.runner,
+	})
 	if r := d.Install(t.Context()); r.Ending != Succeeded {
 		t.Fatalf("install ended %s", r.Ending)
 	}

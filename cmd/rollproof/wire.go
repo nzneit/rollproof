@@ -108,8 +108,10 @@ func clusterSpec(cfg *config.Config, n string, keep bool, evidence func(string) 
 // text. A kept cluster's text ends with kept, the sentence its Kept gives. It follows
 // internal/cluster's own clean-up after a failed step.
 func failedClientError(ctx context.Context, keep bool, kept string, collect, del func(context.Context) error, clientErr error) error {
-	c := verdict.Condition{Code: verdict.ClusterFailed,
-		Text: "the cluster's API server cannot be reached: " + clientErr.Error()}
+	c := verdict.Condition{
+		Code: verdict.ClusterFailed,
+		Text: "the cluster's API server cannot be reached: " + clientErr.Error(),
+	}
 	if ctx.Err() == nil {
 		if cerr := collect(ctx); cerr != nil {
 			c.Text += cluster.LogsNotCollected + cerr.Error()
@@ -174,8 +176,10 @@ var _ run.Cluster = (*session)(nil)
 func (s *session) Store(ctx context.Context) (string, map[string]config.ImageRef, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "", nil, verdict.Condition{Code: verdict.InternalError,
-			Text: "the tool's own binary cannot be found: " + err.Error()}
+		return "", nil, verdict.Condition{
+			Code: verdict.InternalError,
+			Text: "the tool's own binary cannot be found: " + err.Error(),
+		}
 	}
 	stored, err := images.Store(ctx, s.c, exe, s.cfg.Images, s.cfg.Limits.Timeout)
 	if err != nil {
@@ -302,8 +306,10 @@ func podOptions(cfg *config.Config, probeImage string) (probe.PodOptions, error)
 		if err != nil {
 			return probe.PodOptions{}, err
 		}
-		return probe.PodOptions{Image: cu.Image, Command: cu.Command, Args: cu.Args, Env: env,
-			ServiceAccountToken: true, Drain: customDrain, MirrorNote: cfg.MirrorNote}, nil
+		return probe.PodOptions{
+			Image: cu.Image, Command: cu.Command, Args: cu.Args, Env: env,
+			ServiceAccountToken: true, Drain: customDrain, MirrorNote: cfg.MirrorNote,
+		}, nil
 	}
 	return probe.PodOptions{
 		Image:      probeImage,

@@ -131,8 +131,10 @@ func TestWaitForRegistryReportsTheLastAnswer(t *testing.T) {
 		url  func(t *testing.T) string
 		want string // in the error's text
 	}{
-		{"a 503, then requests that hang past the deadline", func(t *testing.T) string { return hangs(t, 1) },
-			"with 200 in time; the last answer: 503 Service Unavailable"},
+		{
+			"a 503, then requests that hang past the deadline", func(t *testing.T) string { return hangs(t, 1) },
+			"with 200 in time; the last answer: 503 Service Unavailable",
+		},
 		{"connections refused", refused, "connection refused"},
 		{"no answer at all", func(t *testing.T) string { return hangs(t, 0) }, "before the deadline"},
 	} {

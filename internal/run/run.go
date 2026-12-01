@@ -563,8 +563,10 @@ func (s *runState) transitionsStep(ctx context.Context) bool {
 			}
 		default:
 			// A name this build cannot start never falls through to another transition.
-			s.tl.Before = append(s.tl.Before, verdict.Condition{Code: verdict.InternalError,
-				Text: "the tool cannot start a " + string(name) + " transition"})
+			s.tl.Before = append(s.tl.Before, verdict.Condition{
+				Code: verdict.InternalError,
+				Text: "the tool cannot start a " + string(name) + " transition",
+			})
 			return true
 		}
 		s.tl.Windows[w].Start = began
@@ -647,8 +649,10 @@ func (s *runState) placeRestart(i int, tr watch.Transition, rs watch.Restart) {
 	case stalled:
 		w.Conditions = append(w.Conditions, verdict.Condition{Code: verdict.TransitionStalled, Text: atLimit})
 	case !rs.Accepted && rs.Workload != "":
-		w.Conditions = append(w.Conditions, verdict.Condition{Code: verdict.RestartFailed,
-			Text: "the API server refused the restart of " + rs.Workload + ": " + rs.Text})
+		w.Conditions = append(w.Conditions, verdict.Condition{
+			Code: verdict.RestartFailed,
+			Text: "the API server refused the restart of " + rs.Workload + ": " + rs.Text,
+		})
 	}
 }
 
@@ -970,11 +974,15 @@ func (s *runState) passedWithAWindowOpen(t verdict.Timeline, d verdict.Decision)
 	for i, w := range t.Windows {
 		switch {
 		case w.Start.IsZero():
-			t.Before = append(t.Before, verdict.Condition{Code: verdict.InternalError,
-				Text: "the run ended although the " + string(w.Name) + " window never ran"})
+			t.Before = append(t.Before, verdict.Condition{
+				Code: verdict.InternalError,
+				Text: "the run ended although the " + string(w.Name) + " window never ran",
+			})
 		case w.End.IsZero():
-			t.Windows[i].Conditions = append(t.Windows[i].Conditions, verdict.Condition{Code: verdict.InternalError,
-				Text: "the run ended while the " + string(w.Name) + " window was still open"})
+			t.Windows[i].Conditions = append(t.Windows[i].Conditions, verdict.Condition{
+				Code: verdict.InternalError,
+				Text: "the run ended while the " + string(w.Name) + " window was still open",
+			})
 		default:
 			continue
 		}
@@ -1531,8 +1539,10 @@ func (s *runState) readEvents(events <-chan probe.Event) {
 			s.addEvent(ev)
 		}
 	}
-	r := &reader{events: events, add: add, ask: make(chan chan struct{}),
-		stop: make(chan struct{}), done: make(chan struct{})}
+	r := &reader{
+		events: events, add: add, ask: make(chan chan struct{}),
+		stop: make(chan struct{}), done: make(chan struct{}),
+	}
 	s.reader = r
 	go s.read(r)
 }

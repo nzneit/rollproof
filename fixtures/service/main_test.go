@@ -121,8 +121,10 @@ func TestVersion(t *testing.T) {
 // After it listens, the server fails /work for FAIL_FOR, counted from FAIL_AFTER, while /readyz
 // and /version answer as before, and the failures end on their own.
 func TestFailsForAWhileAfterItListens(t *testing.T) {
-	ready, _, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
-		"FAIL_AFTER": "300ms", "FAIL_FOR": "300ms"})
+	ready, _, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
+		"FAIL_AFTER": "300ms", "FAIL_FOR": "300ms",
+	})
 	addr := listening(t, ready, done)
 	began := time.Now()
 
@@ -262,8 +264,10 @@ func TestStartDelay(t *testing.T) {
 }
 
 func TestHelperServesOnThenDrains(t *testing.T) {
-	ready, stop, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "helper",
-		"SERVE_AFTER_TERM": "300ms", "DRAIN_DEADLINE": "2s"})
+	ready, stop, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "helper",
+		"SERVE_AFTER_TERM": "300ms", "DRAIN_DEADLINE": "2s",
+	})
 	addr := listening(t, ready, done)
 	stop()
 	time.Sleep(100 * time.Millisecond)
@@ -292,8 +296,10 @@ func TestHelperServesOnThenDrains(t *testing.T) {
 }
 
 func TestDrainNow(t *testing.T) {
-	ready, stop, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
-		"DRAIN_DEADLINE": "2s"})
+	ready, stop, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
+		"DRAIN_DEADLINE": "2s",
+	})
 	addr := listening(t, ready, done)
 	inFlight := make(chan int, 1)
 	go func() {

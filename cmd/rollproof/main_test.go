@@ -217,23 +217,44 @@ func TestFailedClientError(t *testing.T) {
 		wantText     string
 		wantJoined   string
 	}{
-		{"kept", true, false, "", nil, cleanUp, 1, 0, []string{"collect"},
-			reached + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", ""},
-		{"the run's context has ended", false, true, "", nil, cleanUp, 0, 0, nil, reached, ""},
-		{"the run's context has ended, and the cluster is kept", true, true, "", nil, cleanUp, 0, 0, nil,
-			reached + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", ""},
-		{"the delete succeeds", false, false, "", nil, nil, 1, 1, []string{"collect", "delete"}, reached, ""},
-		{"the delete fails", false, false, "", nil, cleanUp, 1, 1, []string{"collect", "delete"}, left,
-			"the clean-up after it failed: the engine is gone"},
-		{"the logs cannot be collected", false, false, "", errors.New("no nodes"), nil, 1, 1,
-			[]string{"collect", "delete"}, reached + noLogs, ""},
-		{"the logs cannot be collected, and the cluster is kept", true, false, "", errors.New("no nodes"), nil, 1, 0,
+		{
+			"kept", true, false, "", nil, cleanUp, 1, 0,
 			[]string{"collect"},
-			reached + noLogs + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", ""},
-		{"a signal during the collection", false, false, "collect", nil, nil, 1, 0, []string{"collect"},
-			reached + "; the cluster's logs were not all collected: context canceled", ""},
-		{"a signal during the delete", false, false, "delete", nil, nil, 1, 1, []string{"collect", "delete"}, left,
-			"the clean-up after it failed: context canceled"},
+			reached + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", "",
+		},
+		{"the run's context has ended", false, true, "", nil, cleanUp, 0, 0, nil, reached, ""},
+		{
+			"the run's context has ended, and the cluster is kept", true, true, "", nil, cleanUp, 0, 0, nil,
+			reached + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", "",
+		},
+		{"the delete succeeds", false, false, "", nil, nil, 1, 1, []string{"collect", "delete"}, reached, ""},
+		{
+			"the delete fails", false, false, "", nil, cleanUp, 1, 1,
+			[]string{"collect", "delete"},
+			left,
+			"the clean-up after it failed: the engine is gone",
+		},
+		{
+			"the logs cannot be collected", false, false, "", errors.New("no nodes"), nil, 1, 1,
+			[]string{"collect", "delete"},
+			reached + noLogs, "",
+		},
+		{
+			"the logs cannot be collected, and the cluster is kept", true, false, "", errors.New("no nodes"), nil, 1, 0,
+			[]string{"collect"},
+			reached + noLogs + ". The cluster is kept: kubeconfig /tmp/rollproof-x/kubeconfig, context kind-rollproof-x", "",
+		},
+		{
+			"a signal during the collection", false, false, "collect", nil, nil, 1, 0,
+			[]string{"collect"},
+			reached + "; the cluster's logs were not all collected: context canceled", "",
+		},
+		{
+			"a signal during the delete", false, false, "delete", nil, nil, 1, 1,
+			[]string{"collect", "delete"},
+			left,
+			"the clean-up after it failed: context canceled",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -307,8 +328,10 @@ func TestStoreFailedTakesTheLogs(t *testing.T) {
 		{"the logs cannot be collected", failed, false, false, errors.New("no nodes"), 1, nil, failed.Text + noLogs},
 		{"an internal-error error", internal, false, false, nil, 0, internal, ""},
 		{"the run's context has ended", failed, true, false, nil, 0, failed, ""},
-		{name: "a signal during the collection", err: failed, cancelDuring: true, wantCalls: 1,
-			wantText: failed.Text + "; the cluster's logs were not all collected: context canceled"},
+		{
+			name: "a signal during the collection", err: failed, cancelDuring: true, wantCalls: 1,
+			wantText: failed.Text + "; the cluster's logs were not all collected: context canceled",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -382,8 +405,10 @@ func TestEndCommands(t *testing.T) {
 		defer cancel()
 		ran := make(chan deploy.Result, 1)
 		go func() {
-			ran <- s.runner.Run(ctx, deploy.Command{Name: "c", Args: []string{"sh", "-c",
-				`echo $$ > "$0"; trap "" TERM; while :; do sleep 0.05; done`, pidFile}})
+			ran <- s.runner.Run(ctx, deploy.Command{Name: "c", Args: []string{
+				"sh", "-c",
+				`echo $$ > "$0"; trap "" TERM; while :; do sleep 0.05; done`, pidFile,
+			}})
 		}()
 		deadline := time.Now().Add(5 * time.Second)
 		for {
@@ -424,10 +449,14 @@ func TestDeployerChoosesTheDriver(t *testing.T) {
 		deploy config.Deploy
 		want   string
 	}{
-		{"commands", config.Deploy{Namespace: "orders",
-			Commands: &config.Commands{Install: []string{"kubectl", "apply", "-k", "x"}}}, "*deploy.CommandsDriver"},
-		{"helm with no previous", config.Deploy{Namespace: "orders",
-			Helm: &config.Helm{Release: "orders", Candidate: &config.Release{Chart: "./chart", IsPath: true}}}, "*deploy.HelmDriver"},
+		{"commands", config.Deploy{
+			Namespace: "orders",
+			Commands:  &config.Commands{Install: []string{"kubectl", "apply", "-k", "x"}},
+		}, "*deploy.CommandsDriver"},
+		{"helm with no previous", config.Deploy{
+			Namespace: "orders",
+			Helm:      &config.Helm{Release: "orders", Candidate: &config.Release{Chart: "./chart", IsPath: true}},
+		}, "*deploy.HelmDriver"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -489,13 +518,15 @@ func customConfig() *config.Config {
 	return &config.Config{Limits: config.Limits{Timeout: time.Minute}, Probe: config.Probe{Custom: &config.Custom{
 		Image:   "registry.example/tools/busybox@sha256:" + strings.Repeat("0", 64),
 		Command: []string{"sh", "-c", "loop"}, Args: []string{"a"},
-		Env: []config.EnvVar{{Name: "TOKEN", ValueFrom: map[string]any{"secretKeyRef": map[string]any{"name": "probe-token", "key": "token"}}}}}}}
+		Env: []config.EnvVar{{Name: "TOKEN", ValueFrom: map[string]any{"secretKeyRef": map[string]any{"name": "probe-token", "key": "token"}}}},
+	}}}
 }
 
 // httpConfig is a configuration whose probe is the built-in one, with a request timeout of 2 s.
 func httpConfig() *config.Config {
 	return &config.Config{Limits: config.Limits{Timeout: time.Minute}, Probe: config.Probe{HTTP: &config.HTTP{
-		URL: "http://orders.orders.svc/", Rate: 200, Timeout: 2 * time.Second, ExpectMin: 200, ExpectMax: 299}}}
+		URL: "http://orders.orders.svc/", Rate: 200, Timeout: 2 * time.Second, ExpectMin: 200, ExpectMax: 299,
+	}}}
 }
 
 // badEnvConfig is a custom probe's configuration whose env entry a pod cannot hold.
@@ -588,8 +619,10 @@ func TestPodOptions(t *testing.T) {
 func TestClusterSpec(t *testing.T) {
 	ev := func(string) (io.WriteCloser, error) { return nil, nil }
 	cfg := &config.Config{
-		Cluster: config.Cluster{NodeImage: "kindest/node:v1.37.0@sha256:" + strings.Repeat("d", 64),
-			RegistryImage: "registry:3@sha256:" + strings.Repeat("e", 64), Workers: 2},
+		Cluster: config.Cluster{
+			NodeImage:     "kindest/node:v1.37.0@sha256:" + strings.Repeat("d", 64),
+			RegistryImage: "registry:3@sha256:" + strings.Repeat("e", 64), Workers: 2,
+		},
 		Deploy: config.Deploy{Namespace: "orders"},
 		Limits: config.Limits{Timeout: 3 * time.Minute},
 		Registries: []config.Registry{
@@ -633,8 +666,10 @@ func TestWatchOptions(t *testing.T) {
 	}
 	s := &session{client: fake.NewClientset(), cfg: cfg, evidence: ev}
 	o := s.watchOptions(cfg)
-	want := watch.Options{Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
-		Timeout: 3 * time.Minute, Workers: 2, ProbeNamespace: "rollproof-probe"}
+	want := watch.Options{
+		Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
+		Timeout: 3 * time.Minute, Workers: 2, ProbeNamespace: "rollproof-probe",
+	}
 	if diff := cmp.Diff(want, o, cmpopts.IgnoreFields(watch.Options{}, "Now", "Evidence", "MirrorNote")); diff != "" {
 		t.Errorf("Options (-want +got):\n%s", diff)
 	}
@@ -738,8 +773,10 @@ func TestProbeHTTP(t *testing.T) {
 	var errOut bytes.Buffer
 	done := make(chan int, 1)
 	go func() {
-		done <- realMain([]string{"probe", "http", "--url", srv.URL + "/", "--rate", "20", "--timeout", "2s",
-			"--expect-status", "200-299"}, out, &errOut, noEnv)
+		done <- realMain([]string{
+			"probe", "http", "--url", srv.URL + "/", "--rate", "20", "--timeout", "2s",
+			"--expect-status", "200-299",
+		}, out, &errOut, noEnv)
 	}()
 	select {
 	case <-out.first:
@@ -772,8 +809,10 @@ func TestProbeHTTP(t *testing.T) {
 // anything: the test reaches no network.
 func TestProbeHTTPErrorExitsOne(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := realMain([]string{"probe", "http", "--url", "%zz", "--rate", "1", "--timeout", "1s",
-		"--expect-status", "200-299"}, &stdout, &stderr, noEnv)
+	code := realMain([]string{
+		"probe", "http", "--url", "%zz", "--rate", "1", "--timeout", "1s",
+		"--expect-status", "200-299",
+	}, &stdout, &stderr, noEnv)
 	if code != 1 {
 		t.Fatalf("exit %d, want 1\n%s", code, stderr.String())
 	}

@@ -520,8 +520,10 @@ func convert(f *fileConfig, x *index) (*Config, error) {
 	}
 
 	if h := f.Probe.HTTP; h != nil {
-		out := &HTTP{URL: h.URL, Headers: h.Headers, Rate: defaultRate, Timeout: orDefault(h.Timeout, defaultHTTPTimeout),
-			ExpectMin: defaultExpectMin, ExpectMax: defaultExpectMax}
+		out := &HTTP{
+			URL: h.URL, Headers: h.Headers, Rate: defaultRate, Timeout: orDefault(h.Timeout, defaultHTTPTimeout),
+			ExpectMin: defaultExpectMin, ExpectMax: defaultExpectMax,
+		}
 		if h.Rate != nil {
 			if *h.Rate < 1 {
 				return nil, x.reject("probe.http.rate", "must be 1 or more")

@@ -21,8 +21,10 @@ import (
 func service(namespace, name string, changes ...func(*corev1.Service)) *corev1.Service {
 	s := &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
-		Spec: corev1.ServiceSpec{Type: corev1.ServiceTypeClusterIP, ClusterIP: "10.96.0.20",
-			Ports: []corev1.ServicePort{{Port: 80}}},
+		Spec: corev1.ServiceSpec{
+			Type: corev1.ServiceTypeClusterIP, ClusterIP: "10.96.0.20",
+			Ports: []corev1.ServicePort{{Port: 80}},
+		},
 	}
 	for _, change := range changes {
 		change(s)
@@ -69,60 +71,100 @@ func TestCheckTarget(t *testing.T) {
 		{name: "NAME.NS.svc and the cluster's domain", objs: withAddress, url: "http://orders.orders.svc.cluster.local", service: orders},
 		{name: "a port", objs: withAddress, url: "http://orders.orders.svc:8080", service: orders},
 		{name: "a path, a query and a port", objs: withAddress, url: "http://orders.orders.svc:8080/work?ms=20", service: orders},
-		{name: "one label names a Service of the probe's namespace",
+		{
+			name: "one label names a Service of the probe's namespace",
 			objs: []runtime.Object{service("rollproof-probe", "orders")}, url: "http://orders",
-			service: &types.NamespacedName{Namespace: "rollproof-probe", Name: "orders"}},
+			service: &types.NamespacedName{Namespace: "rollproof-probe", Name: "orders"},
+		},
 		{name: "one label that names nothing is probed as it is", objs: withAddress, url: "http://orders"},
-		{name: "NAME.NS.svc that does not exist", url: "http://orders.orders.svc",
-			code: verdict.TargetUnsupported, text: missing},
-		{name: "NAME.NS.svc.cluster.local that does not exist", url: "http://orders.orders.svc.cluster.local",
-			code: verdict.TargetUnsupported, text: missing},
+		{
+			name: "NAME.NS.svc that does not exist", url: "http://orders.orders.svc",
+			code: verdict.TargetUnsupported, text: missing,
+		},
+		{
+			name: "NAME.NS.svc.cluster.local that does not exist", url: "http://orders.orders.svc.cluster.local",
+			code: verdict.TargetUnsupported, text: missing,
+		},
 		{name: "NAME.NS that does not exist is probed as it is", url: "http://orders.orders"},
-		{name: "a headless Service", objs: headless, url: "http://orders.orders.svc",
+		{
+			name: "a headless Service", objs: headless, url: "http://orders.orders.svc",
 			code: verdict.TargetUnsupported,
-			text: "Service orders/orders is headless: a headless Service has no cluster address, and its name resolves to the addresses of pods, which change; " + waysOut},
-		{name: "one pod of a headless Service", objs: headless, url: "http://orders-0.orders.orders.svc",
-			code: verdict.TargetUnsupported, text: onePod},
-		{name: "one pod, with the cluster's domain", url: "http://orders-0.orders.orders.svc.cluster.local",
-			code: verdict.TargetUnsupported, text: onePod},
-		{name: "a Service that routes only within a node", objs: nodeLocal, url: "http://orders.orders.svc",
+			text: "Service orders/orders is headless: a headless Service has no cluster address, and its name resolves to the addresses of pods, which change; " + waysOut,
+		},
+		{
+			name: "one pod of a headless Service", objs: headless, url: "http://orders-0.orders.orders.svc",
+			code: verdict.TargetUnsupported, text: onePod,
+		},
+		{
+			name: "one pod, with the cluster's domain", url: "http://orders-0.orders.orders.svc.cluster.local",
+			code: verdict.TargetUnsupported, text: onePod,
+		},
+		{
+			name: "a Service that routes only within a node", objs: nodeLocal, url: "http://orders.orders.svc",
 			code: verdict.TargetUnsupported,
-			text: "Service orders/orders routes only within a node (internalTrafficPolicy Local), so it has no endpoint for the probe's node; " + waysOut},
+			text: "Service orders/orders routes only within a node (internalTrafficPolicy Local), so it has no endpoint for the probe's node; " + waysOut,
+		},
 		{name: "an IPv4 address", objs: withAddress, url: "http://10.96.0.10"},
 		{name: "an IPv6 address with a port", objs: withAddress, url: "http://[fd00::1]:8080"},
 		{name: "an outside name", objs: withAddress, url: "http://api.example.com"},
 		{name: "two labels that name no Service", url: "http://example.com"},
 		{name: "upper case, found", objs: withAddress, url: "http://ORDERS.Orders.SVC", service: orders},
-		{name: "upper case, no such Service", url: "http://ORDERS.Orders.SVC",
-			code: verdict.TargetUnsupported, text: missing},
-		{name: "upper case, headless", objs: headless, url: "http://ORDERS.Orders.SVC",
-			code: verdict.TargetUnsupported, text: headlessText},
+		{
+			name: "upper case, no such Service", url: "http://ORDERS.Orders.SVC",
+			code: verdict.TargetUnsupported, text: missing,
+		},
+		{
+			name: "upper case, headless", objs: headless, url: "http://ORDERS.Orders.SVC",
+			code: verdict.TargetUnsupported, text: headlessText,
+		},
 		{name: "trailing dot, found", objs: withAddress, url: "http://orders.orders.svc.", service: orders},
-		{name: "trailing dot, no such Service", url: "http://orders.orders.svc.",
-			code: verdict.TargetUnsupported, text: missing},
-		{name: "trailing dot, headless", objs: headless, url: "http://orders.orders.svc.",
-			code: verdict.TargetUnsupported, text: headlessText},
+		{
+			name: "trailing dot, no such Service", url: "http://orders.orders.svc.",
+			code: verdict.TargetUnsupported, text: missing,
+		},
+		{
+			name: "trailing dot, headless", objs: headless, url: "http://orders.orders.svc.",
+			code: verdict.TargetUnsupported, text: headlessText,
+		},
 		{name: "domain and trailing dot, found", objs: withAddress, url: "http://orders.orders.svc.cluster.local.", service: orders},
-		{name: "domain and trailing dot, no such Service", url: "http://orders.orders.svc.cluster.local.",
-			code: verdict.TargetUnsupported, text: missing},
-		{name: "domain and trailing dot, headless", objs: headless, url: "http://orders.orders.svc.cluster.local.",
-			code: verdict.TargetUnsupported, text: headlessText},
-		{name: "domain without .svc", objs: withAddress, url: "http://orders.orders.cluster.local",
-			code: verdict.TargetUnsupported, text: unreadable},
-		{name: "svc.cluster.local alone", objs: withAddress, url: "http://svc.cluster.local",
-			code: verdict.TargetUnsupported, text: unreadable},
-		{name: "empty label before svc", objs: withAddress, url: "http://orders..svc",
-			code: verdict.TargetUnsupported, text: unreadable},
-		{name: "empty first label", objs: withAddress, url: "http://.orders.orders.svc",
-			code: verdict.TargetUnsupported, text: unreadable},
-		{name: "empty middle label", objs: withAddress, url: "http://orders..orders.svc",
-			code: verdict.TargetUnsupported, text: unreadable},
+		{
+			name: "domain and trailing dot, no such Service", url: "http://orders.orders.svc.cluster.local.",
+			code: verdict.TargetUnsupported, text: missing,
+		},
+		{
+			name: "domain and trailing dot, headless", objs: headless, url: "http://orders.orders.svc.cluster.local.",
+			code: verdict.TargetUnsupported, text: headlessText,
+		},
+		{
+			name: "domain without .svc", objs: withAddress, url: "http://orders.orders.cluster.local",
+			code: verdict.TargetUnsupported, text: unreadable,
+		},
+		{
+			name: "svc.cluster.local alone", objs: withAddress, url: "http://svc.cluster.local",
+			code: verdict.TargetUnsupported, text: unreadable,
+		},
+		{
+			name: "empty label before svc", objs: withAddress, url: "http://orders..svc",
+			code: verdict.TargetUnsupported, text: unreadable,
+		},
+		{
+			name: "empty first label", objs: withAddress, url: "http://.orders.orders.svc",
+			code: verdict.TargetUnsupported, text: unreadable,
+		},
+		{
+			name: "empty middle label", objs: withAddress, url: "http://orders..orders.svc",
+			code: verdict.TargetUnsupported, text: unreadable,
+		},
 		{name: "a user part that looks like a host", objs: withAddress, url: "http://orders.orders.svc@evil.example/"},
 		{name: "https adds no note", objs: withAddress, url: "https://orders.orders.svc", service: orders},
-		{name: "affinity by client address", objs: affinity, url: "http://orders.orders.svc", service: orders,
-			notes: []string{oneClient}},
-		{name: "a Service of type ExternalName names no Service of the cluster", objs: externalName,
-			url: "http://orders.orders.svc"},
+		{
+			name: "affinity by client address", objs: affinity, url: "http://orders.orders.svc", service: orders,
+			notes: []string{oneClient},
+		},
+		{
+			name: "a Service of type ExternalName names no Service of the cluster", objs: externalName,
+			url: "http://orders.orders.svc",
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			got, err := CheckTarget(t.Context(), fake.NewClientset(r.objs...), r.url)

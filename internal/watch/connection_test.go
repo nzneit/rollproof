@@ -60,12 +60,16 @@ func (s *steeredStream) run() {
 				return
 			}
 		case <-s.expire:
-			s.fail(&metav1.Status{Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
-				Message: "too old resource version"})
+			s.fail(&metav1.Status{
+				Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
+				Message: "too old resource version",
+			})
 			return
 		case <-s.throttle:
-			s.fail(&metav1.Status{Status: metav1.StatusFailure, Code: 429, Reason: metav1.StatusReasonTooManyRequests,
-				Message: "too many requests"})
+			s.fail(&metav1.Status{
+				Status: metav1.StatusFailure, Code: 429, Reason: metav1.StatusReasonTooManyRequests,
+				Message: "too many requests",
+			})
 			return
 		case <-s.end:
 			return
@@ -90,8 +94,10 @@ func (s *steeredStream) fail(status *metav1.Status) {
 func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, error)) (*Watcher, *fake.Clientset, *fakeClock, *steeredStream, *atomic.Int32) {
 	t.Helper()
 	client := fake.NewClientset(base()...)
-	first := &steeredStream{out: make(chan k8swatch.Event, 100), expire: make(chan struct{}),
-		throttle: make(chan struct{}), end: make(chan struct{}), done: make(chan struct{})}
+	first := &steeredStream{
+		out: make(chan k8swatch.Event, 100), expire: make(chan struct{}),
+		throttle: make(chan struct{}), end: make(chan struct{}), done: make(chan struct{}),
+	}
 	var watches, podWatches atomic.Int32
 	client.PrependWatchReactor("*", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
 		watches.Add(1)
@@ -115,8 +121,10 @@ func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, e
 		return false, nil, nil
 	})
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now})
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +381,8 @@ func TestAListAgainKeepsTheMomentTheWatchWentDown(t *testing.T) {
 			follow(t, w, clock.Now())
 			until(t, w, clock, func(s Transition) bool { return s.Name == verdict.Deploy })
 			var streams []*k8swatch.RaceFreeFakeWatcher
-			c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+			c := &connection{
+				w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 				list: func(context.Context, metav1.ListOptions) (runtime.Object, error) {
 					return &corev1.PodList{}, nil
 				},
@@ -381,7 +390,8 @@ func TestAListAgainKeepsTheMomentTheWatchWentDown(t *testing.T) {
 					s := k8swatch.NewRaceFreeFake()
 					streams = append(streams, s)
 					return s, nil
-				}}
+				},
+			}
 			if _, err := c.list(t.Context(), metav1.ListOptions{}); err != nil {
 				t.Fatal(err)
 			}
@@ -426,10 +436,12 @@ func TestNoStreamAfterStop(t *testing.T) {
 // before any call that the informer makes next, a watch that is up included.
 func TestAStreamsStopTellsItsEndFirst(t *testing.T) {
 	w, _, clock := startWatcher(t, nil, base()...)
-	c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+	c := &connection{
+		w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 		watch: func(context.Context, metav1.ListOptions) (k8swatch.Interface, error) {
 			return k8swatch.NewRaceFreeFake(), nil
-		}}
+		},
+	}
 	s, err := c.Watch(t.Context(), metav1.ListOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -513,11 +525,13 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 func TestTheWatchAsksForADay(t *testing.T) {
 	w, _, _ := startWatcher(t, nil, base()...)
 	var asked []int64
-	c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+	c := &connection{
+		w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 		watch: func(_ context.Context, o metav1.ListOptions) (k8swatch.Interface, error) {
 			asked = append(asked, *o.TimeoutSeconds)
 			return k8swatch.NewRaceFreeFake(), nil
-		}}
+		},
+	}
 	five, yes := int64(300), true
 	for _, o := range []metav1.ListOptions{{TimeoutSeconds: &five}, {TimeoutSeconds: &five, SendInitialEvents: &yes}} {
 		s, err := c.Watch(t.Context(), o)
@@ -539,8 +553,10 @@ func TestStartWaitsForEveryWatch(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 		return false, nil, nil
 	})
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 }})
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

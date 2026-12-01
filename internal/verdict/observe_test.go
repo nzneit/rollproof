@@ -73,8 +73,10 @@ type tally struct {
 }
 
 func tallyOf(w WindowResult) tally {
-	got := tally{Checks: w.Checks, Failed: w.Failed, AfterFinish: w.AfterFinish, Crossed: w.Crossed,
-		FirstFailure: w.FirstFailure, SlowestMs: w.SlowestMs, LagMs: w.LagMs}
+	got := tally{
+		Checks: w.Checks, Failed: w.Failed, AfterFinish: w.AfterFinish, Crossed: w.Crossed,
+		FirstFailure: w.FirstFailure, SlowestMs: w.SlowestMs, LagMs: w.LagMs,
+	}
 	if len(w.ByClass) > 0 {
 		got.ByClass = w.ByClass
 	}
@@ -100,15 +102,19 @@ func TestObserve(t *testing.T) {
 		name: "a failure in steady",
 		tl:   timeline(10*sec, steadyOnly(), passes(0, 10*sec), []Observation{failure(4500*msec, 4500*msec, "refused")}),
 		want: summary{Verdict: NotVerified, Results: []Result{ResultNotVerified, NotRun, NotRun}, Reasons: []string{"steady:steady-not-clean"}, Decided: SteadyNotClean},
-		tallies: map[WindowName]tally{Steady: {Checks: 2001, Failed: 1, ByClass: map[string]int{"refused": 1},
-			FirstFailure: at(4500 * msec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Steady: {
+			Checks: 2001, Failed: 1, ByClass: map[string]int{"refused": 1},
+			FirstFailure: at(4500 * msec), SlowestMs: 30, LagMs: 5,
+		}},
 		texts: map[string]string{"steady:steady-not-clean": "1 check failed (refused 1), first at 10:00:04.50"},
 	}, {
 		name: "243 failures in deploy, 31 of them after it finished",
 		tl:   timeline(40*sec, upToDeploy(), passes(0, 40*sec), deployFailures()),
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultFail, NotRun}, Reasons: []string{"deploy:probe-failures"}, Decided: ProbeFailures},
-		tallies: map[WindowName]tally{Deploy: {Checks: 6243, Failed: 243, AfterFinish: 31, ByClass: map[string]int{"refused": 198, "timeout": 45},
-			FirstFailure: at(12310 * msec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Deploy: {
+			Checks: 6243, Failed: 243, AfterFinish: 31, ByClass: map[string]int{"refused": 198, "timeout": 45},
+			FirstFailure: at(12310 * msec), SlowestMs: 30, LagMs: 5,
+		}},
 		texts: map[string]string{"deploy:probe-failures": "243 checks failed (refused 198, timeout 45), first at 10:00:12.31"},
 	}, {
 		name: "a failure that began before the deploy and was written in it",
@@ -145,8 +151,10 @@ func TestObserve(t *testing.T) {
 		name: "a failure written during the drain that began in the last window",
 		tl:   timeline(72*sec, allThree(), passes(0, 70*sec), []Observation{failure(69500*msec, 71500*msec, "timeout")}),
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultPass, ResultFail}, Reasons: []string{"rollback:probe-failures"}, Decided: ProbeFailures},
-		tallies: map[WindowName]tally{Rollback: {Checks: 6001, Failed: 1, AfterFinish: 1, ByClass: map[string]int{"timeout": 1},
-			FirstFailure: at(69500 * msec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Rollback: {
+			Checks: 6001, Failed: 1, AfterFinish: 1, ByClass: map[string]int{"timeout": 1},
+			FirstFailure: at(69500 * msec), SlowestMs: 30, LagMs: 5,
+		}},
 	}, {
 		name:  "a 6 s gap in the middle of deploy",
 		tl:    timeline(70*sec, allThree(), passes(0, 21*sec), passes(26*sec, 70*sec)),
@@ -217,8 +225,10 @@ func TestObserve(t *testing.T) {
 		name: "after-finish is judged on T, not on Written",
 		tl:   timeline(70*sec, allThree(), passes(0, 70*sec), []Observation{failure(24*sec, 26*sec, "refused")}),
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultFail, NotJudged}, Reasons: []string{"deploy:probe-failures"}, Decided: ProbeFailures},
-		tallies: map[WindowName]tally{Deploy: {Checks: 6001, Failed: 1, AfterFinish: 0, ByClass: map[string]int{"refused": 1},
-			FirstFailure: at(24 * sec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Deploy: {
+			Checks: 6001, Failed: 1, AfterFinish: 0, ByClass: map[string]int{"refused": 1},
+			FirstFailure: at(24 * sec), SlowestMs: 30, LagMs: 5,
+		}},
 	}, {
 		name: "a failure written in the deploy crosses no later window",
 		tl:   timeline(70*sec, allThree(), passes(0, 70*sec), []Observation{failure(30*sec, 31*sec, "refused")}),
@@ -232,12 +242,16 @@ func TestObserve(t *testing.T) {
 		tl: timeline(70*sec, allThree(), passes(0, 70*sec),
 			[]Observation{failure(30*sec, 30*sec, "refused"), failure(20*sec, 20*sec, "refused")}),
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultFail, NotJudged}, Reasons: []string{"deploy:probe-failures"}, Decided: ProbeFailures},
-		tallies: map[WindowName]tally{Deploy: {Checks: 6002, Failed: 2, AfterFinish: 1, ByClass: map[string]int{"refused": 2},
-			FirstFailure: at(20 * sec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Deploy: {
+			Checks: 6002, Failed: 2, AfterFinish: 1, ByClass: map[string]int{"refused": 2},
+			FirstFailure: at(20 * sec), SlowestMs: 30, LagMs: 5,
+		}},
 	}, {
 		name: "an open deploy judged at a zero Now",
-		tl: Timeline{Windows: []Window{steady(), inProgress(deploy()), notBegun(Rollback)}, Silence: 5 * sec,
-			Observations: []Observation{failure(12*sec, 12*sec, "refused")}},
+		tl: Timeline{
+			Windows: []Window{steady(), inProgress(deploy()), notBegun(Rollback)}, Silence: 5 * sec,
+			Observations: []Observation{failure(12*sec, 12*sec, "refused")},
+		},
 		want:      summary{Verdict: NotVerified, Results: []Result{NotJudged, NotJudged, NotRun}, Reasons: []string{":internal-error"}, Decided: InternalError},
 		texts:     map[string]string{":internal-error": "the run was judged at a moment before the deploy window began"},
 		uncounted: 1,
@@ -246,8 +260,10 @@ func TestObserve(t *testing.T) {
 		tl: timeline(40*sec, []Window{steady(), stalled(deploy()), notBegun(Rollback)}, passes(0, 40*sec),
 			[]Observation{failure(26*sec, 26*sec, "503"), failure(27*sec, 27*sec, "")}),
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultFail, NotRun}, Reasons: []string{"deploy:probe-failures"}, Decided: ProbeFailures},
-		tallies: map[WindowName]tally{Deploy: {Checks: 6002, Failed: 2, ByClass: map[string]int{"503": 1, "unclassified": 1},
-			FirstFailure: at(26 * sec), SlowestMs: 30, LagMs: 5}},
+		tallies: map[WindowName]tally{Deploy: {
+			Checks: 6002, Failed: 2, ByClass: map[string]int{"503": 1, "unclassified": 1},
+			FirstFailure: at(26 * sec), SlowestMs: 30, LagMs: 5,
+		}},
 		texts: map[string]string{"deploy:probe-failures": "2 checks failed (503 1, unclassified 1), first at 10:00:26.00"},
 	}, {
 		name: "failed checks in the install window are counted and decide nothing",
@@ -400,7 +416,8 @@ func TestLastFailure(t *testing.T) {
 		// This one began before the install window and was written in the steady one: it is the
 		// install window's, and older than the failure below that decides LastFailure.
 		failure(-16*sec, 5*sec, "timeout"),
-		failure(-14900*msec, -14900*msec, "refused"), failure(-100*msec, 300*msec, "timeout"), failure(-7*sec, -7*sec, "refused")})
+		failure(-14900*msec, -14900*msec, "refused"), failure(-100*msec, 300*msec, "timeout"), failure(-7*sec, -7*sec, "refused"),
+	})
 	d := Decide(tl)
 	if got := d.Windows[0].LastFailure; !got.Equal(at(-100 * msec)) {
 		t.Errorf("the install window's LastFailure = %v, want %v", got, at(-100*msec))

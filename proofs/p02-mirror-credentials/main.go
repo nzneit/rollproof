@@ -30,6 +30,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,8 +44,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -475,8 +474,12 @@ func prove(ctx context.Context, c *checks, work string) {
 		u         cred
 		want      int
 	}{
-		{"M", mregPort, aCred, 200}, {"M", mregPort, mCred, 200}, {"M", mregPort, hCred, 401},
-		{"R", rregPort, aCred, 200}, {"R", rregPort, hCred, 200}, {"R", rregPort, mCred, 401},
+		{"M", mregPort, aCred, 200},
+		{"M", mregPort, mCred, 200},
+		{"M", mregPort, hCred, 401},
+		{"R", rregPort, aCred, 200},
+		{"R", rregPort, hCred, 200},
+		{"R", rregPort, mCred, 401},
 	} {
 		got, err := status(ctx, http.DefaultClient, "http://127.0.0.1:"+chk.port+"/v2/", &chk.u)
 		if err != nil || got != chk.want {

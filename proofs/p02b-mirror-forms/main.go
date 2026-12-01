@@ -32,6 +32,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,8 +45,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -712,8 +711,10 @@ func prove(ctx context.Context, c *checks, work string) {
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
-	p := &proof{ctx: ctx, c: c, l: l, worker: nodes[1], dirs: dirs, pool: pool, kubeletFile: kubeletFile,
-		img: map[string]*image{}, hostsAtUp: map[string]string{}, tlsClient: &http.Client{Transport: tr, Timeout: 10 * time.Second}}
+	p := &proof{
+		ctx: ctx, c: c, l: l, worker: nodes[1], dirs: dirs, pool: pool, kubeletFile: kubeletFile,
+		img: map[string]*image{}, hostsAtUp: map[string]string{}, tlsClient: &http.Client{Transport: tr, Timeout: 10 * time.Second},
+	}
 	info("worker %s", p.worker)
 	for _, args := range [][]string{{"containerd", "--version"}, {"crictl", "--version"}, {"kubelet", "--version"}, {"iptables", "--version"}, {"iptables-nft", "--version"}, {"nft", "--version"}} {
 		if out, err := l.Exec(p.worker, nil, args...); err != nil {
@@ -1017,8 +1018,10 @@ func makeCerts(dir string) ([]byte, *x509.CertPool, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		t := &x509.Certificate{SerialNumber: s, Subject: pkix.Name{CommonName: cn}, NotBefore: notBefore, NotAfter: notAfter,
-			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: eku, DNSNames: dns, IPAddresses: ips}
+		t := &x509.Certificate{
+			SerialNumber: s, Subject: pkix.Name{CommonName: cn}, NotBefore: notBefore, NotAfter: notAfter,
+			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: eku, DNSNames: dns, IPAddresses: ips,
+		}
 		der, err := x509.CreateCertificate(rand.Reader, t, caCert, &k.PublicKey, caKey)
 		if err != nil {
 			return nil, nil, err
@@ -1613,12 +1616,16 @@ func (p *proof) caseA() {
 		pathText := strings.ReplaceAll(x.path, da, "A")
 		conds := append(pullObserved(r),
 			cond{r.ran == x.wantPull, fmt.Sprintf("the pod's pull %s (%s)", map[bool]string{true: "succeeded", false: "failed"}[x.wantPull], r)},
-			cond{anyReq(o.reqs["c"], func(q request) bool { return bare(q.path) == x.path && q.status == x.wantState }),
-				fmt.Sprintf("C answered %s with %d", pathText, x.wantState)},
+			cond{
+				anyReq(o.reqs["c"], func(q request) bool { return bare(q.path) == x.path && q.status == x.wantState }),
+				fmt.Sprintf("C answered %s with %d", pathText, x.wantState),
+			},
 		)
 		if x.byTag {
-			conds = append(conds, cond{!anyReq(o.reqs["run"], func(q request) bool { return strings.HasSuffix(bare(q.path), "/manifests/v1") }),
-				"the run's registry was not asked for the tag"})
+			conds = append(conds, cond{
+				!anyReq(o.reqs["run"], func(q request) bool { return strings.HasSuffix(bare(q.path), "/manifests/v1") }),
+				"the run's registry was not asked for the tag",
+			})
 		}
 		p.c.verdict(x.label, conds...)
 	}
@@ -1682,10 +1689,12 @@ func (p *proof) caseC() {
 			}
 			conds = append(conds,
 				cond{len(before) == 0, fmt.Sprintf("%s's /etc/hosts named no %s right after Up", node, w.Name)},
-				cond{inBlock && slices.ContainsFunc(after, func(l string) bool {
-					return strings.HasPrefix(l, w.Address+" ") || strings.HasPrefix(l, w.Address+"\t")
-				}),
-					fmt.Sprintf("%s's /etc/hosts now names %s with its address %s inside nerdctl's block", node, w.Name, w.Address)})
+				cond{
+					inBlock && slices.ContainsFunc(after, func(l string) bool {
+						return strings.HasPrefix(l, w.Address+" ") || strings.HasPrefix(l, w.Address+"\t")
+					}),
+					fmt.Sprintf("%s's /etc/hosts now names %s with its address %s inside nerdctl's block", node, w.Name, w.Address),
+				})
 		}
 	}
 	for _, args := range [][]string{
@@ -1834,8 +1843,10 @@ func (p *proof) caseD() bool {
 	}
 
 	after := p.crictlPull(publicRef, nil)
-	conds = append(conds, cond{!after.ran && after.took < 15*time.Second,
-		fmt.Sprintf("gate: after the cut, crictl pull of the public image failed within 15 seconds (%s, %v)", after, after.took.Round(time.Millisecond))})
+	conds = append(conds, cond{
+		!after.ran && after.took < 15*time.Second,
+		fmt.Sprintf("gate: after the cut, crictl pull of the public image failed within 15 seconds (%s, %v)", after, after.took.Round(time.Millisecond)),
+	})
 	if after.ran {
 		return finish()
 	}
@@ -1849,8 +1860,10 @@ func (p *proof) caseD() bool {
 	}
 	sum("d", o, mr)
 	mpath := mirrorPrefix + "/v2/team/d/manifests/" + p.img["d"].digest
-	conds = append(conds, cond{mr.ran && anyReq(o.reqs["m"], func(q request) bool { return bare(q.path) == mpath && q.status == 200 }),
-		"gate: after the cut, crictl pull --creds of " + hostB + "/team/d@D succeeded and M answered " + mirrorPrefix + "/v2/team/d/manifests/D with 200"})
+	conds = append(conds, cond{
+		mr.ran && anyReq(o.reqs["m"], func(q request) bool { return bare(q.path) == mpath && q.status == 200 }),
+		"gate: after the cut, crictl pull --creds of " + hostB + "/team/d@D succeeded and M answered " + mirrorPrefix + "/v2/team/d/manifests/D with 200",
+	})
 
 	// Case C, after the cut: M still resolves, from files; DNS alone does not.
 	hostsOut, herr := p.l.Exec(p.worker, nil, "getent", "hosts", mproxyName)

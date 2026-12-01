@@ -32,8 +32,10 @@ func logPod(name, uid, ownerKind, ownerName string, restarts int32, containers .
 	p := pod(name, uid, ownerKind, ownerName, true, false)
 	for _, c := range containers {
 		p.Spec.Containers = append(p.Spec.Containers, corev1.Container{Name: c})
-		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{Name: c, RestartCount: restarts,
-			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}}})
+		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{
+			Name: c, RestartCount: restarts,
+			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}},
+		})
 	}
 	return p
 }
@@ -262,12 +264,18 @@ func TestPodEvents(t *testing.T) {
 	create(t, client, loose)
 	wl := "deployment/orders"
 	want := []PodEvent{
-		{t0, "orders-a-1", wl, "created"}, {t0, "orders-a-1", wl, "ready"},
-		{t0, "orders-a-2", wl, "created"}, {t0, "orders-a-2", wl, "ready"},
-		{at(1), "orders-a-1", wl, "deleted"}, {at(1), "orders-a-1", wl, "gone"},
-		{at(1), "orders-a-2", wl, "deleted"}, {at(1), "orders-a-2", wl, "gone"},
-		{at(1), "orders-b-1", wl, "created"}, {at(1), "orders-b-1", wl, "ready"},
-		{at(1), "orders-b-2", wl, "created"}, {at(1), "orders-b-2", wl, "ready"},
+		{t0, "orders-a-1", wl, "created"},
+		{t0, "orders-a-1", wl, "ready"},
+		{t0, "orders-a-2", wl, "created"},
+		{t0, "orders-a-2", wl, "ready"},
+		{at(1), "orders-a-1", wl, "deleted"},
+		{at(1), "orders-a-1", wl, "gone"},
+		{at(1), "orders-a-2", wl, "deleted"},
+		{at(1), "orders-a-2", wl, "gone"},
+		{at(1), "orders-b-1", wl, "created"},
+		{at(1), "orders-b-1", wl, "ready"},
+		{at(1), "orders-b-2", wl, "created"},
+		{at(1), "orders-b-2", wl, "ready"},
 		{end, "loose-1", "", "created"}, // no owner, so no workload; no Ready condition, so no ready
 	}
 	var got []PodEvent
@@ -421,8 +429,10 @@ func watchScripted(t *testing.T, script ...logStream) (*Watcher, *scriptedLogs, 
 	})
 	ev := newEvidence()
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), s, Options{Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now, Evidence: ev.open})
+	w, err := Start(t.Context(), s, Options{
+		Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now, Evidence: ev.open,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

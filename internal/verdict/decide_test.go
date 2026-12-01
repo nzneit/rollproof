@@ -190,8 +190,10 @@ func placedRows() []placedRow {
 		want: summary{Verdict: Fail, Results: []Result{ResultPass, ResultPass, ResultFail}, Reasons: []string{"rollback:probe-failures", "rollback:interrupted"}, Decided: ProbeFailures},
 	}, {
 		name: "a restart-only run whose restart was refused",
-		tl: Timeline{Windows: []Window{steady(), {Name: Restart, Start: at(10 * sec), End: at(40 * sec), Conditions: []Condition{cond(RestartFailed)}}},
-			Now: at(40 * sec)},
+		tl: Timeline{
+			Windows: []Window{steady(), {Name: Restart, Start: at(10 * sec), End: at(40 * sec), Conditions: []Condition{cond(RestartFailed)}}},
+			Now:     at(40 * sec),
+		},
 		want: summary{Verdict: NotVerified, Results: []Result{ResultPass, ResultNotVerified}, Reasons: []string{"restart:restart-failed"}, Decided: RestartFailed},
 	}, {
 		name: "a timed probe-exited inside the deploy window",
@@ -216,8 +218,10 @@ func placedRows() []placedRow {
 		want: summary{Verdict: NotVerified, Results: []Result{NotJudged, NotJudged, NotRun}, Reasons: []string{":internal-error", "rollback:probe-failures"}, Decided: InternalError},
 	}, {
 		name: "the deploy window began, but the steady window before it never did",
-		tl: Timeline{Windows: []Window{notBegun(Steady), deploy(), notBegun(Rollback)},
-			Observations: []Observation{{Written: at(11 * sec), T: at(11 * sec), OK: false, N: 1}}, Now: at(40 * sec)},
+		tl: Timeline{
+			Windows:      []Window{notBegun(Steady), deploy(), notBegun(Rollback)},
+			Observations: []Observation{{Written: at(11 * sec), T: at(11 * sec), OK: false, N: 1}}, Now: at(40 * sec),
+		},
 		want: summary{Verdict: NotVerified, Results: []Result{NotRun, NotJudged, NotRun}, Reasons: []string{":internal-error"}, Decided: InternalError},
 	}, {
 		name: "the rollback window began, but the deploy window before it never did",
@@ -225,8 +229,10 @@ func placedRows() []placedRow {
 		want: summary{Verdict: NotVerified, Results: []Result{NotJudged, NotRun, NotJudged}, Reasons: []string{":internal-error"}, Decided: InternalError},
 	}, {
 		name: "a timed condition between one window's End and the next Start belongs to the earlier",
-		tl: Timeline{Windows: []Window{steady(), deploy(), {Name: Rollback, Start: at(40500 * msec), Finished: at(55 * sec), End: at(70 * sec)}},
-			Timed: []Condition{timed(ProbeLineInvalid, 40200*msec)}, Now: at(70 * sec)},
+		tl: Timeline{
+			Windows: []Window{steady(), deploy(), {Name: Rollback, Start: at(40500 * msec), Finished: at(55 * sec), End: at(70 * sec)}},
+			Timed:   []Condition{timed(ProbeLineInvalid, 40200*msec)}, Now: at(70 * sec),
+		},
 		want: summary{Verdict: NotVerified, Results: []Result{ResultPass, ResultNotVerified, NotJudged}, Reasons: []string{"deploy:probe-line-invalid"}, Decided: ProbeLineInvalid},
 	}, {
 		name: "the install window and the three windows ended with no condition",

@@ -30,8 +30,10 @@ func TestWatcherOnACluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	const name = "rollproof-test-watch"
-	c, err := cluster.Create(ctx, cluster.Spec{Name: name, RunDir: cluster.RunDir(name), Workers: 2,
-		Namespace: "w", Timeout: 5 * time.Minute}, engine)
+	c, err := cluster.Create(ctx, cluster.Spec{
+		Name: name, RunDir: cluster.RunDir(name), Workers: 2,
+		Namespace: "w", Timeout: 5 * time.Minute,
+	}, engine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,25 +50,35 @@ func TestWatcherOnACluster(t *testing.T) {
 	replicas := int32(2)
 	_, err = client.AppsV1().Deployments("w").Create(ctx, &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: "w", Labels: labels},
-		Spec: appsv1.DeploymentSpec{Replicas: &replicas, Selector: &metav1.LabelSelector{MatchLabels: labels},
-			Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: labels},
-				Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "pause", Image: pauseImage,
-					ImagePullPolicy: corev1.PullIfNotPresent}}}}},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: &replicas, Selector: &metav1.LabelSelector{MatchLabels: labels},
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{Labels: labels},
+				Spec: corev1.PodSpec{Containers: []corev1.Container{{
+					Name: "pause", Image: pauseImage,
+					ImagePullPolicy: corev1.PullIfNotPresent,
+				}}},
+			},
+		},
 	}, metav1.CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = client.CoreV1().Services("w").Create(ctx, &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{Name: "w"},
-		Spec: corev1.ServiceSpec{Selector: labels,
-			Ports: []corev1.ServicePort{{Port: 80, TargetPort: intstr.FromInt32(80)}}},
+		Spec: corev1.ServiceSpec{
+			Selector: labels,
+			Ports:    []corev1.ServicePort{{Port: 80, TargetPort: intstr.FromInt32(80)}},
+		},
 	}, metav1.CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	w, err := Start(ctx, client, Options{Namespace: "w", Settle: 5 * time.Second, Timeout: 5 * time.Minute,
-		Workers: 2, Service: &types.NamespacedName{Namespace: "w", Name: "w"}, Now: time.Now})
+	w, err := Start(ctx, client, Options{
+		Namespace: "w", Settle: 5 * time.Second, Timeout: 5 * time.Minute,
+		Workers: 2, Service: &types.NamespacedName{Namespace: "w", Name: "w"}, Now: time.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,8 +124,10 @@ func TestWatcherOnACluster(t *testing.T) {
 	defer func(was time.Duration) { watchTimeout = was }(watchTimeout)
 	watchTimeout = 3 * time.Second
 	started := time.Now()
-	short, err := Start(ctx, client, Options{Namespace: "w", Settle: 5 * time.Second, Timeout: 5 * time.Minute,
-		Workers: 2, Now: time.Now})
+	short, err := Start(ctx, client, Options{
+		Namespace: "w", Settle: 5 * time.Second, Timeout: 5 * time.Minute,
+		Workers: 2, Now: time.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

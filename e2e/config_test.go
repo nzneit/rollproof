@@ -476,7 +476,9 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 				t.Errorf("deploy.commands %+v, want no rollback", cfg.Deploy.Commands)
 			}
 		}},
-		{"fixture probe", fixture{custom: &customProbe{image: "probe", env: map[string]string{"VERSION": "candidate", "ON_VERSION": "silent"}}},
+		{
+			"fixture probe",
+			fixture{custom: &customProbe{image: "probe", env: map[string]string{"VERSION": "candidate", "ON_VERSION": "silent"}}},
 			func(t *testing.T, text string, cfg *config.Config) {
 				if cfg.Probe.HTTP != nil || cfg.Probe.Custom == nil {
 					t.Fatalf("probe %+v, want a custom probe only", cfg.Probe)
@@ -494,8 +496,11 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 				if got := cfg.Images["probe"].Local; got != "rollproof-fixture-probe:dev" {
 					t.Errorf("images.probe.local %q", got)
 				}
-			}},
-		{"TCP loop", fixture{custom: &customProbe{image: "busybox", command: []string{"sh", "-c", tcpLoop}}},
+			},
+		},
+		{
+			"TCP loop",
+			fixture{custom: &customProbe{image: "busybox", command: []string{"sh", "-c", tcpLoop}}},
 			func(t *testing.T, text string, cfg *config.Config) {
 				if cfg.Probe.Custom == nil {
 					t.Fatalf("probe %+v, want a custom probe", cfg.Probe)
@@ -509,7 +514,8 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 				if got := cfg.Images["busybox"].Archive; got != c {
 					t.Errorf("images.busybox.archive %q, want %q", got, c)
 				}
-			}},
+			},
+		},
 		{"limits", fixture{limits: map[string]string{"settle": "30s", "timeout": "90s"}}, func(t *testing.T, text string, cfg *config.Config) {
 			if cfg.Limits.Settle != 30*time.Second || cfg.Limits.Timeout != 90*time.Second {
 				t.Errorf("limits %+v, want settle 30s and timeout 90s", cfg.Limits)

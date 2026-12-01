@@ -149,8 +149,11 @@ func TestWriterAtClose(t *testing.T) {
 }
 
 func TestOverlappingPasswords(t *testing.T) {
-	m := New([]Credential{{Username: "u1", Password: "abc"}, {Username: "u2", Password: "xabcx"},
-		{Username: "same", Password: "same"}})
+	m := New([]Credential{
+		{Username: "u1", Password: "abc"},
+		{Username: "u2", Password: "xabcx"},
+		{Username: "same", Password: "same"},
+	})
 	if got := m.String("xabcx abc same"); got != "*** *** ***" {
 		t.Errorf("String(%q) = %q, want %q", "xabcx abc same", got, "*** *** ***")
 	}

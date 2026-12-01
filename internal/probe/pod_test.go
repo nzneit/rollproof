@@ -87,7 +87,8 @@ func customOptions() PodOptions {
 		Env: []corev1.EnvVar{
 			{Name: "TARGET", Value: "orders-db.orders"},
 			{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token"}}},
+				LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token",
+			}}},
 		},
 		ServiceAccountToken: true,
 		Drain:               10 * time.Second,
@@ -486,9 +487,13 @@ func TestStartWhenTheProbeExitsFirst(t *testing.T) {
 func TestPodStateTextNamesTheMirror(t *testing.T) {
 	img := "registry.example/tools/busybox@sha256:" + strings.Repeat("b", 64)
 	waiting := func(reason, message string) *corev1.Pod {
-		return &corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: img}}},
-			Status: corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{Name: "probe",
-				State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason, Message: message}}}}}}
+		return &corev1.Pod{
+			Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: img}}},
+			Status: corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{
+				Name:  "probe",
+				State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason, Message: message}},
+			}}},
+		}
 	}
 	noteOf := func(image string) string {
 		if image == img {
@@ -1056,13 +1061,18 @@ func TestStartRefusedPod(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"Pod Security", apierrors.NewForbidden(gr, "probe",
-			errors.New(`violates PodSecurity "restricted:latest": runAsNonRoot != true`)),
-			`violates PodSecurity "restricted:latest": runAsNonRoot != true`},
-		{"validation", apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, "probe", field.ErrorList{
-			field.Invalid(field.NewPath("spec", "containers").Index(0).Child("env").Index(0).Child("valueFrom"), "",
-				"may not have more than one field specified at a time")}),
-			"may not have more than one field specified at a time"},
+		{
+			"Pod Security", apierrors.NewForbidden(gr, "probe",
+				errors.New(`violates PodSecurity "restricted:latest": runAsNonRoot != true`)),
+			`violates PodSecurity "restricted:latest": runAsNonRoot != true`,
+		},
+		{
+			"validation", apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, "probe", field.ErrorList{
+				field.Invalid(field.NewPath("spec", "containers").Index(0).Child("env").Index(0).Child("valueFrom"), "",
+					"may not have more than one field specified at a time"),
+			}),
+			"may not have more than one field specified at a time",
+		},
 		{"a bad request", apierrors.NewBadRequest("the pod is not one the server reads"), "the pod is not one the server reads"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1101,7 +1111,8 @@ func TestStartCreateFailsOtherwise(t *testing.T) {
 func TestStartNamesAMissingSecret(t *testing.T) {
 	status := corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{
 		Name: "probe", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
-			Reason: "CreateContainerConfigError", Message: `secret "probe-token" not found`}},
+			Reason: "CreateContainerConfigError", Message: `secret "probe-token" not found`,
+		}},
 	}}}
 	s := newProbe(t, &fakeLog{}, status, 100*time.Millisecond, 300*time.Millisecond)
 	_, err := s.pod.Start(context.Background())
@@ -1247,10 +1258,14 @@ func TestContainerLogCutWhileCopied(t *testing.T) {
 		err        error
 		want       string
 	}{
-		{"no line break yet", "some text", errors.New("the stream broke"),
-			"some text\nrollproof: the log could not be read: the stream broke\n"},
-		{"after a line break", "some text\n", errors.New("the stream\nbroke"),
-			"some text\nrollproof: the log could not be read: the stream broke\n"},
+		{
+			"no line break yet", "some text", errors.New("the stream broke"),
+			"some text\nrollproof: the log could not be read: the stream broke\n",
+		},
+		{
+			"after a line break", "some text\n", errors.New("the stream\nbroke"),
+			"some text\nrollproof: the log could not be read: the stream broke\n",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newProbe(t, &fakeLog{}, runningStatus(), 100*time.Millisecond, 5*time.Second)

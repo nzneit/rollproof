@@ -17,9 +17,11 @@ import (
 // event is a core/v1 Event about KIND/NAME in ns, counted once, with the given time fields
 // (a zero time leaves its field unset).
 func event(ns, name, kind, object, typ, reason, message string, last, eventTime, first time.Time) *corev1.Event {
-	e := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+	e := &corev1.Event{
+		ObjectMeta:     metav1.ObjectMeta{Name: name, Namespace: ns},
 		InvolvedObject: corev1.ObjectReference{Kind: kind, Name: object, Namespace: ns},
-		Type:           typ, Reason: reason, Message: message, Count: 1}
+		Type:           typ, Reason: reason, Message: message, Count: 1,
+	}
 	if !last.IsZero() {
 		e.LastTimestamp = metav1.NewTime(last)
 	}

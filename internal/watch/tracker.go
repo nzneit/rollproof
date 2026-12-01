@@ -260,8 +260,10 @@ func (t *Tracker) Begin(name verdict.WindowName, at time.Time) {
 		first(d)
 	}
 	t.missedOutside = nil
-	t.transitions = append(t.transitions, &transition{t: Transition{Name: name, Began: at, Missed: missed},
-		atStart: atStart, existed: existed, watched: watched, unsupported: map[Workload]bool{}})
+	t.transitions = append(t.transitions, &transition{
+		t:       Transition{Name: name, Began: at, Missed: missed},
+		atStart: atStart, existed: existed, watched: watched, unsupported: map[Workload]bool{},
+	})
 	for w := range watched {
 		t.noteUnsupported(w)
 	}

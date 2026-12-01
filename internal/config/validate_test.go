@@ -51,8 +51,10 @@ func TestValidateRejects(t *testing.T) {
 		{"silence longer than steady", "  steady: 10s\n", "  steady: 4s\n", "limits.silence"},
 		{"silence equal to settle", "  settle: 15s\n", "  settle: 5s\n", "limits.silence"},
 		{"silence longer than settle", "  settle: 15s\n", "  settle: 3s\n", "limits.silence"},
-		{"probe timeout plus one second equal to silence", "    timeout: 2s\n", "    timeout: 4s\n",
-			"probe.http.timeout (line 20): plus one second must be shorter than limits.silence"},
+		{
+			"probe timeout plus one second equal to silence", "    timeout: 2s\n", "    timeout: 4s\n",
+			"probe.http.timeout (line 20): plus one second must be shorter than limits.silence",
+		},
 		{"probe timeout longer than silence", "    timeout: 2s\n", "    timeout: 6s\n", "probe.http.timeout"},
 		{"one host twice", "deploy:\n", registries("  - host: registry.example\n  - host: registry.example\n    mirror: S3CRET-VALUE\n"), "registries[1].host"},
 		{"a registry with no host", "deploy:\n", registries("  - mirror: S3CRET-VALUE\n"), "registries[0].host"},
@@ -378,14 +380,18 @@ func TestCustomImageForms(t *testing.T) {
 	custom := func(image string) string {
 		return variant(t, withImages, httpProbe, "probe:\n  custom:\n    image: \""+image+"\"\n    command: [sh]\n")
 	}
-	for _, image := range []string{"${images.probe.ref}", "registry.example/tools/busybox@${images.probe.digest}",
-		"${images.probe.repository}@${images.probe.digest}"} {
+	for _, image := range []string{
+		"${images.probe.ref}", "registry.example/tools/busybox@${images.probe.digest}",
+		"${images.probe.repository}@${images.probe.digest}",
+	} {
 		if _, err := loadText(t, custom(image)); err != nil {
 			t.Errorf("image %q: %v", image, err)
 		}
 	}
-	for _, image := range []string{"${images.probe.repository}", "x${images.probe.ref}", "a@b@${images.probe.digest}",
-		"not a repo@${images.probe.digest}"} {
+	for _, image := range []string{
+		"${images.probe.repository}", "x${images.probe.ref}", "a@b@${images.probe.digest}",
+		"not a repo@${images.probe.digest}",
+	} {
 		_, err := loadText(t, custom(image))
 		rejected(t, err, "probe.custom.image")
 		rejected(t, err, "must name a digest: REPOSITORY@sha256:…, ${images.NAME.ref}, or a reference that ends in @${images.NAME.digest}")

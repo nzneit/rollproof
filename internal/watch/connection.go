@@ -47,8 +47,10 @@ func (w *Watcher) connections() []*connection {
 		watcher = func(context.Context, metav1.ListOptions) (watch.Interface, error)
 	)
 	conn := func(kind string, example runtime.Object, list lister, watch watcher) *connection {
-		return &connection{w: w, kind: kind, example: example, list: list, watch: watch,
-			firstUp: make(chan struct{})}
+		return &connection{
+			w: w, kind: kind, example: example, list: list, watch: watch,
+			firstUp: make(chan struct{}),
+		}
 	}
 	return []*connection{
 		conn("Deployment", &appsv1.Deployment{},
@@ -103,8 +105,10 @@ func (c *connection) Watch(ctx context.Context, opts metav1.ListOptions) (watch.
 	if !lists {
 		c.up()
 	}
-	s := &stream{c: c, in: in, listing: lists, out: make(chan watch.Event),
-		stop: make(chan struct{}), ended: make(chan struct{})}
+	s := &stream{
+		c: c, in: in, listing: lists, out: make(chan watch.Event),
+		stop: make(chan struct{}), ended: make(chan struct{}),
+	}
 	c.w.streams.Add(1)
 	go s.forward()
 	return s, nil

@@ -113,8 +113,10 @@ func Start(ctx context.Context, client kubernetes.Interface, o Options) (*Watche
 		// The factory starts and stops the informers. Each informer lists and watches the
 		// namespace through a connection of the Watcher, which sees when its watch breaks.
 		factory: informers.NewSharedInformerFactoryWithOptions(client, 0),
-		tr: NewTracker(TrackerOptions{Namespace: o.Namespace, Selector: selector,
-			Settle: o.Settle, Timeout: o.Timeout, Workers: o.Workers, MirrorNote: o.MirrorNote}),
+		tr: NewTracker(TrackerOptions{
+			Namespace: o.Namespace, Selector: selector,
+			Settle: o.Settle, Timeout: o.Timeout, Workers: o.Workers, MirrorNote: o.MirrorNote,
+		}),
 		service:  o.Service,
 		last:     map[objectKey]runtime.Object{},
 		conns:    map[string]*connection{},
@@ -132,7 +134,8 @@ func Start(ctx context.Context, client kubernetes.Interface, o Options) (*Watche
 		w.conns[c.kind] = c
 		informer := w.factory.InformerFor(c.example, func(client kubernetes.Interface, resync time.Duration) cache.SharedIndexInformer {
 			lw := cache.ToListWatcherWithWatchListSemantics(&cache.ListWatch{
-				ListWithContextFunc: c.list, WatchFuncWithContext: c.Watch}, client)
+				ListWithContextFunc: c.list, WatchFuncWithContext: c.Watch,
+			}, client)
 			return cache.NewSharedIndexInformerWithOptions(lw, c.example,
 				cache.SharedIndexInformerOptions{ResyncPeriod: resync})
 		})

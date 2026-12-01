@@ -54,34 +54,52 @@ func TestCounts(t *testing.T) {
 		replaced bool
 		counts   []Count
 	}{
-		{"a rolling update of two pods", base(), rollingUpdate(), 27.1, true,
-			[]Count{{Workload: orders, AtStart: 2, Replaced: 2, Created: 2, QuickestStop: 5100 * time.Millisecond}}},
-		{"nothing changes", base(), []ev{exited(2)}, 17, false,
-			[]Count{{Workload: orders, AtStart: 2}}},
-		{"two workloads, only the second changes",
+		{
+			"a rolling update of two pods", base(), rollingUpdate(), 27.1, true,
+			[]Count{{Workload: orders, AtStart: 2, Replaced: 2, Created: 2, QuickestStop: 5100 * time.Millisecond}},
+		},
+		{
+			"nothing changes", base(),
+			[]ev{exited(2)},
+			17, false,
+			[]Count{{Workload: orders, AtStart: 2}},
+		},
+		{
+			"two workloads, only the second changes",
 			append(base(), deployment("cache", 1, 1, 1, 1, 1, 1), replicaSet("cache-a", "cache"),
 				pod("cache-a-1", "k1", "ReplicaSet", "cache-a", true, false)),
 			rollingUpdate(), 27.1, true,
 			[]Count{
 				{Workload: Workload{Kind: "deployment", Name: "cache"}, AtStart: 1},
 				{Workload: orders, AtStart: 2, Replaced: 2, Created: 2, QuickestStop: 5100 * time.Millisecond},
-			}},
-		{"a renamed Deployment", base(), renamed(), 29, true,
+			},
+		},
+		{
+			"a renamed Deployment", base(), renamed(), 29, true,
 			[]Count{
 				{Workload: orders, AtStart: 2, Replaced: 2, Removed: true, QuickestStop: 8 * time.Second},
 				{Workload: Workload{Kind: "deployment", Name: "orders-v2"}, Created: 2, Added: true},
+			},
+		},
+		{
+			"a scale-up replaces nothing", base(),
+			[]ev{
+				set(1, deployment("orders", 2, 1, 3, 2, 2, 2)),
+				exited(1.5),
+				set(2, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false)),
+				set(4, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", true, false)),
+				set(4.5, deployment("orders", 2, 2, 3, 3, 3, 3)),
+			},
+			19.5, false,
+			[]Count{{Workload: orders, AtStart: 2, Created: 1}},
+		},
+		{
+			"a StatefulSet's pod back under its name", stsBefore, stsEvents, 25, true,
+			[]Count{{
+				Workload: Workload{Kind: "statefulset", Name: "web"},
+				AtStart:  1, Replaced: 1, Created: 1, QuickestStop: 5 * time.Second,
 			}},
-		{"a scale-up replaces nothing", base(), []ev{
-			set(1, deployment("orders", 2, 1, 3, 2, 2, 2)),
-			exited(1.5),
-			set(2, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false)),
-			set(4, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", true, false)),
-			set(4.5, deployment("orders", 2, 2, 3, 3, 3, 3)),
-		}, 19.5, false,
-			[]Count{{Workload: orders, AtStart: 2, Created: 1}}},
-		{"a StatefulSet's pod back under its name", stsBefore, stsEvents, 25, true,
-			[]Count{{Workload: Workload{Kind: "statefulset", Name: "web"},
-				AtStart: 1, Replaced: 1, Created: 1, QuickestStop: 5 * time.Second}}},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			s, ended := feed(options(), r.before, r.events).State(at(r.end))
@@ -166,8 +184,10 @@ func TestDigests(t *testing.T) {
 }
 
 func TestNoPodReplaced(t *testing.T) {
-	noPod := []verdict.Condition{{Code: verdict.NoPodReplaced,
-		Text: "the transition finished and replaced no pod: it changed nothing the test can judge"}}
+	noPod := []verdict.Condition{{
+		Code: verdict.NoPodReplaced,
+		Text: "the transition finished and replaced no pod: it changed nothing the test can judge",
+	}}
 	s, _ := feed(options(), base(), []ev{exited(2)}).State(at(17))
 	if diff := cmp.Diff(noPod, s.Conditions(true)); diff != "" {
 		t.Errorf("Conditions(true) of a transition that changed nothing (-want +got):\n%s", diff)
@@ -188,13 +208,18 @@ func TestStallDetails(t *testing.T) {
 	const noRoom = "pod orders-b-1 could not be scheduled on the test cluster's 3 worker nodes (cluster.workers): " + scheduler
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: scheduler})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: scheduler,
+	})
 	crashing := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
-	crashing.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app", RestartCount: 4,
+	crashing.Status.ContainerStatuses = []corev1.ContainerStatus{{
+		Name: "app", RestartCount: 4,
 		State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
 		LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
-			Reason: "Error", ExitCode: 1}}}}
+			Reason: "Error", ExitCode: 1,
+		}},
+	}}
 	for _, r := range []struct {
 		name          string
 		events        []ev
@@ -203,34 +228,50 @@ func TestStallDetails(t *testing.T) {
 		unschedulable []string
 		conditions    []verdict.Condition
 	}{
-		{name: "a pod that cannot be scheduled",
-			events: []ev{set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
-				set(2, pending), set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3))},
+		{
+			name: "a pod that cannot be scheduled",
+			events: []ev{
+				set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
+				set(2, pending), set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3)),
+			},
 			end: 300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Pending, not scheduled (Unschedulable: " + scheduler + ")"},
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Pending, not scheduled (Unschedulable: " + scheduler + ")",
+			},
 			unschedulable: []string{noRoom},
 			conditions: []verdict.Condition{
 				{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"},
 				{Code: verdict.PodUnschedulable, Text: noRoom + "; a rolling update needs room for one more pod"},
-			}},
-		{name: "a pod in CrashLoopBackOff",
-			events: []ev{set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
-				set(2, crashing), set(3, deployment("orders", 2, 2, 2, 1, 1, 3))},
+			},
+		},
+		{
+			name: "a pod in CrashLoopBackOff",
+			events: []ev{
+				set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
+				set(2, crashing), set(3, deployment("orders", 2, 2, 2, 1, 1, 3)),
+			},
 			end: 300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Running, container app waiting (CrashLoopBackOff) and last ended (Error, exit code 1)"},
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Running, container app waiting (CrashLoopBackOff) and last ended (Error, exit code 1)",
+			},
 			conditions: []verdict.Condition{
 				{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"},
-			}},
-		{name: "the settle time started again after the timeout",
-			events: []ev{set(1, inc), exited(2), set(290, deployment("orders", 2, 2, 2, 2, 2, 2)),
-				set(303, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false))},
+			},
+		},
+		{
+			name: "the settle time started again after the timeout",
+			events: []ev{
+				set(1, inc), exited(2), set(290, deployment("orders", 2, 2, 2, 2, 2, 2)),
+				set(303, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false)),
+			},
 			end: 303,
 			conditions: []verdict.Condition{
 				{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout; the settle time started again: " +
 					"pod orders-a-3 of deployment/orders was created 303.0 s after the transition began"},
-			}},
+			},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			s, ended := feed(options(), base(), r.events).State(at(r.end))
@@ -267,15 +308,19 @@ func TestStallDetailsNameTheMirror(t *testing.T) {
 		p := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 		p.Status.Phase = corev1.PodPending
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: img}}
-		p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app",
-			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason}}}}
+		p.Status.ContainerStatuses = []corev1.ContainerStatus{{
+			Name:  "app",
+			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason}},
+		}}
 		return p
 	}
 	// The events of TestStallDetails' "a pod in CrashLoopBackOff", with waiting(reason) in place of
 	// the crashing pod.
 	events := func(p *corev1.Pod) []ev {
-		return []ev{set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
-			set(2, p), set(3, deployment("orders", 2, 2, 2, 1, 1, 3))}
+		return []ev{
+			set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
+			set(2, p), set(3, deployment("orders", 2, 2, 2, 1, 1, 3)),
+		}
 	}
 	const notUpdated = `deployment/orders: Waiting for deployment "orders" rollout to finish: 1 out of 2 new replicas have been updated...`
 	const line = "pod orders-b-1: phase Pending, container app waiting "
@@ -296,11 +341,14 @@ func TestStallDetailsNameTheMirror(t *testing.T) {
 	initWaiting := func() *corev1.Pod {
 		p := waiting("PodInitializing")
 		always := corev1.ContainerRestartPolicyAlways
-		p.Spec.InitContainers = []corev1.Container{{Name: "proxy", Image: "busybox", RestartPolicy: &always},
-			{Name: "migrate", Image: initImg}}
+		p.Spec.InitContainers = []corev1.Container{
+			{Name: "proxy", Image: "busybox", RestartPolicy: &always},
+			{Name: "migrate", Image: initImg},
+		}
 		p.Status.InitContainerStatuses = []corev1.ContainerStatus{
 			{Name: "proxy", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}},
-			{Name: "migrate", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}}}}
+			{Name: "migrate", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}}},
+		}
 		return p
 	}
 	for _, r := range []struct {
@@ -309,17 +357,27 @@ func TestStallDetailsNameTheMirror(t *testing.T) {
 		pod   *corev1.Pod
 		lines []string
 	}{
-		{name: "an init container in ImagePullBackOff", opts: oInit, pod: initWaiting(),
+		{
+			name: "an init container in ImagePullBackOff", opts: oInit, pod: initWaiting(),
 			lines: []string{notUpdated, "pod orders-b-1: phase Pending, init container proxy running, " +
-				"init container migrate waiting (ImagePullBackOff); " + initNote + ", container app waiting (PodInitializing)"}},
-		{name: "ImagePullBackOff", opts: o, pod: waiting("ImagePullBackOff"),
-			lines: []string{notUpdated, line + "(ImagePullBackOff); " + note}},
-		{name: "ErrImagePull", opts: o, pod: waiting("ErrImagePull"),
-			lines: []string{notUpdated, line + "(ErrImagePull); " + note}},
-		{name: "ContainerCreating", opts: o, pod: waiting("ContainerCreating"),
-			lines: []string{notUpdated, line + "(ContainerCreating)"}},
-		{name: "no MirrorNote", opts: options(), pod: waiting("ImagePullBackOff"),
-			lines: []string{notUpdated, line + "(ImagePullBackOff)"}},
+				"init container migrate waiting (ImagePullBackOff); " + initNote + ", container app waiting (PodInitializing)"},
+		},
+		{
+			name: "ImagePullBackOff", opts: o, pod: waiting("ImagePullBackOff"),
+			lines: []string{notUpdated, line + "(ImagePullBackOff); " + note},
+		},
+		{
+			name: "ErrImagePull", opts: o, pod: waiting("ErrImagePull"),
+			lines: []string{notUpdated, line + "(ErrImagePull); " + note},
+		},
+		{
+			name: "ContainerCreating", opts: o, pod: waiting("ContainerCreating"),
+			lines: []string{notUpdated, line + "(ContainerCreating)"},
+		},
+		{
+			name: "no MirrorNote", opts: options(), pod: waiting("ImagePullBackOff"),
+			lines: []string{notUpdated, line + "(ImagePullBackOff)"},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			s, ended := feed(r.opts, base(), events(r.pod)).State(at(300))
@@ -334,8 +392,10 @@ func TestStallDetailsNameTheMirror(t *testing.T) {
 	t.Run("a running container after the waiting one", func(t *testing.T) {
 		p := waiting("ImagePullBackOff")
 		p.Spec.Containers = append(p.Spec.Containers, corev1.Container{Name: "side", Image: "busybox"})
-		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{Name: "side",
-			State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}})
+		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{
+			Name:  "side",
+			State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+		})
 		s, _ := feed(o, base(), events(p)).State(at(300))
 		want := []string{notUpdated, line + "(ImagePullBackOff); " + note + ", container side running"}
 		if diff := cmp.Diff(want, s.Incomplete); diff != "" {
@@ -364,20 +424,26 @@ func TestInstallTextNamesTheMirror(t *testing.T) {
 		p := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 		p.Status.Phase = corev1.PodPending
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: img}}
-		p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app",
-			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason}}}}
+		p.Status.ContainerStatuses = []corev1.ContainerStatus{{
+			Name:  "app",
+			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason}},
+		}}
 		return p
 	}
 	initWaiting := waiting("PodInitializing")
 	initWaiting.Spec.InitContainers = []corev1.Container{{Name: "migrate", Image: initImg}}
-	initWaiting.Status.InitContainerStatuses = []corev1.ContainerStatus{{Name: "migrate",
-		State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}}}}
+	initWaiting.Status.InitContainerStatuses = []corev1.ContainerStatus{{
+		Name:  "migrate",
+		State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}},
+	}}
 	for _, r := range []struct {
 		name, line string
 		pod        *corev1.Pod
 	}{
-		{"a container in ImagePullBackOff", "pod orders-b-1: phase Pending, container app waiting (ImagePullBackOff); " + note,
-			waiting("ImagePullBackOff")},
+		{
+			"a container in ImagePullBackOff", "pod orders-b-1: phase Pending, container app waiting (ImagePullBackOff); " + note,
+			waiting("ImagePullBackOff"),
+		},
 		{"an init container in ImagePullBackOff", "pod orders-b-1: phase Pending, init container migrate waiting (ImagePullBackOff); " +
 			initNote + ", container app waiting (PodInitializing)", initWaiting},
 	} {
@@ -392,9 +458,11 @@ func TestInstallTextNamesTheMirror(t *testing.T) {
 			if ready {
 				t.Fatalf("InstallState(+300 s) is ready, want the timeout")
 			}
-			want := verdict.Condition{Code: verdict.InstallFailed,
+			want := verdict.Condition{
+				Code: verdict.InstallFailed,
 				Text: "the install was not ready within limits.timeout\n" +
-					"deployment/orders: Waiting for deployment spec update to be observed...\n" + r.line}
+					"deployment/orders: Waiting for deployment spec update to be observed...\n" + r.line,
+			}
 			var c verdict.Condition
 			if !errors.As(err, &c) || c != want {
 				t.Errorf("InstallState(+300 s) err = %v, want %v", err, want)
@@ -414,8 +482,10 @@ func TestUnsupported(t *testing.T) {
 	if diff := cmp.Diff([]Workload{{Kind: "statefulset", Name: "web"}}, s.Unsupported); diff != "" {
 		t.Errorf("Unsupported (-want +got):\n%s", diff)
 	}
-	want := []verdict.Condition{{Code: verdict.WorkloadUnsupported,
-		Text: "statefulset/web updates with OnDelete; the tool judges only a workload that updates by rolling"}}
+	want := []verdict.Condition{{
+		Code: verdict.WorkloadUnsupported,
+		Text: "statefulset/web updates with OnDelete; the tool judges only a workload that updates by rolling",
+	}}
 	if diff := cmp.Diff(want, s.Conditions(true)); diff != "" {
 		t.Errorf("Conditions (-want +got):\n%s", diff)
 	}
@@ -438,32 +508,46 @@ func TestInstallState(t *testing.T) {
 		code        verdict.Code // empty: no error
 		text        string
 	}{
-		{name: "ready", objs: installed, exited: 3, now: 3, ready: true,
-			install: Install{Ready: at(3), Workloads: []Count{{Workload: orders, Digests: []string{"sha256:old"}}}}},
+		{
+			name: "ready", objs: installed, exited: 3, now: 3, ready: true,
+			install: Install{Ready: at(3), Workloads: []Count{{Workload: orders, Digests: []string{"sha256:old"}}}},
+		},
 		{name: "the command still runs", objs: installed, exited: running, now: 3},
-		{name: "nothing watched, one second before the settle time has passed",
-			selector: labels.SelectorFromSet(labels.Set{"app": "order"}), objs: installed, exited: 2, now: 16},
-		{name: "nothing watched once the settle time has passed",
+		{
+			name:     "nothing watched, one second before the settle time has passed",
+			selector: labels.SelectorFromSet(labels.Set{"app": "order"}), objs: installed, exited: 2, now: 16,
+		},
+		{
+			name:     "nothing watched once the settle time has passed",
 			selector: labels.SelectorFromSet(labels.Set{"app": "order"}), objs: installed, exited: 2, now: 17,
 			code: verdict.NothingWatched,
 			text: "nothing to watch\n" +
-				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order"},
-		{name: "nothing watched, with no selector", exited: 2, now: 17,
+				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order",
+		},
+		{
+			name: "nothing watched, with no selector", exited: 2, now: 17,
 			code: verdict.NothingWatched,
 			text: "nothing to watch\n" +
-				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet"},
-		{name: "a DaemonSet that updates with OnDelete",
+				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet",
+		},
+		{
+			name:   "a DaemonSet that updates with OnDelete",
 			objs:   append(base(), daemonSet("agent", 1, 1, 3, 3, 3, appsv1.OnDeleteDaemonSetStrategyType)),
 			exited: 2, now: 2,
 			code: verdict.WorkloadUnsupported,
-			text: "daemonset/agent updates with OnDelete; the tool judges only a workload that updates by rolling"},
-		{name: "not ready one second before the timeout",
-			objs: []runtime.Object{deployment("orders", 1, 0, 2, 0, 0, 0)}, exited: 2, now: 299},
-		{name: "not ready at the timeout",
+			text: "daemonset/agent updates with OnDelete; the tool judges only a workload that updates by rolling",
+		},
+		{
+			name: "not ready one second before the timeout",
+			objs: []runtime.Object{deployment("orders", 1, 0, 2, 0, 0, 0)}, exited: 2, now: 299,
+		},
+		{
+			name: "not ready at the timeout",
 			objs: []runtime.Object{deployment("orders", 1, 0, 2, 0, 0, 0)}, exited: 2, now: 300,
 			code: verdict.InstallFailed,
 			text: "the install was not ready within limits.timeout\n" +
-				"deployment/orders: Waiting for deployment spec update to be observed..."},
+				"deployment/orders: Waiting for deployment spec update to be observed...",
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			o := options()
@@ -619,8 +703,10 @@ func TestCountsAfterARenameAndARollback(t *testing.T) {
 	}
 	want := []Count{
 		{Workload: orders, Created: 2, Added: true},
-		{Workload: Workload{Kind: "deployment", Name: "orders-v2"}, AtStart: 2, Replaced: 2, Removed: true,
-			QuickestStop: 8 * time.Second},
+		{
+			Workload: Workload{Kind: "deployment", Name: "orders-v2"}, AtStart: 2, Replaced: 2, Removed: true,
+			QuickestStop: 8 * time.Second,
+		},
 	}
 	if diff := cmp.Diff(want, s.Workloads, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("counts of the rollback (-want +got):\n%s", diff)
@@ -675,30 +761,42 @@ func TestCountsFollowTheWatchedSet(t *testing.T) {
 		end      float64
 		counts   []Count
 	}{
-		{name: "a workload that joins in the settle time is counted",
+		{
+			name:     "a workload that joins in the settle time is counted",
 			selector: onlyOrders,
 			before:   append(base(), deployment("jobs", 2, 1, 1, 1, 1, 1)),
-			events: []ev{exited(2), set(5, relabel(deployment("jobs", 2, 1, 1, 1, 1, 1), "orders")),
-				set(9, relabel(deployment("jobs", 2, 2, 1, 1, 1, 1), "orders"))},
+			events: []ev{
+				exited(2), set(5, relabel(deployment("jobs", 2, 1, 1, 1, 1, 1), "orders")),
+				set(9, relabel(deployment("jobs", 2, 2, 1, 1, 1, 1), "orders")),
+			},
 			end:    24,
-			counts: []Count{{Workload: Workload{Kind: "deployment", Name: "jobs"}}, {Workload: orders, AtStart: 2}}},
-		{name: "a workload that stops matching while it rolls out stays counted",
+			counts: []Count{{Workload: Workload{Kind: "deployment", Name: "jobs"}}, {Workload: orders, AtStart: 2}},
+		},
+		{
+			name:     "a workload that stops matching while it rolls out stays counted",
 			selector: onlyOrders,
 			before:   base(),
-			events: []ev{set(1, inc), set(2, relabel(deployment("orders", 2, 1, 2, 2, 2, 2), "other")), exited(3),
-				set(20, relabel(deployment("orders", 2, 2, 2, 2, 2, 2), "other"))},
+			events: []ev{
+				set(1, inc), set(2, relabel(deployment("orders", 2, 1, 2, 2, 2, 2), "other")), exited(3),
+				set(20, relabel(deployment("orders", 2, 2, 2, 2, 2, 2), "other")),
+			},
 			end:    35,
-			counts: []Count{{Workload: orders, AtStart: 2}}},
-		{name: "a workload deleted in the settle time is removed, and its pods replaced",
+			counts: []Count{{Workload: orders, AtStart: 2}},
+		},
+		{
+			name:   "a workload deleted in the settle time is removed, and its pods replaced",
 			before: base(),
-			events: []ev{set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
+			events: []ev{
+				set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
 				gone(5, deployment("orders", 1, 1, 2, 2, 2, 2)), set(20, oldA1), set(20, oldA2),
-				gone(22, oldA1), gone(23, oldA2)},
+				gone(22, oldA1), gone(23, oldA2),
+			},
 			end: 38,
 			counts: []Count{
 				{Workload: orders, AtStart: 2, Replaced: 2, Removed: true, QuickestStop: 2 * time.Second},
 				{Workload: Workload{Kind: "deployment", Name: "orders-v2"}, Added: true},
-			}},
+			},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			o := options()
@@ -755,8 +853,10 @@ func TestCountsLeaveOutAPodKnownOnlyFromItsGone(t *testing.T) {
 	if diff := cmp.Diff(want, s.Workloads, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("counts (-want +got):\n%s", diff)
 	}
-	noPod := []verdict.Condition{{Code: verdict.NoPodReplaced,
-		Text: "the transition finished and replaced no pod: it changed nothing the test can judge"}}
+	noPod := []verdict.Condition{{
+		Code: verdict.NoPodReplaced,
+		Text: "the transition finished and replaced no pod: it changed nothing the test can judge",
+	}}
 	if diff := cmp.Diff(noPod, s.Conditions(true)); diff != "" {
 		t.Errorf("Conditions(true) (-want +got):\n%s", diff)
 	}
@@ -835,8 +935,10 @@ func TestDigestsOfEverySet(t *testing.T) {
 func TestStateReturnsCopies(t *testing.T) {
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room"})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room",
+	})
 	pending.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app", ImageID: "rollproof.test/orders@sha256:aaa"}}
 	oldA1 := pod("orders-a-1", "a1", "ReplicaSet", "orders-a", true, true)
 	nonEmpty := map[string]bool{}
@@ -846,15 +948,28 @@ func TestStateReturnsCopies(t *testing.T) {
 		events []ev
 		now    float64
 	}{
-		{"a stall with a pod that cannot be scheduled",
+		{
+			"a stall with a pod that cannot be scheduled",
 			append(base(), statefulSet("web", 1, 1, 1, 1, 1, appsv1.OnDeleteStatefulSetStrategyType)),
-			[]ev{set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")), set(2, pending),
-				set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3))}, 300},
-		{"a stall after the settle time started again", base(),
-			[]ev{set(1, inc), exited(2), set(290, deployment("orders", 2, 2, 2, 2, 2, 2)),
-				set(303, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false))}, 303},
-		{"an open window after the settle time started again", base(),
-			[]ev{exited(2), set(5, oldA1)}, 6},
+			[]ev{
+				set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")), set(2, pending),
+				set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3)),
+			},
+			300,
+		},
+		{
+			"a stall after the settle time started again", base(),
+			[]ev{
+				set(1, inc), exited(2), set(290, deployment("orders", 2, 2, 2, 2, 2, 2)),
+				set(303, pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false)),
+			},
+			303,
+		},
+		{
+			"an open window after the settle time started again", base(),
+			[]ev{exited(2), set(5, oldA1)},
+			6,
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			want, _ := feed(options(), r.before, r.events).State(at(r.now))
@@ -901,25 +1016,36 @@ func TestMoreStallDetails(t *testing.T) {
 	const notUpdated = `deployment/orders: Waiting for deployment "orders" rollout to finish: 1 out of 2 new replicas have been updated...`
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room"})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room",
+	})
 	crashing := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
-	crashing.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app",
-		State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}}}
+	crashing.Status.ContainerStatuses = []corev1.ContainerStatus{{
+		Name:  "app",
+		State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+	}}
 	gated := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	gated.Status.Phase = corev1.PodPending
-	gated.Status.Conditions = append(gated.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
+	gated.Status.Conditions = append(gated.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
 		Status: corev1.ConditionFalse, Reason: corev1.PodReasonSchedulingGated,
-		Message: "Scheduling is blocked due to non-empty scheduling gates"})
+		Message: "Scheduling is blocked due to non-empty scheduling gates",
+	})
 	sidecar := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
-	sidecar.Status.Conditions = append(sidecar.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionTrue})
+	sidecar.Status.Conditions = append(sidecar.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionTrue,
+	})
 	sidecar.Status.ContainerStatuses = []corev1.ContainerStatus{
 		{Name: "app", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}},
-		{Name: "sidecar",
+		{
+			Name:  "sidecar",
 			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 137}},
 			LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
-				Reason: "OOMKilled", ExitCode: 137}}},
+				Reason: "OOMKilled", ExitCode: 137,
+			}},
+		},
 	}
 	noState := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	noState.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app"}}
@@ -939,66 +1065,107 @@ func TestMoreStallDetails(t *testing.T) {
 		unschedulable []string
 		conditions    []verdict.Condition
 	}{
-		{name: "a pod is described as its last Set shows it",
+		{
+			name:   "a pod is described as its last Set shows it",
 			events: append(rollingB, set(2, pending), set(3, crashing), set(3, notUpdatedStatus)),
 			end:    300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Running, container app waiting (CrashLoopBackOff)"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "a pod held by a scheduling gate is not one that could not be scheduled",
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Running, container app waiting (CrashLoopBackOff)",
+			},
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name:   "a pod held by a scheduling gate is not one that could not be scheduled",
 			events: append(rollingB, set(2, gated), set(3, notUpdatedStatus)),
 			end:    300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Pending, not scheduled (SchedulingGated: Scheduling is blocked due to non-empty scheduling gates)"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "a container running and one that ended",
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Pending, not scheduled (SchedulingGated: Scheduling is blocked due to non-empty scheduling gates)",
+			},
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name:   "a container running and one that ended",
 			events: append(rollingB, set(2, sidecar), set(3, notUpdatedStatus)),
 			end:    300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Running, container app running, container sidecar terminated (Error, exit code 137) and last ended (OOMKilled, exit code 137)"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "a container with no state is waiting, as the API defines",
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Running, container app running, container sidecar terminated (Error, exit code 137) and last ended (OOMKilled, exit code 137)",
+			},
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name:   "a container with no state is waiting, as the API defines",
 			events: append(rollingB, set(2, noState), set(3, notUpdatedStatus)),
 			end:    300,
-			incomplete: []string{notUpdated,
-				"pod orders-b-1: phase Running, container app waiting ()"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "a deleted workload with pods left, and a pod stopping, asked long after the stall",
-			events: []ev{set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
-				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(10, oldA1)},
+			incomplete: []string{
+				notUpdated,
+				"pod orders-b-1: phase Running, container app waiting ()",
+			},
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name: "a deleted workload with pods left, and a pod stopping, asked long after the stall",
+			events: []ev{
+				set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
+				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(10, oldA1),
+			},
 			end: 400,
-			incomplete: []string{"deployment/orders was deleted and 2 of its pods are not gone",
-				"pod orders-a-1 has been stopping for 290.0 s and is not gone"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled,
+			incomplete: []string{
+				"deployment/orders was deleted and 2 of its pods are not gone",
+				"pod orders-a-1 has been stopping for 290.0 s and is not gone",
+			},
+			conditions: []verdict.Condition{{
+				Code: verdict.TransitionStalled,
 				Text: "did not finish within limits.timeout; the settle time started again: " +
-					"deployment/orders was deleted 3.0 s after the transition began"}}},
-		{name: "a deleted workload counts only its pods that are not gone",
-			events: []ev{set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
-				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(10, oldA1), gone(12, oldA1)},
+					"deployment/orders was deleted 3.0 s after the transition began",
+			}},
+		},
+		{
+			name: "a deleted workload counts only its pods that are not gone",
+			events: []ev{
+				set(1, deployment("orders-v2", 1, 1, 2, 2, 2, 2)), exited(2),
+				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(10, oldA1), gone(12, oldA1),
+			},
 			end:        300,
 			incomplete: []string{"deployment/orders was deleted and 1 of its pods are not gone"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled,
+			conditions: []verdict.Condition{{
+				Code: verdict.TransitionStalled,
 				Text: "did not finish within limits.timeout; the settle time started again: " +
-					"deployment/orders was deleted 3.0 s after the transition began"}}},
-		{name: "a deleted workload with no pod left gives no sentence",
-			events: []ev{set(1, deployment("orders-v2", 1, 0, 2, 0, 0, 0)), exited(2),
-				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(4, oldA1), set(4, oldA2), gone(6, oldA1), gone(7, oldA2)},
+					"deployment/orders was deleted 3.0 s after the transition began",
+			}},
+		},
+		{
+			name: "a deleted workload with no pod left gives no sentence",
+			events: []ev{
+				set(1, deployment("orders-v2", 1, 0, 2, 0, 0, 0)), exited(2),
+				gone(3, deployment("orders", 1, 1, 2, 2, 2, 2)), set(4, oldA1), set(4, oldA2), gone(6, oldA1), gone(7, oldA2),
+			},
 			end:        300,
 			incomplete: []string{"deployment/orders-v2: Waiting for deployment spec update to be observed..."},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "a pod that is gone is neither described nor named as not scheduled",
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name:       "a pod that is gone is neither described nor named as not scheduled",
 			events:     append(rollingB, set(2, pending), gone(2.2, pending), set(3, notUpdatedStatus)),
 			end:        300,
 			incomplete: []string{notUpdated},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}}},
-		{name: "the details are taken after the change that caused the stall",
+			conditions: []verdict.Condition{{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"}},
+		},
+		{
+			name:       "the details are taken after the change that caused the stall",
 			events:     []ev{set(1, inc), exited(2), set(290, deployment("orders", 2, 2, 2, 2, 2, 2)), set(301, oldA1)},
 			end:        301,
 			incomplete: []string{"pod orders-a-1 has been stopping for 0.0 s and is not gone"},
-			conditions: []verdict.Condition{{Code: verdict.TransitionStalled,
+			conditions: []verdict.Condition{{
+				Code: verdict.TransitionStalled,
 				Text: "did not finish within limits.timeout; the settle time started again: " +
-					"pod orders-a-1 of deployment/orders was deleted 301.0 s after the transition began"}}},
-		{name: "a workload that does not take part gives no details",
+					"pod orders-a-1 of deployment/orders was deleted 301.0 s after the transition began",
+			}},
+		},
+		{
+			name: "a workload that does not take part gives no details",
 			before: append(base(), statefulSet("web", 2, 1, 2, 1, 0, appsv1.OnDeleteStatefulSetStrategyType),
 				pod("web-0", "w0", "StatefulSet", "web", true, true), webPending),
 			events:     []ev{set(1, inc), exited(2)},
@@ -1006,9 +1173,12 @@ func TestMoreStallDetails(t *testing.T) {
 			incomplete: []string{"deployment/orders: Waiting for deployment spec update to be observed..."},
 			conditions: []verdict.Condition{
 				{Code: verdict.TransitionStalled, Text: "did not finish within limits.timeout"},
-				{Code: verdict.WorkloadUnsupported,
-					Text: "statefulset/web updates with OnDelete; the tool judges only a workload that updates by rolling"},
-			}},
+				{
+					Code: verdict.WorkloadUnsupported,
+					Text: "statefulset/web updates with OnDelete; the tool judges only a workload that updates by rolling",
+				},
+			},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			before := r.before
@@ -1035,12 +1205,16 @@ func TestMoreStallDetails(t *testing.T) {
 func TestUnschedulableNamesTheWorkers(t *testing.T) {
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room"})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room",
+	})
 	o := options()
 	o.Workers = 5
-	s, _ := feed(o, base(), []ev{set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
-		set(2, pending), set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3))}).State(at(300))
+	s, _ := feed(o, base(), []ev{
+		set(0.2, inc), exited(0.5), set(2, replicaSet("orders-b", "orders")),
+		set(2, pending), set(2.5, deployment("orders", 2, 2, 2, 1, 2, 3)),
+	}).State(at(300))
 	want := []string{"pod orders-b-1 could not be scheduled on the test cluster's 5 worker nodes (cluster.workers): no room"}
 	if diff := cmp.Diff(want, s.Unschedulable); diff != "" {
 		t.Errorf("Unschedulable (-want +got):\n%s", diff)
@@ -1062,31 +1236,47 @@ func TestUnsupportedAtSomeMoment(t *testing.T) {
 		unsupported []Workload
 		text        string // the text of WorkloadUnsupported; empty: none
 	}{
-		{name: "a workload watched from the start",
+		{
+			name:   "a workload watched from the start",
 			before: append(base(), agent), events: []ev{exited(2)}, end: 17,
-			unsupported: []Workload{agentWorkload}, text: "daemonset/agent updates with OnDelete" + judged},
-		{name: "a workload that updates by rolling later in the transition stays listed",
+			unsupported: []Workload{agentWorkload}, text: "daemonset/agent updates with OnDelete" + judged,
+		},
+		{
+			name:   "a workload that updates by rolling later in the transition stays listed",
 			before: append(base(), agent),
 			events: []ev{exited(2), set(5, daemonSet("agent", 2, 2, 3, 3, 3, appsv1.RollingUpdateDaemonSetStrategyType))},
-			end:    20, unsupported: []Workload{agentWorkload}, text: "daemonset/agent updates with OnDelete" + judged},
-		{name: "two workloads, sorted",
+			end:    20, unsupported: []Workload{agentWorkload}, text: "daemonset/agent updates with OnDelete" + judged,
+		},
+		{
+			name:   "two workloads, sorted",
 			before: append(base(), web, agent), events: []ev{exited(2)}, end: 17,
 			unsupported: []Workload{agentWorkload, webWorkload},
-			text:        "daemonset/agent updates with OnDelete; statefulset/web updates with OnDelete" + judged},
-		{name: "a workload that joins the watched set while it does not roll",
+			text:        "daemonset/agent updates with OnDelete; statefulset/web updates with OnDelete" + judged,
+		},
+		{
+			name:   "a workload that joins the watched set while it does not roll",
 			before: base(), events: []ev{exited(2), set(5, web)}, end: 17,
-			unsupported: []Workload{webWorkload}, text: "statefulset/web updates with OnDelete" + judged},
-		{name: "a workload the selector leaves out is not listed",
+			unsupported: []Workload{webWorkload}, text: "statefulset/web updates with OnDelete" + judged,
+		},
+		{
+			name:     "a workload the selector leaves out is not listed",
 			selector: labels.SelectorFromSet(labels.Set{"app": "orders"}),
-			before:   append(base(), agent), events: []ev{exited(2)}, end: 17},
-		{name: "a workload the selector leaves out and that a Set shows in the window is not listed",
+			before:   append(base(), agent), events: []ev{exited(2)}, end: 17,
+		},
+		{
+			name:     "a workload the selector leaves out and that a Set shows in the window is not listed",
 			selector: labels.SelectorFromSet(labels.Set{"app": "orders"}),
-			before:   base(), events: []ev{exited(2), set(5, agent)}, end: 17},
-		{name: "a workload told when the window ends is not listed",
-			before: base(), events: []ev{exited(2), set(17, web)}, end: 17},
-		{name: "a workload first told gone while it does not roll",
+			before:   base(), events: []ev{exited(2), set(5, agent)}, end: 17,
+		},
+		{
+			name:   "a workload told when the window ends is not listed",
+			before: base(), events: []ev{exited(2), set(17, web)}, end: 17,
+		},
+		{
+			name:   "a workload first told gone while it does not roll",
 			before: base(), events: []ev{exited(2), gone(5, web)}, end: 17,
-			unsupported: []Workload{webWorkload}, text: "statefulset/web updates with OnDelete" + judged},
+			unsupported: []Workload{webWorkload}, text: "statefulset/web updates with OnDelete" + judged,
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			o := options()
@@ -1118,8 +1308,10 @@ func TestUnsupportedAtSomeMoment(t *testing.T) {
 func TestNoStallDetailsForAFinish(t *testing.T) {
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room"})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room",
+	})
 	before := append(base(), replicaSet("orders-b", "orders"), pending)
 	s, ended := feed(options(), before, []ev{exited(2)}).State(at(17))
 	if !ended || s.Stalled {
@@ -1140,8 +1332,10 @@ func TestConditionsOfAWindowThatDidNotEnd(t *testing.T) {
 	early := verdict.Condition{Code: verdict.InternalError, Text: "the transition was judged before its window ended"}
 	pending := pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)
 	pending.Status.Phase = corev1.PodPending
-	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{Type: corev1.PodScheduled,
-		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room"})
+	pending.Status.Conditions = append(pending.Status.Conditions, corev1.PodCondition{
+		Type:   corev1.PodScheduled,
+		Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "no room",
+	})
 	oldA1 := pod("orders-a-1", "a1", "ReplicaSet", "orders-a", true, true)
 	for _, r := range []struct {
 		name          string
@@ -1153,22 +1347,32 @@ func TestConditionsOfAWindowThatDidNotEnd(t *testing.T) {
 		unschedulable []string
 		conditions    []verdict.Condition
 	}{
-		{name: "read while open, before it finishes",
+		{
+			name:   "read while open, before it finishes",
 			events: []ev{set(1, inc), exited(2)}, now: 3,
 			incomplete: []string{notObserved},
-			conditions: []verdict.Condition{early}},
-		{name: "read while open, in its settle time, which gives no no-pod-replaced",
+			conditions: []verdict.Condition{early},
+		},
+		{
+			name:   "read while open, in its settle time, which gives no no-pod-replaced",
 			events: []ev{exited(2)}, now: 10, finished: true,
-			conditions: []verdict.Condition{early}},
-		{name: "cut short before the timeout",
-			events: []ev{set(1, inc), exited(2), set(10, oldA1), set(11, replicaSet("orders-b", "orders")),
-				set(12, pending)},
+			conditions: []verdict.Condition{early},
+		},
+		{
+			name: "cut short before the timeout",
+			events: []ev{
+				set(1, inc), exited(2), set(10, oldA1), set(11, replicaSet("orders-b", "orders")),
+				set(12, pending),
+			},
 			now: 50, cutShort: true,
-			incomplete: []string{notObserved,
+			incomplete: []string{
+				notObserved,
 				"pod orders-b-1: phase Pending, not scheduled (Unschedulable: no room)",
-				"pod orders-a-1 has been stopping for 40.0 s and is not gone"},
+				"pod orders-a-1 has been stopping for 40.0 s and is not gone",
+			},
 			unschedulable: []string{"pod orders-b-1 could not be scheduled on the test cluster's 3 worker nodes (cluster.workers): no room"},
-			conditions:    []verdict.Condition{early}},
+			conditions:    []verdict.Condition{early},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			s, ended := feed(options(), base(), r.events).State(at(r.now))
@@ -1270,8 +1474,10 @@ func TestCountsLeaveOutUnwatchedPods(t *testing.T) {
 	if diff := cmp.Diff(want, s.Workloads, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("counts (-want +got):\n%s", diff)
 	}
-	noPod := []verdict.Condition{{Code: verdict.NoPodReplaced,
-		Text: "the transition finished and replaced no pod: it changed nothing the test can judge"}}
+	noPod := []verdict.Condition{{
+		Code: verdict.NoPodReplaced,
+		Text: "the transition finished and replaced no pod: it changed nothing the test can judge",
+	}}
 	if diff := cmp.Diff(noPod, s.Conditions(true)); diff != "" {
 		t.Errorf("Conditions(true) (-want +got):\n%s", diff)
 	}
@@ -1304,8 +1510,10 @@ func TestInstallStateFromItsRecords(t *testing.T) {
 	liveA1 := withImage(pod("orders-a-1", "a1", "ReplicaSet", "orders-a", true, false), "rollproof.test/orders@sha256:one")
 	liveA2 := withImage(pod("orders-a-2", "a2", "ReplicaSet", "orders-a", true, false), "rollproof.test/orders@sha256:two")
 	stoppingA1 := withImage(pod("orders-a-1", "a1", "ReplicaSet", "orders-a", true, true), "rollproof.test/orders@sha256:one")
-	installed := []ev{set(1, deployment("orders", 1, 1, 2, 2, 2, 2)), set(1, replicaSet("orders-a", "orders")),
-		set(1, liveA1), set(1, liveA2)}
+	installed := []ev{
+		set(1, deployment("orders", 1, 1, 2, 2, 2, 2)), set(1, replicaSet("orders-a", "orders")),
+		set(1, liveA1), set(1, liveA2),
+	}
 	for _, r := range []struct {
 		name        string
 		events      []ev
@@ -1315,29 +1523,41 @@ func TestInstallStateFromItsRecords(t *testing.T) {
 		code        verdict.Code // empty: no error
 		text        string
 	}{
-		{name: "a pod that is stopping holds the install",
-			events: append(installed, set(2, stoppingA1)), exited: 3, now: 3},
-		{name: "ready once that pod is gone, with the digests of the pods left",
+		{
+			name:   "a pod that is stopping holds the install",
+			events: append(installed, set(2, stoppingA1)), exited: 3, now: 3,
+		},
+		{
+			name:   "ready once that pod is gone, with the digests of the pods left",
 			events: append(installed, set(2, stoppingA1), gone(4, stoppingA1)), exited: 3, now: 4, ready: true,
-			install: Install{Ready: at(4), Workloads: []Count{{Workload: orders, Digests: []string{"sha256:two"}}}}},
-		{name: "the timeout names a pod that is stopping",
+			install: Install{Ready: at(4), Workloads: []Count{{Workload: orders, Digests: []string{"sha256:two"}}}},
+		},
+		{
+			name:   "the timeout names a pod that is stopping",
 			events: append(installed, set(2, stoppingA1)), exited: 3, now: 300,
 			code: verdict.InstallFailed,
 			text: "the install was not ready within limits.timeout\n" +
-				"pod orders-a-1 has been stopping for 298.0 s and is not gone"},
-		{name: "a deleted workload is not watched",
+				"pod orders-a-1 has been stopping for 298.0 s and is not gone",
+		},
+		{
+			name:   "a deleted workload is not watched",
 			events: []ev{set(1, deployment("orders", 1, 1, 2, 2, 2, 2)), gone(2, deployment("orders", 1, 1, 2, 2, 2, 2))},
 			exited: 2, now: 17,
 			code: verdict.NothingWatched,
 			text: "nothing to watch\n" +
-				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet"},
-		{name: "a workload that does not roll, while the command runs, is left to the timeout",
+				"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet",
+		},
+		{
+			name:   "a workload that does not roll, while the command runs, is left to the timeout",
 			events: append(installed, set(1, daemonSet("agent", 1, 1, 3, 3, 3, appsv1.OnDeleteDaemonSetStrategyType))),
 			exited: -1, now: 300,
 			code: verdict.InstallFailed,
-			text: "the install was not ready within limits.timeout"},
-		{name: "nothing watched while the command runs is not yet an error",
-			exited: -1, now: 17},
+			text: "the install was not ready within limits.timeout",
+		},
+		{
+			name:   "nothing watched while the command runs is not yet an error",
+			exited: -1, now: 17,
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			tr := NewTracker(options())
@@ -1431,9 +1651,11 @@ func TestPodsAtWatchedPods(t *testing.T) {
 		pod("redis-a-1", "r1", "ReplicaSet", "redis-a", true, true),
 		pod("stray", "s1", "ReplicaSet", "unknown", false, false),
 		pod("orders-a-3", "a3", "ReplicaSet", "orders-a", false, false))
-	tr := feed(o, before, []ev{set(0.2, inc), exited(0.5), set(1, replicaSet("orders-b", "orders")),
+	tr := feed(o, before, []ev{
+		set(0.2, inc), exited(0.5), set(1, replicaSet("orders-b", "orders")),
 		set(2, pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, false)),
-		set(3, pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, true))})
+		set(3, pod("orders-b-1", "b1", "ReplicaSet", "orders-b", false, true)),
+	})
 	stopping, starting := tr.PodsAt(at(2.5))
 	want := []PodNote{{Name: "orders-b-1", Workload: orders, For: 500 * time.Millisecond}}
 	if len(stopping) != 0 {
@@ -1514,8 +1736,10 @@ func decided(s Transition) (verdict.Verdict, verdict.Code) {
 // window with a break in it fails or passes: it is not verified.
 func TestMissed(t *testing.T) {
 	missed := func(s float64) verdict.Condition {
-		return verdict.Condition{Code: verdict.InternalError,
-			Text: fmt.Sprintf("the watch of the cluster missed changes %.1f s after the transition began", s)}
+		return verdict.Condition{
+			Code: verdict.InternalError,
+			Text: fmt.Sprintf("the watch of the cluster missed changes %.1f s after the transition began", s),
+		}
 	}
 	for _, r := range []struct {
 		name    string

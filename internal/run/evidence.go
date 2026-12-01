@@ -202,8 +202,10 @@ func (m *marks) takeWaiting() bool {
 func (m *marks) write() {
 	out := make([]mark, 0, len(m.windows))
 	for _, w := range m.windows {
-		out = append(out, mark{Name: string(w.Name), Start: timePtr(w.Start), Finished: timePtr(w.Finished),
-			End: timePtr(w.End), Finishes: m.finishes[w.Name]})
+		out = append(out, mark{
+			Name: string(w.Name), Start: timePtr(w.Start), Finished: timePtr(w.Finished),
+			End: timePtr(w.End), Finishes: m.finishes[w.Name],
+		})
 	}
 	b, err := json.MarshalIndent(out, "", "  ")
 	if err == nil {
