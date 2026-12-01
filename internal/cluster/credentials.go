@@ -3,6 +3,8 @@ package cluster
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"slices"
 
 	"github.com/nzneit/rollproof/internal/config"
 )
@@ -16,8 +18,11 @@ const kubeletCredentials = "/var/lib/kubelet/config.json"
 // Credentials returns the kubelet's credentials file for the nodes, by decision 9: for
 // each entry with a username, its host as written and the base64 of
 // USERNAME:PASSWORD. Entries without credentials are left out; nil when no
-// entry has any.
-func Credentials(regs []config.Registry) []byte {
+// entry has any. The error is a file that cannot be encoded.
+func Credentials(regs []config.Registry) ([]byte, error) {
+	if !hasCredentials(regs) {
+		return nil, nil
+	}
 	type auth struct {
 		Auth string `json:"auth"`
 	}
@@ -27,11 +32,14 @@ func Credentials(regs []config.Registry) []byte {
 			auths[r.Host] = auth{Auth: base64.StdEncoding.EncodeToString([]byte(r.Username + ":" + r.Password))}
 		}
 	}
-	if len(auths) == 0 {
-		return nil
+	b, err := json.MarshalIndent(map[string]map[string]auth{"auths": auths}, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode the nodes' credentials file: %w", err)
 	}
-	// MarshalIndent fails only for a value that JSON cannot hold, and a map of strings to a
-	// struct of one string is not one.
-	b, _ := json.MarshalIndent(map[string]map[string]auth{"auths": auths}, "", "  ")
-	return append(b, '\n')
+	return append(b, '\n'), nil
+}
+
+// hasCredentials reports whether an entry has a username, and so whether Credentials gives a file.
+func hasCredentials(regs []config.Registry) bool {
+	return slices.ContainsFunc(regs, func(r config.Registry) bool { return r.Username != "" })
 }

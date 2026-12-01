@@ -429,7 +429,9 @@ func TestCreateWritesTheCredentialsFileBeforeKind(t *testing.T) {
 				case err != nil:
 					t.Errorf("kind's Create could not read the credentials file: %v", err)
 				default:
-					if want := Credentials(s.Registries); !bytes.Equal(b, want) {
+					if want, err := Credentials(s.Registries); err != nil {
+						t.Errorf("Credentials: %v", err)
+					} else if !bytes.Equal(b, want) {
 						t.Errorf("the credentials file holds %q, want %q", b, want)
 					}
 					if fi, err := os.Stat(path); err != nil {

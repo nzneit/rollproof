@@ -229,7 +229,11 @@ func Create(ctx context.Context, s Spec, e Engine) (*Cluster, error) {
 		return fail("make the run's folder", err)
 	}
 	// Kind mounts the file into every node when it creates them (decision 9).
-	if creds := Credentials(s.Registries); creds != nil {
+	creds, err := Credentials(s.Registries)
+	if err != nil {
+		return fail("write the nodes' credentials file", err)
+	}
+	if creds != nil {
 		if err := os.WriteFile(filepath.Join(s.RunDir, credentialsName), creds, 0o600); err != nil {
 			return fail("write the nodes' credentials file", err)
 		}
@@ -246,7 +250,7 @@ func Create(ctx context.Context, s Spec, e Engine) (*Cluster, error) {
 	}
 
 	kindBegun = true
-	err := createKind(ctx, c.provider, s.Name, c.Kubeconfig,
+	err = createKind(ctx, c.provider, s.Name, c.Kubeconfig,
 		kindcluster.CreateWithV1Alpha4Config(KindConfig(s, e.Rootless)),
 		kindcluster.CreateWithKubeconfigPath(c.Kubeconfig),
 		kindcluster.CreateWithWaitForReady(0),

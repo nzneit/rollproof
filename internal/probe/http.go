@@ -274,7 +274,7 @@ func (r *httpRun) flush(upTo int) {
 // write sends one line, the JSON and a line end in one Write, under a mutex.
 func (r *httpRun) write(l httpLine) {
 	l.OK = l.Class == ""
-	b, _ := json.Marshal(l) // a struct of these fields always marshals
+	b, _ := json.Marshal(l) //nolint:errchkjson // Ms and Lag are millis of a Duration or maxima of those, always finite; Marshal fails on this struct only for NaN or an infinity
 	b = append(b, '\n')
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()

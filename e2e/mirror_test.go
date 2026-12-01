@@ -36,7 +36,7 @@ func TestMirror(t *testing.T) {
 		engine: engine, certs: certs, archives: filepath.Dir(archives["previous"]), ca: ca,
 		previousDigest: archiveDigests["previous"], candidateDigest: archiveDigests["candidate"],
 	}
-	forms := passwordForms(jobUser, pw)
+	forms := passwordForms(t, jobUser, pw)
 
 	t.Run("through the mirror", func(t *testing.T) {
 		clearStandins(t)

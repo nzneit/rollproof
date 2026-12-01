@@ -476,6 +476,10 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 	}
 	defer c.Delete(ctx)
 
+	creds, err := Credentials(s.Registries)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{
 		"/etc/containerd/certs.d/registry.example/hosts.toml":      HostSettings(s.Registries[0], c.NodeRegistry),
 		"/etc/containerd/certs.d/registry.example/ca.pem":          string(caBytes),
@@ -483,7 +487,7 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 		"/etc/containerd/certs.d/docker.io/ca.pem":                 string(caBytes),
 		"/etc/containerd/certs.d/registry.example:5000/hosts.toml": HostsTOML(c.NodeRegistry),
 		"/etc/containerd/certs.d/rollproof.test/hosts.toml":        HostsTOML(c.NodeRegistry),
-		"/var/lib/kubelet/config.json":                             string(Credentials(s.Registries)),
+		"/var/lib/kubelet/config.json":                             string(creds),
 	}
 	paths := slices.Sorted(maps.Keys(want))
 	nodes := c.Nodes()

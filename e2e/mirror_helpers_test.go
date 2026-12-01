@@ -234,13 +234,19 @@ func newPassword() (string, error) {
 // passwordForms returns every form to search for, each once: plain, the base64 of USER:PASSWORD
 // padded and not, the JSON spellings with and without HTML escaping, and the Go spelling with
 // its quotes, as strconv.Quote writes it.
-func passwordForms(user, password string) []string {
+func passwordForms(t *testing.T, user, password string) []string {
+	t.Helper()
 	credential := user + ":" + password
-	quoted, _ := json.Marshal(password) // a string always encodes
+	quoted, err := json.Marshal(password)
+	if err != nil {
+		t.Fatalf("encode the password as JSON: %v", err)
+	}
 	var plain strings.Builder
 	enc := json.NewEncoder(&plain)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(password) // encoding a string into a Builder cannot fail
+	if err := enc.Encode(password); err != nil {
+		t.Fatalf("encode the password as JSON without HTML escaping: %v", err)
+	}
 	unescaped := strings.TrimSuffix(plain.String(), "\n")
 	forms := []string{
 		password,
@@ -525,7 +531,7 @@ func TestPasswordForms(t *testing.T) {
 			unique = append(unique, form)
 		}
 	}
-	forms := passwordForms("rollproof", pw)
+	forms := passwordForms(t, "rollproof", pw)
 	if diff := cmp.Diff(unique, forms); diff != "" {
 		t.Errorf("passwordForms (-want +got):\n%s", diff)
 	}

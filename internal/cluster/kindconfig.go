@@ -62,7 +62,7 @@ func KindConfig(s Spec, rootless bool) *v1alpha4.Cluster {
 	if rootless {
 		c.ContainerdConfigPatches = append(c.ContainerdConfigPatches, keyringPatch)
 	}
-	if Credentials(s.Registries) != nil {
+	if hasCredentials(s.Registries) {
 		for i := range c.Nodes {
 			c.Nodes[i].ExtraMounts = []v1alpha4.Mount{{
 				ContainerPath: kubeletCredentials,
