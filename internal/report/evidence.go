@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -166,10 +167,8 @@ func checkEvidenceName(name string) error {
 	if name == "" || strings.ContainsRune(name, 0) || filepath.IsAbs(name) || strings.HasPrefix(name, "/") {
 		return fmt.Errorf("evidence name %q is not allowed", name)
 	}
-	for _, e := range strings.Split(name, "/") {
-		if e == ".." {
-			return fmt.Errorf("evidence name %q is not allowed", name)
-		}
+	if slices.Contains(strings.Split(name, "/"), "..") {
+		return fmt.Errorf("evidence name %q is not allowed", name)
 	}
 	return nil
 }

@@ -155,7 +155,7 @@ func TestRunEnvironment(t *testing.T) {
 	h := newHarness(t, environ)
 	r := h.runner.Run(context.Background(), Command{Name: "env", Args: []string{"env"}})
 	got := map[string]string{}
-	for _, line := range strings.Split(r.Stdout, "\n") {
+	for line := range strings.SplitSeq(r.Stdout, "\n") {
 		if name, value, ok := strings.Cut(line, "="); ok {
 			got[name] = value
 		}
@@ -584,7 +584,7 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 		r := h.runner.Run(context.Background(), Command{Name: "c", Args: []string{"env"}})
 		// env, not sh: sh corrects a PWD that is not its folder, and a Makefile does not.
 		var got []string
-		for _, line := range strings.Split(r.Stdout, "\n") {
+		for line := range strings.SplitSeq(r.Stdout, "\n") {
 			if strings.HasPrefix(line, "PWD=") {
 				got = append(got, line)
 			}
@@ -647,7 +647,7 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 		}
 		res := r.Run(context.Background(), Command{Name: "c", Args: []string{"env"}})
 		var got []string
-		for _, line := range strings.Split(res.Stdout, "\n") {
+		for line := range strings.SplitSeq(res.Stdout, "\n") {
 			if strings.HasPrefix(line, "PWD=") {
 				got = append(got, line)
 			}

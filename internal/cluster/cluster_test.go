@@ -245,7 +245,7 @@ func TestCreateAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range strings.Fields(names) {
+	for n := range strings.FieldsSeq(names) {
 		if strings.HasPrefix(n, s.Name+"-") {
 			t.Errorf("container %s is left after Delete", n)
 		}
@@ -376,7 +376,7 @@ func TestKeepAfterFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		var left []string
-		for _, n := range strings.Fields(out) {
+		for n := range strings.FieldsSeq(out) {
 			if strings.HasPrefix(n, name+"-") {
 				left = append(left, n)
 			}
@@ -574,7 +574,7 @@ func TestAnAbandonedCreateIsRemovedByTheNextRun(t *testing.T) {
 			t.Fatalf("%s ps: %v\n%s", e.Binary, err, out)
 		}
 		var left []string
-		for _, n := range strings.Fields(out) {
+		for n := range strings.FieldsSeq(out) {
 			if strings.HasPrefix(n, s.Name+"-") {
 				left = append(left, n)
 			}

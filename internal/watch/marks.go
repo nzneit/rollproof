@@ -8,7 +8,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/nzneit/rollproof/internal/verdict"
 )
@@ -104,8 +103,8 @@ func (w *Watcher) noteFinish() {
 func (t *Tracker) podList() corev1.PodList {
 	// Items is never nil, so that a namespace with no pod gives a list, as the API server does.
 	list := corev1.PodList{
-		TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"},
-		Items:    []corev1.Pod{},
+		Kind: "PodList", APIVersion: "v1",
+		Items: []corev1.Pod{},
 	}
 	for _, p := range t.pods {
 		if p.gone.IsZero() {

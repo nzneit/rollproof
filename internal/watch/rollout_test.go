@@ -21,7 +21,7 @@ import (
 
 var t0 = time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
 
-func i32(v int32) *int32 { return &v }
+func i32(v int32) *int32 { return new(v) }
 
 func objectMeta(name string, generation int64) metav1.ObjectMeta {
 	return metav1.ObjectMeta{
@@ -35,7 +35,7 @@ func deployment(name string, generation, observed int64, spec, updated, availabl
 	return &appsv1.Deployment{
 		ObjectMeta: objectMeta(name, generation),
 		Spec: appsv1.DeploymentSpec{
-			Replicas: i32(spec),
+			Replicas: new(spec),
 			Strategy: appsv1.DeploymentStrategy{Type: appsv1.RollingUpdateDeploymentStrategyType},
 		},
 		Status: appsv1.DeploymentStatus{
@@ -52,7 +52,7 @@ func statefulSet(name string, generation, observed int64, replicas, ready, updat
 	s := &appsv1.StatefulSet{
 		ObjectMeta: objectMeta(name, generation),
 		Spec: appsv1.StatefulSetSpec{
-			Replicas:       i32(replicas),
+			Replicas:       new(replicas),
 			UpdateStrategy: appsv1.StatefulSetUpdateStrategy{Type: strategy},
 		},
 		Status: appsv1.StatefulSetStatus{
@@ -90,10 +90,10 @@ func controller(kind, name string) []metav1.OwnerReference {
 
 // replicaSet is a ReplicaSet whose controller is the Deployment ownerDeployment.
 func replicaSet(name, ownerDeployment string) *appsv1.ReplicaSet {
-	return &appsv1.ReplicaSet{ObjectMeta: metav1.ObjectMeta{
+	return &appsv1.ReplicaSet{
 		Name: name, Namespace: "orders",
 		UID: types.UID("uid-" + name), OwnerReferences: controller("Deployment", ownerDeployment),
-	}}
+	}
 }
 
 // pod is a running pod whose controller is ownerKind/ownerName. deleting sets
@@ -105,10 +105,8 @@ func pod(name, uid, ownerKind, ownerName string, ready, deleting bool) *corev1.P
 		status = corev1.ConditionTrue
 	}
 	p := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: name, Namespace: "orders", UID: types.UID(uid),
-			OwnerReferences: controller(ownerKind, ownerName),
-		},
+		Name: name, Namespace: "orders", UID: types.UID(uid),
+		OwnerReferences: controller(ownerKind, ownerName),
 		Status: corev1.PodStatus{
 			Phase:      corev1.PodRunning,
 			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: status}},

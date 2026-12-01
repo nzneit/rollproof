@@ -345,10 +345,8 @@ func TestTransitionCancelled(t *testing.T) {
 // Service orders.
 func probedObjects() []runtime.Object {
 	slice := &discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"},
-		},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
 		Endpoints: []discoveryv1.Endpoint{
 			{
@@ -642,10 +640,8 @@ func TestWhatAnInformerFindsAtAListAgain(t *testing.T) {
 func TestProbedFromEitherReading(t *testing.T) {
 	service := &types.NamespacedName{Namespace: "orders", Name: "orders"}
 	slice := &discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"},
-		},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
 		Endpoints: []discoveryv1.Endpoint{{
 			Addresses: []string{"10.244.1.5"},
@@ -915,10 +911,8 @@ func TestAHeldReadingHoldsNothing(t *testing.T) {
 	var once sync.Once
 	free := func() { once.Do(func() { close(release) }) }
 	behind := discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"},
-		},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
 		Endpoints: []discoveryv1.Endpoint{{
 			Addresses: []string{"10.244.1.5"},
@@ -1081,10 +1075,8 @@ func TestOnlyTheNamespaceIsWatched(t *testing.T) {
 // counts for nothing, even from a client that returns then with no error.
 func TestALateLastReadingCountsForNothing(t *testing.T) {
 	behind := discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"},
-		},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
 		Endpoints: []discoveryv1.Endpoint{{
 			Addresses: []string{"10.244.1.5"},

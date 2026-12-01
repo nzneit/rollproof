@@ -18,7 +18,7 @@ import (
 // (a zero time leaves its field unset).
 func event(ns, name, kind, object, typ, reason, message string, last, eventTime, first time.Time) *corev1.Event {
 	e := &corev1.Event{
-		ObjectMeta:     metav1.ObjectMeta{Name: name, Namespace: ns},
+		Name: name, Namespace: ns,
 		InvolvedObject: corev1.ObjectReference{Kind: kind, Name: object, Namespace: ns},
 		Type:           typ, Reason: reason, Message: message, Count: 1,
 	}

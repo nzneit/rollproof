@@ -783,7 +783,7 @@ func prove(ctx context.Context, c *checks, work string) {
 	}
 	info("in every node: the CA at %s/HOST/ca.pem for each of %s", certsRoot, strings.Join([]string{hostA, hostB, hostF, hostG, hostH}, ", "))
 
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -1347,7 +1347,7 @@ func (p *proof) podPull(name, ref, held string, o podOpts) pullResult {
 	p.rmi(held)
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,
@@ -2064,9 +2064,9 @@ func (p *proof) caseF() {
 	cfg, err := json.Marshal(map[string]any{"auths": map[string]any{hostF: map[string]string{"auth": fCred.basic()}}})
 	if err == nil {
 		_, err = p.l.Client().CoreV1().Secrets(namespace).Create(p.ctx, &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "pullf", Namespace: namespace},
-			Type:       corev1.SecretTypeDockerConfigJson,
-			Data:       map[string][]byte{corev1.DockerConfigJsonKey: cfg},
+			Name: "pullf", Namespace: namespace,
+			Type: corev1.SecretTypeDockerConfigJson,
+			Data: map[string][]byte{corev1.DockerConfigJsonKey: cfg},
 		}, metav1.CreateOptions{})
 	}
 	if err != nil {

@@ -93,8 +93,8 @@ func TestWriterMasksWhatItWrites(t *testing.T) {
 }
 
 var (
-	timeType    = reflect.TypeOf(time.Time{})
-	timePtrType = reflect.TypeOf((*time.Time)(nil))
+	timeType    = reflect.TypeFor[time.Time]()
+	timePtrType = reflect.TypeFor[*time.Time]()
 )
 
 // fillValue sets every string of v to s: each string field, *string and list
@@ -128,8 +128,8 @@ func fillValue(v reflect.Value, s string, moment time.Time) {
 		out.SetMapIndex(reflect.ValueOf("k").Convert(v.Type().Key()), reflect.New(v.Type().Elem()).Elem())
 		v.Set(out)
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			fillValue(v.Field(i), s, moment)
+		for _, f := range v.Fields() {
+			fillValue(f, s, moment)
 		}
 	}
 }
@@ -527,11 +527,11 @@ func TestEvidenceIsSafeForManyGoroutines(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	for g := 0; g < writers; g++ {
+	for g := range writers {
 		wg.Add(1)
 		go func(g int) {
 			defer wg.Done()
-			for i := 0; i < lines; i++ {
+			for i := range lines {
 				if _, err := fmt.Fprintf(f, "writer %d line %d holds %s\n", g, i, pw); err != nil {
 					t.Errorf("writer %d: %v", g, err)
 					return

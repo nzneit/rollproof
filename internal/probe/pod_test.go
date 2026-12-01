@@ -87,7 +87,7 @@ func customOptions() PodOptions {
 		Env: []corev1.EnvVar{
 			{Name: "TARGET", Value: "orders-db.orders"},
 			{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token",
+				Name: "probe-token", Key: "token",
 			}}},
 		},
 		ServiceAccountToken: true,
@@ -359,7 +359,7 @@ func openStream(t *testing.T, line string) io.Reader {
 }
 
 func TestStartReplacesALeftoverPod(t *testing.T) {
-	leftover := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "probe", Namespace: cluster.ProbeNamespace, Labels: map[string]string{"left": "over"}}}
+	leftover := &corev1.Pod{Name: "probe", Namespace: cluster.ProbeNamespace, Labels: map[string]string{"left": "over"}}
 	s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), runningStatus(), 100*time.Millisecond, 5*time.Second, leftover)
 	if _, err := s.pod.Start(context.Background()); err != nil {
 		t.Fatal(err)

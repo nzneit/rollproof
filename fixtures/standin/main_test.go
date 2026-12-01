@@ -166,7 +166,7 @@ func TestLogConnections(t *testing.T) {
 	if got := log.String(); got != want {
 		t.Errorf("log = %q, want %q", got, want)
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(log.String(), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(log.String(), "\n"), "\n") {
 		if !strings.HasPrefix(line, "CONN 127.0.0.1:") {
 			t.Errorf("a line %q, want one that begins CONN 127.0.0.1:", line)
 		}

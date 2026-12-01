@@ -261,7 +261,7 @@ func TestPodEvents(t *testing.T) {
 	close(exited)
 	drive(t, clock, res)
 	end := clock.Now()
-	loose := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "loose-1", Namespace: "orders", UID: "l1"}}
+	loose := &corev1.Pod{Name: "loose-1", Namespace: "orders", UID: "l1"}
 	create(t, client, loose)
 	wl := "deployment/orders"
 	want := []PodEvent{

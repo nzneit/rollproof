@@ -26,9 +26,7 @@ var t0 = time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
 // ms is t0 plus n milliseconds.
 func ms(n int) time.Time { return t0.Add(time.Duration(n) * time.Millisecond) }
 
-func ptr(t time.Time) *time.Time { return &t }
-
-func i64(n int64) *int64 { return &n }
+func i64(n int64) *int64 { return new(n) }
 
 var orders = watch.Workload{Kind: "deployment", Name: "orders"}
 
@@ -177,11 +175,11 @@ func TestRecordCopiesTheDecision(t *testing.T) {
 		t.Errorf("reasons (-want +got):\n%s", diff)
 	}
 	wantWindows := []report.Window{
-		{Name: "steady", Start: ptr(ms(0)), End: ptr(ms(10000)), Result: "pass", Checks: 2000, SlowestMs: new(39.0), LagMs: new(5.0)},
+		{Name: "steady", Start: new(ms(0)), End: new(ms(10000)), Result: "pass", Checks: 2000, SlowestMs: new(39.0), LagMs: new(5.0)},
 		{
-			Name: "deploy", Start: ptr(ms(10000)), End: ptr(ms(39100)), Result: "fail", Checks: 5820, Failed: 243,
+			Name: "deploy", Start: new(ms(10000)), End: new(ms(39100)), Result: "fail", Checks: 5820, Failed: 243,
 			FailedAfterFinish: 31, CrossedStart: 1, FailedByClass: map[string]int{"refused": 198, "timeout": 45},
-			FirstFailure: ptr(ms(17310)), SlowestMs: new(198.0), LagMs: new(12.0),
+			FirstFailure: new(ms(17310)), SlowestMs: new(198.0), LagMs: new(12.0),
 		},
 		{Name: "rollback", Result: "not-run"},
 	}
@@ -526,9 +524,9 @@ func settled(f facts) facts {
 
 func TestRecordInstall(t *testing.T) {
 	whole := report.Install{
-		Ready: ms(-21000), FirstObservation: ptr(ms(-15000)), Settled: ptr(ms(0)),
+		Ready: ms(-21000), FirstObservation: new(ms(-15000)), Settled: new(ms(0)),
 		Checks: 3000, Failed: 6, FailedByClass: map[string]int{"refused": 5, "timeout": 1},
-		LastFailure: ptr(ms(-14900)), SlowestMs: new(44.0), LagMs: new(9.0),
+		LastFailure: new(ms(-14900)), SlowestMs: new(44.0), LagMs: new(9.0),
 	}
 	t.Run("a run that reached its steady window", func(t *testing.T) {
 		r := record(settled(sampleFacts(t)))

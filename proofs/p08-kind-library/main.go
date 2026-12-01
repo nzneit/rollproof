@@ -234,7 +234,7 @@ func run() int {
 		c.fail("%s ps -a: %v\n%s", engine, err, out)
 	} else {
 		var left []string
-		for _, n := range strings.Fields(string(out)) {
+		for n := range strings.FieldsSeq(string(out)) {
 			if strings.HasPrefix(n, clusterName) {
 				left = append(left, n)
 			}

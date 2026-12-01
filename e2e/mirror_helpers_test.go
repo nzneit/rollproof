@@ -307,7 +307,7 @@ type standinRequest struct {
 // in order; other lines are skipped, and so is a REQ line that is cut short, so that it hides no
 // line after it.
 func parseStandinLog(text string) (conns []string, reqs []standinRequest) {
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		switch {
 		case strings.HasPrefix(line, "CONN "):
 			conns = append(conns, strings.TrimPrefix(line, "CONN "))

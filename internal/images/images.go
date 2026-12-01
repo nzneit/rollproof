@@ -144,8 +144,8 @@ const execReport = `msg="exec failed with exit code `
 // execReport: they are the engine's, so the command's own last line is the one before them.
 func lastLine(out []byte, err error) string {
 	lines := strings.Split(string(out), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if l := strings.TrimSpace(lines[i]); l != "" && !strings.Contains(l, execReport) {
+	for _, line := range slices.Backward(lines) {
+		if l := strings.TrimSpace(line); l != "" && !strings.Contains(l, execReport) {
 			return l
 		}
 	}

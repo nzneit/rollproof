@@ -266,8 +266,8 @@ func TestCustomPodOnACluster(t *testing.T) {
 	// 2. A valueFrom with two sources is a pod the API server refuses.
 	o2 := custom()
 	o2.Env = []corev1.EnvVar{{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{
-		SecretKeyRef:    &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token"},
-		ConfigMapKeyRef: &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "probe"}, Key: "token"},
+		SecretKeyRef:    &corev1.SecretKeySelector{Name: "probe-token", Key: "token"},
+		ConfigMapKeyRef: &corev1.ConfigMapKeySelector{Name: "probe", Key: "token"},
 	}}}
 	p2 := NewPod(o2)
 	t.Cleanup(func() { p2.Stop(context.Background()) })
@@ -285,7 +285,7 @@ func TestCustomPodOnACluster(t *testing.T) {
 	// the kubelet's message (Review Focus 2).
 	o3 := custom()
 	o3.Env = []corev1.EnvVar{{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{
-		SecretKeyRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token"},
+		SecretKeyRef: &corev1.SecretKeySelector{Name: "probe-token", Key: "token"},
 	}}}
 	p3 := NewPod(o3)
 	t.Cleanup(func() { p3.Stop(context.Background()) })

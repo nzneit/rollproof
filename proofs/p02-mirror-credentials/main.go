@@ -584,7 +584,7 @@ func prove(ctx context.Context, c *checks, work string) {
 	info("in every node: %s %s and %s %s in /etc/hosts; the CA at %s/HOST/ca.pem for each of %s", p.mproxy.Address, mirrorHost, p.rproxy.Address, realTLSName, certsRoot, strings.Join(hosts, ", "))
 
 	// The namespace for the pods.
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -1094,7 +1094,7 @@ func (r pullResult) String() string {
 func (p *proof) podPull(name, ref string) pullResult {
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,

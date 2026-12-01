@@ -682,10 +682,8 @@ func (p *proof) caseF() {
 
 // exitCode returns the exit code of the engine's exec that err reports, or -1.
 func exitCode(err error) int {
-	var re *kindexec.RunError
-	if errors.As(err, &re) {
-		var ee *exec.ExitError
-		if errors.As(re.Inner, &ee) {
+	if re, ok := errors.AsType[*kindexec.RunError](err); ok {
+		if ee, ok := errors.AsType[*exec.ExitError](re.Inner); ok {
 			return ee.ExitCode()
 		}
 	}
@@ -696,7 +694,7 @@ func exitCode(err error) int {
 // status should name its digest, and one that the kubelet must pull.
 func (p *proof) caseG() {
 	client := p.l.Client()
-	if _, err := client.CoreV1().Namespaces().Create(p.ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := client.CoreV1().Namespaces().Create(p.ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		p.c.verdict("g", cond{false, "the namespace " + namespace + " was created (" + oneLine(err.Error()) + ")"})
 		return
 	}
@@ -777,7 +775,7 @@ func (p *proof) waitServiceAccount() error {
 func (p *proof) runPod(name, image string) (*corev1.Pod, error) {
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,

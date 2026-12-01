@@ -49,7 +49,7 @@ func TestWatcherOnACluster(t *testing.T) {
 	labels := map[string]string{"app": "w"}
 	replicas := int32(2)
 	_, err = client.AppsV1().Deployments("w").Create(ctx, &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: "w", Labels: labels},
+		Name: "w", Labels: labels,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas, Selector: &metav1.LabelSelector{MatchLabels: labels},
 			Template: corev1.PodTemplateSpec{
@@ -65,7 +65,7 @@ func TestWatcherOnACluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = client.CoreV1().Services("w").Create(ctx, &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{Name: "w"},
+		Name: "w",
 		Spec: corev1.ServiceSpec{
 			Selector: labels,
 			Ports:    []corev1.ServicePort{{Port: 80, TargetPort: intstr.FromInt32(80)}},

@@ -202,7 +202,7 @@ func prove(ctx context.Context, c *checks, dir string) {
 	info("crictl pull %s in the worker succeeded", p.image)
 
 	// Step 4: the namespace.
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -369,7 +369,7 @@ func (p *proof) startPod(args ...string) (*corev1.Pod, error) {
 	}
 
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: namespace},
+		Name: podName, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,

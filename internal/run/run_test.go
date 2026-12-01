@@ -4009,7 +4009,7 @@ func TestAWarningAfterARefusedFinalWriteWritesNoFinalFile(t *testing.T) {
 // countLines says how many lines of text are exactly line.
 func countLines(text, line string) int {
 	n := 0
-	for _, l := range strings.Split(text, "\n") {
+	for l := range strings.SplitSeq(text, "\n") {
 		if l == line {
 			n++
 		}
@@ -4039,7 +4039,7 @@ func TestAWarningAtTheWatchersStopAfterARefusedFinalWriteIsALine(t *testing.T) {
 	}
 	const prefix = "warning: the evidence pods/orders-a-1.log could not be written: "
 	n := 0
-	for _, l := range strings.Split(w.stdout.String(), "\n") {
+	for l := range strings.SplitSeq(w.stdout.String(), "\n") {
 		if strings.HasPrefix(l, prefix) {
 			n++
 		}
@@ -4076,7 +4076,7 @@ func TestAnOutputsWarningAfterARefusedFinalWriteIsALine(t *testing.T) {
 	}
 	const prefix = "warning: the step's outputs were not written: "
 	n := 0
-	for _, l := range strings.Split(w.stdout.String(), "\n") {
+	for l := range strings.SplitSeq(w.stdout.String(), "\n") {
 		if strings.HasPrefix(l, prefix) {
 			n++
 		}

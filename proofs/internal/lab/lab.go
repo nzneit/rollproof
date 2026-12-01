@@ -168,7 +168,7 @@ func (l *Lab) up(ctx context.Context, cfg *v1alpha4.Cluster) error {
 		return err
 	}
 	var leftovers []string
-	for _, n := range strings.Fields(out) {
+	for n := range strings.FieldsSeq(out) {
 		if strings.HasPrefix(n, l.full+"-") {
 			leftovers = append(leftovers, n)
 		}

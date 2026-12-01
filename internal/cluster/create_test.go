@@ -148,7 +148,7 @@ func TestWaitReadyCountsItsOwnLimit(t *testing.T) {
 // failure is the step's.
 func TestEnsureNamespaces(t *testing.T) {
 	ctx := context.Background()
-	client := k8sfake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "default"}})
+	client := k8sfake.NewClientset(&corev1.Namespace{Name: "default"})
 	if err := ensureNamespaces(ctx, client, ProbeNamespace, "default"); err != nil {
 		t.Fatalf("ensureNamespaces(%s, default): %v", ProbeNamespace, err)
 	}

@@ -314,8 +314,7 @@ var (
 // decodeError turns an error of the strict decode into a rejection. It never writes the
 // decoder's text, which quotes values, into the rejection.
 func (x *index) decodeError(err error) error {
-	var le *leafError
-	if errors.As(err, &le) {
+	if le, ok := errors.AsType[*leafError](err); ok {
 		for _, e := range x.entries {
 			if e.line == le.line && e.column == le.column {
 				return x.reject(e.path, le.problem)

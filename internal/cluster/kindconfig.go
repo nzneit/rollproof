@@ -48,7 +48,7 @@ const (
 // every node also mounts RUNDIR/node-credentials.json read-only at /var/lib/kubelet/config.json.
 func KindConfig(s Spec, rootless bool) *v1alpha4.Cluster {
 	c := &v1alpha4.Cluster{
-		TypeMeta:                v1alpha4.TypeMeta{Kind: "Cluster", APIVersion: "kind.x-k8s.io/v1alpha4"},
+		Kind: "Cluster", APIVersion: "kind.x-k8s.io/v1alpha4",
 		Nodes:                   []v1alpha4.Node{{Role: v1alpha4.ControlPlaneRole, Image: s.NodeImage}},
 		ContainerdConfigPatches: []string{registryPatch},
 	}

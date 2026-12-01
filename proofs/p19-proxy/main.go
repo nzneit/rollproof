@@ -239,7 +239,7 @@ func ours(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	var names []string
-	for _, n := range strings.Fields(out) {
+	for n := range strings.FieldsSeq(out) {
 		if strings.HasPrefix(n, prefix) {
 			names = append(names, n)
 		}

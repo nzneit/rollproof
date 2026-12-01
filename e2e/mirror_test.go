@@ -115,7 +115,7 @@ func holdRunImages(t *testing.T) {
 	var refs []string
 	for _, prefix := range []string{"node image ", "registry image "} {
 		ref := ""
-		for _, line := range strings.Split(string(out), "\n") {
+		for line := range strings.SplitSeq(string(out), "\n") {
 			if r, ok := strings.CutPrefix(line, prefix); ok {
 				ref = r
 			}
@@ -192,7 +192,7 @@ func removeStandins(t *testing.T) {
 		t.Errorf("%s ps -a: %v\n%s", engine, err, out)
 		return
 	}
-	for _, name := range strings.Fields(string(out)) {
+	for name := range strings.FieldsSeq(string(out)) {
 		if name != mirrorName && name != realName {
 			continue
 		}

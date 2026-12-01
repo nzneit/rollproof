@@ -27,7 +27,7 @@ const (
 func at(ms int) *time.Time { t := t0.Add(time.Duration(ms) * time.Millisecond); return &t }
 
 // stopMs is a quickest stop as the record holds it.
-func stopMs(ms int64) *int64 { return &ms }
+func stopMs(ms int64) *int64 { return new(ms) }
 
 func noEnv(string) string { return "" }
 
@@ -80,7 +80,7 @@ func names(t *testing.T, dir string) []string {
 }
 
 func ordersReplaced(quickest int64) Workload {
-	return Workload{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Probed: "yes", QuickestStopMs: stopMs(quickest)}
+	return Workload{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Probed: "yes", QuickestStopMs: new(quickest)}
 }
 
 // defaultSettings is what the configuration's Settings gives for the
@@ -884,9 +884,9 @@ func TestFinalReplacesTheFileNotItsContent(t *testing.T) {
 
 func TestWindowKeysAreTheRecordTags(t *testing.T) {
 	var want []string
-	typ := reflect.TypeOf(Window{})
-	for i := 0; i < typ.NumField(); i++ {
-		want = append(want, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
+	typ := reflect.TypeFor[Window]()
+	for f := range typ.Fields() {
+		want = append(want, strings.Split(f.Tag.Get("json"), ",")[0])
 	}
 	b, err := json.Marshal(Window{})
 	if err != nil {

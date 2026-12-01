@@ -484,7 +484,7 @@ func waitReady(ctx context.Context, client kubernetes.Interface, want int, limit
 // such as default, counts as made.
 func ensureNamespaces(ctx context.Context, client kubernetes.Interface, names ...string) error {
 	for _, name := range names {
-		_, err := client.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}, metav1.CreateOptions{})
+		_, err := client.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: name}, metav1.CreateOptions{})
 		if err != nil && !apierrors.IsAlreadyExists(err) {
 			return err
 		}

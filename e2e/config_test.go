@@ -165,9 +165,7 @@ func renderConfig(f fixture, in inputs) (string, error) {
 	}
 	images := map[string]map[string]string{}
 	if f.images != nil {
-		for name, entry := range f.images {
-			images[name] = entry
-		}
+		maps.Copy(images, f.images)
 	} else {
 		for _, e := range []string{"previous", "candidate"} {
 			if f.commands != nil {
@@ -359,9 +357,7 @@ func act(f fixture, r running, marksPath string, ended chan error, interval time
 // renderConfig.
 func manifestValues(values map[string]any, entry, digest string) map[string]any {
 	out := map[string]any{"image": map[string]string{"repository": "rollproof.test/" + entry, "digest": digest}}
-	for k, v := range values {
-		out[k] = v
-	}
+	maps.Copy(out, values)
 	return out
 }
 

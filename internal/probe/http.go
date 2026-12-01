@@ -173,11 +173,9 @@ func RunHTTP(ctx context.Context, o HTTPOptions, out io.Writer) error {
 				continue // select picks among ready cases at random: start nothing once ctx ended
 			}
 			due := r.start.Add(time.Duration(i) * time.Second / time.Duration(o.Rate))
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				r.request(ctx, due)
-			}()
+			})
 			i++
 			timer.Reset(time.Until(r.start.Add(time.Duration(i) * time.Second / time.Duration(o.Rate))))
 		}

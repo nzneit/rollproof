@@ -2,7 +2,9 @@ package run
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -215,9 +217,7 @@ func classCopy(byClass map[string]int) map[string]int {
 		return nil
 	}
 	out := make(map[string]int, len(byClass))
-	for k, v := range byClass {
-		out[k] = v
-	}
+	maps.Copy(out, byClass)
 	return out
 }
 
@@ -380,10 +380,5 @@ func imageRecords(f facts) []report.Image {
 }
 
 func hasDigest(c watch.Count, digest string) bool {
-	for _, d := range c.Digests {
-		if d == digest {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.Digests, digest)
 }

@@ -23,10 +23,10 @@ func TestCustomEnv(t *testing.T) {
 	want := []corev1.EnvVar{
 		{Name: "TARGET", Value: "orders-db.orders:5432"},
 		{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-			LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token",
+			Name: "probe-token", Key: "token",
 		}}},
 		{Name: "MODE", ValueFrom: &corev1.EnvVarSource{ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-			LocalObjectReference: corev1.LocalObjectReference{Name: "probe"}, Key: "mode", Optional: new(true),
+			Name: "probe", Key: "mode", Optional: new(true),
 		}}},
 		{Name: "POD_IP", ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{FieldPath: "status.podIP"}}},
 	}

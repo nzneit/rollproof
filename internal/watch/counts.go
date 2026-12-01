@@ -378,12 +378,13 @@ func (t *Tracker) InstallState(began, exited, now time.Time) (Install, bool, err
 	case t.install == nil && !exited.IsZero() && len(watched) == 0 && !now.Before(exited.Add(t.o.Settle)):
 		return Install{}, false, t.nothingWatched()
 	case !now.Before(began.Add(t.o.Timeout)):
-		text := "the install was not ready within limits.timeout"
+		var text strings.Builder
+		text.WriteString("the install was not ready within limits.timeout")
 		lines, _ := t.incomplete(part, now)
 		for _, s := range lines {
-			text += "\n" + s
+			text.WriteString("\n" + s)
 		}
-		return Install{}, false, verdict.Condition{Code: verdict.InstallFailed, Text: text}
+		return Install{}, false, verdict.Condition{Code: verdict.InstallFailed, Text: text.String()}
 	}
 	return Install{}, false, nil
 }

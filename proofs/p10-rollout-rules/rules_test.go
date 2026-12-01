@@ -5,19 +5,18 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kubectl/pkg/polymorphichelpers"
 )
 
-func int32p(n int32) *int32 { return &n }
+func int32p(n int32) *int32 { return new(n) }
 
 func baseDeployment() *appsv1.Deployment {
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders", Generation: 2},
-		Spec:       appsv1.DeploymentSpec{Replicas: int32p(3)},
+		Name: "orders", Generation: 2,
+		Spec: appsv1.DeploymentSpec{Replicas: int32p(3)},
 		Status: appsv1.DeploymentStatus{
 			ObservedGeneration: 2, Replicas: 3, UpdatedReplicas: 3, ReadyReplicas: 3, AvailableReplicas: 3,
 		},
@@ -26,7 +25,7 @@ func baseDeployment() *appsv1.Deployment {
 
 func baseStatefulSet() *appsv1.StatefulSet {
 	return &appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{Name: "db", Generation: 2},
+		Name: "db", Generation: 2,
 		Spec: appsv1.StatefulSetSpec{
 			Replicas: int32p(3),
 			UpdateStrategy: appsv1.StatefulSetUpdateStrategy{
@@ -43,7 +42,7 @@ func baseStatefulSet() *appsv1.StatefulSet {
 
 func baseDaemonSet() *appsv1.DaemonSet {
 	return &appsv1.DaemonSet{
-		ObjectMeta: metav1.ObjectMeta{Name: "agent", Generation: 2},
+		Name: "agent", Generation: 2,
 		Spec: appsv1.DaemonSetSpec{
 			UpdateStrategy: appsv1.DaemonSetUpdateStrategy{Type: appsv1.RollingUpdateDaemonSetStrategyType},
 		},

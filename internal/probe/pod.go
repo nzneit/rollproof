@@ -235,19 +235,20 @@ func podStateText(pod *corev1.Pod, note func(string) string) string {
 	if pod == nil {
 		return "the pod is " + string(corev1.PodUnknown)
 	}
-	s := "the pod is " + string(pod.Status.Phase)
+	var s strings.Builder
+	s.WriteString("the pod is " + string(pod.Status.Phase))
 	for _, c := range pod.Status.Conditions {
 		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse {
-			s += "; not scheduled: " + c.Message
+			s.WriteString("; not scheduled: " + c.Message)
 		}
 	}
 	for _, c := range pod.Status.ContainerStatuses {
 		if c.Name != "probe" || c.State.Waiting == nil {
 			continue
 		}
-		s += "; container probe is waiting: " + c.State.Waiting.Reason
+		s.WriteString("; container probe is waiting: " + c.State.Waiting.Reason)
 		if c.State.Waiting.Message != "" {
-			s += ": " + c.State.Waiting.Message
+			s.WriteString(": " + c.State.Waiting.Message)
 		}
 		if note == nil {
 			continue
@@ -262,12 +263,12 @@ func podStateText(pod *corev1.Pod, note func(string) string) string {
 				continue
 			}
 			if sentence := note(spec.Image); sentence != "" {
-				s += "; " + sentence
+				s.WriteString("; " + sentence)
 			}
 			break
 		}
 	}
-	return s
+	return s.String()
 }
 
 // probeRun is the two goroutines of a started probe, the follower and the watcher, and what
@@ -777,12 +778,10 @@ func podSpec(o PodOptions) *corev1.Pod {
 	grace := wholeSeconds(o.Drain)
 	token := o.ServiceAccountToken
 	return &corev1.Pod{
-		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "probe",
-			Namespace: cluster.ProbeNamespace,
-			Labels:    map[string]string{"app.kubernetes.io/name": "rollproof-probe"},
-		},
+		APIVersion: "v1", Kind: "Pod",
+		Name:      "probe",
+		Namespace: cluster.ProbeNamespace,
+		Labels:    map[string]string{"app.kubernetes.io/name": "rollproof-probe"},
 		Spec: corev1.PodSpec{
 			AutomountServiceAccountToken: &token,
 			Containers: []corev1.Container{{

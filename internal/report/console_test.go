@@ -485,7 +485,7 @@ func TestConsolePrintsEveryReason(t *testing.T) {
 			r := base.run()
 			r.Reasons = nil
 			for i, code := range allCodes {
-				for n := 0; n < 3; n++ {
+				for n := range 3 {
 					window := ""
 					if i%2 == 0 {
 						window = []string{"steady", "deploy", "rollback"}[n]
@@ -564,7 +564,7 @@ func TestConsoleWrapsDetail(t *testing.T) {
 	if !strings.Contains(got, want) {
 		t.Errorf("Console has no\n%s\nin\n%s", want, got)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "  ") && len(line) > 92 && !strings.Contains(line, long) {
 			t.Errorf("line of %d characters: %s", len(line), line)
 		}
@@ -768,7 +768,7 @@ func TestConsoleCleansEveryField(t *testing.T) {
 			t.Errorf("Console holds %U", c)
 		}
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(got, "\n"), "\n") {
 		if strings.ContainsAny(line, "\r\v\f\x1b") {
 			t.Errorf("line %q holds a control character", line)
 		}

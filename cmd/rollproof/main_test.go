@@ -797,7 +797,7 @@ func TestProbeHTTP(t *testing.T) {
 		t.Fatal("probe http wrote no line")
 	}
 	written := time.Now()
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		if got := probe.ParseLine(line, written, time.Time{}); got.Kind != probe.Observed {
 			t.Errorf("line %q is not an observation", line)
 		}

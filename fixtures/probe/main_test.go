@@ -83,7 +83,7 @@ func lines(t *testing.T, o *output) []map[string]any {
 	}
 	o.mu.Unlock()
 	var out []map[string]any
-	for _, line := range strings.Split(strings.TrimSuffix(o.text(), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(o.text(), "\n"), "\n") {
 		if line == "" {
 			continue
 		}

@@ -133,7 +133,7 @@ func TestStoreOwnAndLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: "stored-app", Namespace: "app"},
+		Name: "stored-app", Namespace: "app",
 		Spec: corev1.PodSpec{
 			NodeName:   c.Nodes()[1],
 			Containers: []corev1.Container{{Name: "app", Image: app.Ref(), ImagePullPolicy: corev1.PullIfNotPresent}},

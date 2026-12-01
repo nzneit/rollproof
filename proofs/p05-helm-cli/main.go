@@ -307,7 +307,7 @@ func run() int {
 		return summary(ctx, c, version)
 	}
 	h.cl = []string{"--namespace", namespace, "--kubeconfig", l.Kubeconfig(), "--kube-context", kc.CurrentContext}
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return summary(ctx, c, version)
 	}

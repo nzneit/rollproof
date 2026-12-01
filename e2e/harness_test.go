@@ -570,7 +570,7 @@ func checkClusterGone(t *testing.T, f fixture) {
 		t.Fatalf("%s: %s ps -a: %v\n%s", f.name, engine, err, out)
 	}
 	var left []string
-	for _, name := range strings.Fields(string(out)) {
+	for name := range strings.FieldsSeq(string(out)) {
 		if strings.HasPrefix(name, "rollproof-e2e-") {
 			left = append(left, name)
 		}
@@ -619,7 +619,7 @@ func removeKeptCluster(t *testing.T) {
 		t.Errorf("%s ps -a: %v\n%s", engine, err, out)
 		return
 	}
-	for _, name := range strings.Fields(string(out)) {
+	for name := range strings.FieldsSeq(string(out)) {
 		if !strings.HasPrefix(name, "rollproof-e2e-") {
 			continue
 		}

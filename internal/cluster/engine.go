@@ -38,8 +38,8 @@ func (e Engine) run(ctx context.Context, args ...string) (string, error) {
 	out := strings.TrimSpace(string(b))
 	if err != nil {
 		last := out
-		if i := strings.LastIndexByte(out, '\n'); i >= 0 {
-			last = out[i+1:]
+		if _, after, ok := strings.CutLast(out, "\n"); ok {
+			last = after
 		}
 		return out, fmt.Errorf("%s %s: %w: %s", e.Binary, strings.Join(args, " "), err, last)
 	}

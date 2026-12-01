@@ -237,12 +237,12 @@ func (r *round) load(ctx context.Context, l *lab.Lab) error {
 	info("pause image %s", image)
 
 	if _, err := l.Client().CoreV1().Namespaces().Create(ctx,
-		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+		&corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		return fmt.Errorf("creating the namespace %s: %w", namespace, err)
 	}
 	labels := map[string]string{"app": "load"}
 	d := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: namespace, Labels: labels},
+		Name: deployment, Namespace: namespace, Labels: labels,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(int32(replicas)),
 			Selector: &metav1.LabelSelector{MatchLabels: labels},

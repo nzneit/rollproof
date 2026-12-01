@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,12 +52,7 @@ func fake(t *testing.T, m machine) {
 	})
 	lookupEnv = func(name string) string { return m.env[name] }
 	fileExists = func(path string) bool {
-		for _, f := range m.files {
-			if f == path {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(m.files, path)
 	}
 	engineVersion = func(_ context.Context, binary string) ([]byte, error) {
 		out, ok := m.versions[binary]

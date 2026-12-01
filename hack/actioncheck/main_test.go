@@ -215,10 +215,10 @@ func TestTheCommandsExitCodes(t *testing.T) {
 		code   int
 		stderr *string // nil: not checked
 	}{
-		{"whole", args("pass"), 0, ptr("")},
-		{"a fault", args("fail"), 1, ptr(`verdict is "fail"; want "pass"` + "\n")},
+		{"whole", args("pass"), 0, new("")},
+		{"a fault", args("fail"), 1, new(`verdict is "fail"; want "pass"` + "\n")},
 		{"a flag it does not know", args("pass", "-no-such-flag"), 2, nil},
-		{"a word that is no flag", args("pass", "extra"), 2, ptr(`actioncheck: "extra" is no flag; every input is a flag` + "\n")},
+		{"a word that is no flag", args("pass", "extra"), 2, new(`actioncheck: "extra" is no flag; every input is a flag` + "\n")},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -235,5 +235,3 @@ func TestTheCommandsExitCodes(t *testing.T) {
 		})
 	}
 }
-
-func ptr(s string) *string { return &s }

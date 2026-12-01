@@ -17,7 +17,7 @@ func Mask(r Run, m *mask.Masker) Run {
 
 // pkgPath is this package's path: only the structs it declares hold free text;
 // a time.Time or a struct of another package is copied as it is.
-var pkgPath = reflect.TypeOf(Run{}).PkgPath()
+var pkgPath = reflect.TypeFor[Run]().PkgPath()
 
 // masked returns v with each of its strings masked by m, walking the structs of
 // this package field by field, a list and a pointer with their contents, and a

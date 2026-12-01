@@ -921,7 +921,7 @@ func TestTheDockerfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, l := range strings.Split(string(b), "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}

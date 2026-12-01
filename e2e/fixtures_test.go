@@ -422,7 +422,7 @@ func jobCompleted(t *testing.T, out, namespace, name string) time.Time {
 		t.Fatalf("the events: %v", err)
 	}
 	var latest time.Time
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		f := strings.Split(line, "\t")
 		if len(f) < 7 || f[1] != namespace || f[3] != "Completed" || f[4] != "job/"+name {
 			continue
