@@ -252,10 +252,14 @@ func writeTimeline(w io.Writer, obs []verdict.Observation, pods []watch.PodEvent
 		}
 	}
 	b := bufio.NewWriter(w)
-	fmt.Fprint(b, "second\tchecks\tfailed\tpod events\n")
+	if _, err := fmt.Fprint(b, "second\tchecks\tfailed\tpod events\n"); err != nil {
+		return err
+	}
 	for i, r := range rows {
 		sec := start.Add(time.Duration(i) * time.Second).UTC().Format(time.RFC3339)
-		fmt.Fprintf(b, "%s\t%d\t%d\t%s\n", sec, r.checks, r.failed, strings.Join(r.pods, ", "))
+		if _, err := fmt.Fprintf(b, "%s\t%d\t%d\t%s\n", sec, r.checks, r.failed, strings.Join(r.pods, ", ")); err != nil {
+			return err
+		}
 	}
 	return b.Flush()
 }

@@ -105,7 +105,7 @@ func fetchOne(base string, sums map[key]string, dir, version, major string) erro
 	if err != nil {
 		return fmt.Errorf("helm %s: %w", version, err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("helm %s: download returned status %d", version, resp.StatusCode)
 	}
@@ -116,10 +116,13 @@ func fetchOne(base string, sums map[key]string, dir, version, major string) erro
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
+	defer os.Remove(tmp.Name()) //nolint:errcheck // the downloaded archive is a temporary file, removed at the end; a remove error changes no result
 	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(tmp, h), resp.Body); err != nil {
+	_, err = io.Copy(io.MultiWriter(tmp, h), resp.Body)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return fmt.Errorf("helm %s: %w", version, err)
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
@@ -166,7 +169,7 @@ func fetchKubectl(base, arch, sum, dir string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: download returned status %d", what, resp.StatusCode)
 	}
@@ -177,8 +180,8 @@ func fetchKubectl(base, arch, sum, dir string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
+	defer os.Remove(tmp.Name()) //nolint:errcheck // a temporary file, removed at the end and already gone after the rename; a remove error changes no result
+	defer tmp.Close()           //nolint:errcheck // closes the file on the early returns, which fail already; the close of the written file is checked below
 	h := sha256.New()
 	if _, err := io.Copy(io.MultiWriter(tmp, h), resp.Body); err != nil {
 		return fmt.Errorf("%s: %w", what, err)
@@ -228,12 +231,13 @@ func unpack(archive, name, dst string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the archive is only read; a close error changes no result
+
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		return "", err
 	}
-	defer gz.Close()
+	defer gz.Close() //nolint:errcheck // the gzip stream is only read; a close error changes no result
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
@@ -263,7 +267,7 @@ func unpack(archive, name, dst string) (string, error) {
 			err = os.Rename(tmp, dst)
 		}
 		if err != nil {
-			os.Remove(tmp)
+			os.Remove(tmp) //nolint:errcheck // the error returned below is the one that counts; a remove error changes no result
 			return "", err
 		}
 		return hex.EncodeToString(h.Sum(nil)), nil
@@ -312,7 +316,7 @@ func hashURL(url string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: status %d", url, resp.StatusCode)
 	}
@@ -332,7 +336,7 @@ func getText(url string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: status %d", url, resp.StatusCode)
 	}

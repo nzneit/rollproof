@@ -218,7 +218,8 @@ func (r *httpRun) get(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
 		return "", err
 	}
@@ -278,7 +279,7 @@ func (r *httpRun) write(l httpLine) {
 	b = append(b, '\n')
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
-	r.out.Write(b)
+	r.out.Write(b) //nolint:errcheck // the probe process's own output; a failed write has no reader to tell
 }
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

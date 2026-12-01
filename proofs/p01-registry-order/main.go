@@ -136,7 +136,7 @@ func run() int {
 		c.fail("a temporary folder for the five binaries: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 
 	prove(ctx, c, dir)
 	return summary(ctx, c)

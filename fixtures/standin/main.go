@@ -97,7 +97,7 @@ func stripPrefix(path string, prefixes []string) (string, bool) {
 
 // writeRequestLine writes one REQ line.
 func writeRequestLine(log io.Writer, method, path, user string, status int) {
-	fmt.Fprintf(log, "REQ %s %s user=%s status=%d\n", method, path, user, status)
+	fmt.Fprintf(log, "REQ %s %s user=%s status=%d\n", method, path, user, status) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 }
 
 // statusWriter is a ResponseWriter that remembers the status the handler answered with.
@@ -139,7 +139,7 @@ func (l *connListener) Accept() (net.Conn, error) {
 		return nil, err
 	}
 	l.mu.Lock()
-	fmt.Fprintf(l.log, "CONN %s\n", c.RemoteAddr())
+	fmt.Fprintf(l.log, "CONN %s\n", c.RemoteAddr()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	l.mu.Unlock()
 	return c, nil
 }
@@ -209,7 +209,7 @@ func check(ctx context.Context, url string, limit time.Duration) error {
 		}
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // any answer will do, and its body is not read; a close error changes no result
 			return nil
 		}
 		last = err
@@ -309,7 +309,7 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	fmt.Fprintln(out, "READY")
+	fmt.Fprintln(out, "READY") //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	if err := http.Serve(logConnections(ln, out), newHandler(reg, prefixes, *user, password, out)); err != nil {
 		fatal(err)
 	}

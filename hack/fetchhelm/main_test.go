@@ -56,7 +56,7 @@ func server(t *testing.T) (string, map[key]string, *atomic.Int32) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Write(b)
+		w.Write(b) //nolint:errcheck // a test's fake server; a failed write has no reader to tell
 	}))
 	t.Cleanup(srv.Close)
 	sums := map[key]string{
@@ -149,7 +149,7 @@ func kubectlServer(t *testing.T) (string, string, *atomic.Int32) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Write(body)
+		w.Write(body) //nolint:errcheck // a test's fake server; a failed write has no reader to tell
 	}))
 	t.Cleanup(srv.Close)
 	sum := sha256.Sum256(body)

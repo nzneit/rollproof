@@ -143,7 +143,7 @@ func isStatic(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the ELF file is only read; a close error changes no result
 	for _, p := range f.Progs {
 		if p.Type == elf.PT_INTERP {
 			return false, nil

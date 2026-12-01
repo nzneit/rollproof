@@ -619,7 +619,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, work)
 	return summary(ctx, c)
 }
@@ -1069,7 +1069,8 @@ func freePort(ctx context.Context) (string, error) {
 		return "", err
 	}
 	addr := ln.Addr()
-	ln.Close()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
@@ -1090,7 +1091,7 @@ func status(ctx context.Context, client *http.Client, url string, u *cred) (int,
 	if err != nil {
 		return 0, err
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	return resp.StatusCode, nil
 }
 
@@ -1341,7 +1342,7 @@ func (p *proof) rmi(ref string) {
 		if _, err := p.l.Exec(p.worker, nil, "crictl", "inspecti", ref); err != nil {
 			return
 		}
-		p.l.Exec(p.worker, nil, "crictl", "rmi", ref)
+		p.l.Exec(p.worker, nil, "crictl", "rmi", ref) //nolint:errcheck // the next crictl inspecti judges whether the image is gone; this call's error changes nothing
 		time.Sleep(500 * time.Millisecond)
 	}
 	info("%s is still in the worker's image store after 10 seconds of crictl rmi", ref)
@@ -2255,7 +2256,7 @@ func (p *proof) caseH() {
 		notRun("M2's challenge: %v", err)
 		return
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status and a header are read; a close error changes no result
 	info("h: from the runner, GET /v2/team/h/manifests/H at M2 with no credentials: %d, WWW-Authenticate: %s", resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
 	if err := waitStatus(p.ctx, p.tlsClient, "https://127.0.0.1:"+tokPort+"/token?service="+m2Service, 200, &hCred); err != nil {
 		notRun("T: %v", err)
@@ -2273,7 +2274,7 @@ func (p *proof) caseH() {
 		Token string `json:"token"`
 	}
 	err = json.NewDecoder(resp.Body).Decode(&tr)
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
 	if err != nil || tr.Token == "" {
 		notRun("T gave no token: %v", err)
 		return
@@ -2286,7 +2287,7 @@ func (p *proof) caseH() {
 		notRun("M2 with T's token: %v", err)
 		return
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	info("h: from the runner, T's token for huser, then GET /v2/team/h/manifests/H at M2 with it: %d", resp.StatusCode)
 	if resp.StatusCode != 200 {
 		logs, _ := m2.Logs(p.ctx)

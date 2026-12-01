@@ -134,7 +134,7 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 	mux.HandleFunc("GET /work", func(w http.ResponseWriter, r *http.Request) {
 		if failing() {
 			w.WriteHeader(http.StatusInternalServerError)
-			fmt.Fprint(w, "failing")
+			fmt.Fprint(w, "failing") //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
 			return
 		}
 		ms, _ := strconv.Atoi(r.URL.Query().Get("ms"))
@@ -142,13 +142,13 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 		}
 		w.Header().Set("X-Pod", pod)
-		fmt.Fprintf(w, "%s %s\n", pod, version)
+		fmt.Fprintf(w, "%s %s\n", pod, version) //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, "ok")
+		fmt.Fprintln(w, "ok") //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
 	})
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, version)
+		fmt.Fprintln(w, version) //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 

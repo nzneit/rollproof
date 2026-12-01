@@ -24,7 +24,8 @@ func get(ctx context.Context, addr, path string) (int, string, error) {
 	if err != nil {
 		return 0, "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	body, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(body), err
 }
@@ -58,7 +59,7 @@ func refused(ctx context.Context, addr string) bool {
 	dialer := &net.Dialer{Timeout: time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err == nil {
-		conn.Close()
+		conn.Close() //nolint:errcheck // the dial alone is the check; a close error changes no result
 	}
 	return errors.Is(err, syscall.ECONNREFUSED)
 }
@@ -98,7 +99,9 @@ func TestWorkFailsWhenAsked(t *testing.T) {
 		t.Fatalf("/work?ms=2000: %v", err)
 	}
 	body, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	if cerr := resp.Body.Close(); cerr != nil {
+		t.Errorf("close the body of /work?ms=2000: %v", cerr)
+	}
 	if err != nil {
 		t.Fatalf("/work?ms=2000: %v", err)
 	}
@@ -256,7 +259,9 @@ func TestStartDelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := ln.Addr().String()
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	began := time.Now()
 	ready, _, done := launch(t, map[string]string{"ADDR": addr, "START_DELAY": "300ms", "SHUTDOWN": "drain-now"})
 	time.Sleep(100 * time.Millisecond)

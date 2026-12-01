@@ -66,7 +66,7 @@ func readKeys() (reading, error) {
 	if err != nil {
 		return reading{}, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the file is only read; a close error changes no result
 	uid := strconv.Itoa(os.Getuid()) + ":"
 	for sc := bufio.NewScanner(f); sc.Scan(); {
 		fields := strings.Fields(sc.Text())
@@ -176,7 +176,7 @@ func (r *round) measure(parent context.Context) (notRootless bool) {
 	// result. Every return below calls down and reports its error, so the
 	// deferred call is there for a panic.
 	down := sync.OnceValue(l.Down)
-	defer down()
+	defer down() //nolint:errcheck // every return below calls down and reports its error; this deferred call is for a panic
 	r.read("after Up")
 
 	if r.n == 1 {

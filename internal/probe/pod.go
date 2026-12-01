@@ -409,7 +409,7 @@ func (p *Pod) Start(ctx context.Context) (Started, error) {
 		return Started{}, err
 	}
 	if err := p.judgeStart(r); err != nil {
-		p.halt(ctx, r)
+		p.halt(ctx, r) //nolint:errcheck // halt keeps its Facts and error, and Stop gives them back; Start returns the start's own error
 		return Started{}, err
 	}
 	r.mu.Lock()
@@ -683,16 +683,16 @@ func (p *Pod) writeEvidence(ctx context.Context) {
 	pod, err := p.pods().Get(readCtx, "probe", metav1.GetOptions{})
 	if err != nil {
 		if w, openErr := open("probe-pod.json"); openErr == nil {
-			io.WriteString(w, "rollproof: the pod could not be read: "+err.Error())
-			w.Close()
+			io.WriteString(w, "rollproof: the pod could not be read: "+err.Error()) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+			w.Close()                                                               //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		}
 		return
 	}
 	// A Pod cannot fail to marshal, so no reason is written for that case; the file is skipped.
 	if b, err := json.MarshalIndent(pod, "", "  "); err == nil {
 		if w, openErr := open("probe-pod.json"); openErr == nil {
-			w.Write(b)
-			w.Close()
+			w.Write(b) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+			w.Close()  //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		}
 	}
 	for _, containers := range [][]corev1.Container{pod.Spec.InitContainers, pod.Spec.Containers} {
@@ -715,21 +715,21 @@ func (p *Pod) writeContainerLog(ctx context.Context, open func(string) (io.Write
 	}
 	rc, err := p.pods().GetLogs("probe", &corev1.PodLogOptions{Container: container}).Stream(ctx)
 	if err != nil {
-		io.WriteString(w, "rollproof: the log could not be read: "+err.Error())
-		w.Close()
+		io.WriteString(w, "rollproof: the log could not be read: "+err.Error()) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+		w.Close()                                                               //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		return
 	}
 	tail := &lastByteWriter{w: w, last: '\n'}
 	_, copyErr := io.Copy(tail, rc)
-	rc.Close()
+	rc.Close() //nolint:errcheck // the log has been read; a close error changes no result
 	if copyErr != nil {
 		if tail.last != '\n' {
-			io.WriteString(w, "\n")
+			io.WriteString(w, "\n") //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
 		}
-		io.WriteString(w, "rollproof: the log could not be read: "+
+		io.WriteString(w, "rollproof: the log could not be read: "+ //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
 			strings.ReplaceAll(copyErr.Error(), "\n", " ")+"\n")
 	}
-	w.Close()
+	w.Close() //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 }
 
 // lastByteWriter passes what it is given to w and remembers the last byte that went in.

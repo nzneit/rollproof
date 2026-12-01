@@ -214,7 +214,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c, done)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, done, root, work)
 	return summary(ctx, c, done)
 }

@@ -34,7 +34,7 @@ func target(t *testing.T, status int, bodies ...string) *server {
 		s.times = append(s.times, time.Now())
 		s.mu.Unlock()
 		w.WriteHeader(status)
-		w.Write([]byte(bodies[min(i, len(bodies)-1)]))
+		w.Write([]byte(bodies[min(i, len(bodies)-1)])) //nolint:errcheck // a test's fake server; a failed write has no reader to tell
 	}))
 	t.Cleanup(srv.Close)
 	s.url = srv.URL

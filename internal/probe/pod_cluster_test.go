@@ -61,7 +61,9 @@ func TestPodOnACluster(t *testing.T) {
 			t.Fatal("the test binary is not static: run this test with env CGO_ENABLED=0")
 		}
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	engine, err := cluster.CheckRunner(ctx)
 	if err != nil {
@@ -96,7 +98,11 @@ func TestPodOnACluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { p.Stop(context.Background()) }) // a test that fails below leaves no probe running
+	t.Cleanup(func() { // a test that fails below leaves no probe running
+		if _, err := p.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v", err)
+		}
+	})
 
 	// Store pulls the probe's image into c.Nodes()[0] alone, so the pod must run there, and that
 	// node must be the control-plane node.
@@ -178,7 +184,9 @@ func TestCustomPodOnACluster(t *testing.T) {
 			t.Fatal("the test binary is not static: run this test with env CGO_ENABLED=0")
 		}
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	engine, err := cluster.CheckRunner(ctx)
 	if err != nil {
@@ -233,7 +241,11 @@ func TestCustomPodOnACluster(t *testing.T) {
 	if _, err := p.Start(ctx); err != nil {
 		t.Fatalf("Start = %v; the pod does not meet the restricted Pod Security level", err)
 	}
-	t.Cleanup(func() { p.Stop(context.Background()) })
+	t.Cleanup(func() {
+		if _, err := p.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v", err)
+		}
+	})
 	pod, err := client.CoreV1().Pods(cluster.ProbeNamespace).Get(ctx, "probe", metav1.GetOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -270,7 +282,11 @@ func TestCustomPodOnACluster(t *testing.T) {
 		ConfigMapKeyRef: &corev1.ConfigMapKeySelector{Name: "probe", Key: "token"},
 	}}}
 	p2 := NewPod(o2)
-	t.Cleanup(func() { p2.Stop(context.Background()) })
+	t.Cleanup(func() {
+		if _, err := p2.Stop(context.Background()); err != nil {
+			t.Errorf("Stop of the refused pod = %v", err)
+		}
+	})
 	// Start's own context bounds it, and the test waits for it before the cleanup's Stop.
 	startCtx, cancelStart := context.WithTimeout(ctx, 10*time.Second)
 	_, err = p2.Start(startCtx)
@@ -288,7 +304,11 @@ func TestCustomPodOnACluster(t *testing.T) {
 		SecretKeyRef: &corev1.SecretKeySelector{Name: "probe-token", Key: "token"},
 	}}}
 	p3 := NewPod(o3)
-	t.Cleanup(func() { p3.Stop(context.Background()) })
+	t.Cleanup(func() {
+		if _, err := p3.Stop(context.Background()); err != nil {
+			t.Errorf("Stop of the waiting pod = %v", err)
+		}
+	})
 	_, err = p3.Start(ctx)
 	got = condition(err)
 	if got.Code != verdict.ProbeNotStarted || !strings.Contains(got.Text, "CreateContainerConfigError") ||

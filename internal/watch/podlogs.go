@@ -155,7 +155,7 @@ func (f *logFollower) read(ctx context.Context, opts *corev1.PodLogOptions) (tim
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	defer stream.Close()
+	defer stream.Close() //nolint:errcheck // the stream is only read; a close error changes no result
 	file := f.open()
 	if file == nil {
 		return time.Time{}, true, nil
@@ -172,7 +172,7 @@ func (f *logFollower) previous(ctx context.Context) {
 	stream, err := f.w.client.CoreV1().Pods(f.w.o.Namespace).GetLogs(f.pod,
 		&corev1.PodLogOptions{Container: f.container, Previous: true, Timestamps: true}).Stream(ctx)
 	if err == nil {
-		defer stream.Close()
+		defer stream.Close() //nolint:errcheck // the stream is only read; a close error changes no result
 	}
 	if ctx.Err() != nil {
 		return
@@ -181,7 +181,7 @@ func (f *logFollower) previous(ctx context.Context) {
 	if file == nil {
 		return
 	}
-	defer file.Close()
+	defer file.Close() //nolint:errcheck // Options.Evidence says its writers' errors are ignored, and internal/run's evidence writer warns of its own failed close
 	if err == nil {
 		if _, err = io.Copy(file, stream); ctx.Err() != nil {
 			return

@@ -149,7 +149,11 @@ func TestCreateAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	defer c.Delete(ctx)
+	defer func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	}()
 
 	nodes := c.Nodes()
 	if len(nodes) != 4 || nodes[0] != s.Name+"-control-plane" {
@@ -275,7 +279,11 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create over leftovers: %v", err)
 	}
-	t.Cleanup(func() { c.Delete(ctx) })
+	t.Cleanup(func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	})
 	if _, err := os.Stat(old); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the old file is still there: %v", err)
 	}
@@ -315,7 +323,11 @@ func TestRefusesANameWithoutThePrefix(t *testing.T) {
 		t.Fatalf("start other-registry: %v\n%s", err, out)
 	}
 	// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
-	t.Cleanup(func() { engine(context.WithoutCancel(t.Context()), t, e, "rm", "-f", "-v", "other-registry") })
+	t.Cleanup(func() {
+		if out, err := engine(context.WithoutCancel(t.Context()), t, e, "rm", "-f", "-v", "other-registry"); err != nil {
+			t.Errorf("remove other-registry: %v\n%s", err, out)
+		}
+	})
 
 	_, err := Create(ctx, Spec{Name: "other", RunDir: RunDir("other"), Workers: 1, Namespace: "app", Timeout: time.Minute}, e)
 	if err == nil {
@@ -410,7 +422,11 @@ func TestKeepAfterFailure(t *testing.T) {
 	kept.Keep = true
 	keptEvidence := t.TempDir()
 	kept.Evidence = evidenceDir(keptEvidence)
-	t.Cleanup(func() { remove(ctx, e, kept.Name, kept.RunDir) })
+	t.Cleanup(func() {
+		if err := remove(ctx, e, kept.Name, kept.RunDir); err != nil {
+			t.Errorf("remove the kept cluster: %v", err)
+		}
+	})
 	_, err = Create(ctx, kept, e)
 	if err == nil {
 		t.Fatal("Create with Keep gave no error, want cluster-failed in start the registry")
@@ -474,7 +490,11 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	defer c.Delete(ctx)
+	defer func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	}()
 
 	creds, err := Credentials(s.Registries)
 	if err != nil {
@@ -515,7 +535,11 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 func TestAnAbandonedCreateIsRemovedByTheNextRun(t *testing.T) {
 	e := testEngine(t)
 	s := testSpec("abandoned", 1)
-	t.Cleanup(func() { remove(context.Background(), e, s.Name, s.RunDir) })
+	t.Cleanup(func() {
+		if err := remove(context.Background(), e, s.Name, s.RunDir); err != nil {
+			t.Errorf("remove the abandoned cluster: %v", err)
+		}
+	})
 
 	// ended has room for every attempt that createKind makes, so that no send of the wrapper waits.
 	began, ended := make(chan struct{}), make(chan error, createAttempts)

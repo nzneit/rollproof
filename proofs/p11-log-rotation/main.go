@@ -119,7 +119,7 @@ func run() int {
 		c.fail("a temporary folder for liner: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 
 	prove(ctx, c, dir)
 	return summary(ctx, c)
@@ -551,7 +551,7 @@ func (p *proof) read(ctx context.Context, r *rule, opened func(), take func(line
 	if err != nil {
 		return end{}, nil, fmt.Errorf("opening stream %d: %w", r.streams+1, err)
 	}
-	defer body.Close()
+	defer body.Close() //nolint:errcheck // the log stream is only read; a close error changes no result
 	r.streams++
 	if opened != nil {
 		opened()

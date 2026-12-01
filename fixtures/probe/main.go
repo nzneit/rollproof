@@ -78,7 +78,7 @@ func run(ctx context.Context, env func(string) string, out io.Writer, term <-cha
 			if time.Since(began) >= failFirst {
 				break
 			}
-			io.WriteString(out, `{"ok":false,"class":"fixture"}`+"\n")
+			io.WriteString(out, `{"ok":false,"class":"fixture"}`+"\n") //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		}
 	}
 
@@ -101,9 +101,9 @@ func run(ctx context.Context, env func(string) string, out io.Writer, term <-cha
 			return nil
 		}
 		if ok {
-			fmt.Fprintf(out, `{"ok":true,"ms":%d}`+"\n", ms)
+			fmt.Fprintf(out, `{"ok":true,"ms":%d}`+"\n", ms) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		} else {
-			fmt.Fprintf(out, `{"ok":false,"class":%s,"ms":%d}`+"\n", strconv.Quote(class), ms)
+			fmt.Fprintf(out, `{"ok":false,"class":%s,"ms":%d}`+"\n", strconv.Quote(class), ms) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		}
 		select {
 		case <-term:
@@ -125,7 +125,8 @@ func check(ctx context.Context, client *http.Client, url string) (ok bool, class
 	if err != nil {
 		return false, errorClass(err), ""
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil {
 		return false, errorClass(err), ""

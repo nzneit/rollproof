@@ -274,7 +274,7 @@ func (w *Writer) write(r Run) error {
 		err = os.Rename(tmp, filepath.Join(w.dir, "result.json"))
 	}
 	if err != nil {
-		os.Remove(tmp)
+		os.Remove(tmp) //nolint:errcheck // the error returned below is the one that counts; a remove error changes no result
 		return fmt.Errorf("results folder %s: %w", w.dir, err)
 	}
 	return nil

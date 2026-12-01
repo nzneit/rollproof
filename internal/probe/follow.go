@@ -196,12 +196,12 @@ func (f *follower) waitEnded(ctx context.Context) bool {
 func (f *follower) follow(ctx context.Context, rc io.ReadCloser, s *stream) (piece string, err error) {
 	closed := make(chan struct{})
 	stopClosing := context.AfterFunc(ctx, func() {
-		rc.Close()
+		rc.Close() //nolint:errcheck // the close only ends a read that waits; a close error changes no result
 		close(closed)
 	})
 	defer func() {
 		if stopClosing() {
-			rc.Close()
+			rc.Close() //nolint:errcheck // the reading of the stream has ended; a close error changes no result
 		} else {
 			<-closed
 		}
@@ -321,7 +321,7 @@ func (f *follower) gap(after time.Time) {
 // write gives s to raw. A failed write is not reported: raw is evidence, the verdict does not
 // read it, and the follower has nothing to act on.
 func (f *follower) write(s string) {
-	io.WriteString(f.raw, s)
+	io.WriteString(f.raw, s) //nolint:errcheck // raw warns of its own failed write, as internal/run's probe.log does; the probe has no warning of its own
 }
 
 // pause waits d, and reports false when ctx ended first.

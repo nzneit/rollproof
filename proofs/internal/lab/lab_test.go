@@ -33,7 +33,11 @@ func TestUpDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Down()
+	defer func() {
+		if err := l.Down(); err != nil {
+			t.Errorf("Down: %v", err)
+		}
+	}()
 
 	nodes := l.Nodes()
 	if len(nodes) != 1 {

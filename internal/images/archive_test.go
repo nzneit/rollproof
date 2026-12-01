@@ -66,7 +66,11 @@ func tags(t *testing.T, push, repository string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the tags' body: %v", err)
+		}
+	}()
 	var body struct {
 		Tags []string `json:"Tags"`
 	}
@@ -139,7 +143,11 @@ func status(t *testing.T, push, path string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the body: %v", err)
+		}
+	}()
 	return resp.StatusCode
 }
 

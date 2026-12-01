@@ -1073,7 +1073,7 @@ func (s *runState) finish() (code int) {
 	s.writeOutputs(report.Output{Name: "verdict", Value: rec.Verdict})
 	masked := report.Mask(rec, s.mask)
 	s.summarize(masked)
-	fmt.Fprint(s.o.Stdout, report.Console(masked))
+	fmt.Fprint(s.o.Stdout, report.Console(masked)) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	s.warningsTold = n
 	s.completeEvidence()
 	s.lateWarnings()
@@ -1304,7 +1304,7 @@ func (s *runState) rewriteFinal() {
 // (report.ConsoleLine), so that no text in it can split or redraw the line. Every line the run
 // prints but the console's goes through it.
 func (s *runState) println(out io.Writer, line string) {
-	fmt.Fprintln(out, report.ConsoleLine(s.mask.String(line)))
+	fmt.Fprintln(out, report.ConsoleLine(s.mask.String(line))) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 }
 
 // readerPanic gives the value of a panic that stopped the event reader, once.

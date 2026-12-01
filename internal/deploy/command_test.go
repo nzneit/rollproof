@@ -287,7 +287,11 @@ func TestRunDoesNotWaitForABackgroundProcess(t *testing.T) {
 	r := h.runner.Run(context.Background(), Command{Name: "c", Args: []string{"sh", "-c", `echo $$ > "$0"; sleep 30 & exit 0`, pidFile}, Timeout: 5 * time.Second})
 	took := time.Since(start)
 	pgid := groupOf(t, pidFile)
-	t.Cleanup(func() { syscall.Kill(-pgid, syscall.SIGKILL) })
+	t.Cleanup(func() {
+		if err := syscall.Kill(-pgid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("kill the background process's group: %v", err)
+		}
+	})
 	if r.Ending != Succeeded || r.ExitCode != 0 || took > 2*time.Second {
 		t.Errorf("got %s with code %d after %v, want ok with code 0 soon after the wait delay", r.Ending, r.ExitCode, took)
 	}
@@ -732,7 +736,11 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 	})
 	res := r.Run(ctx, Command{Name: "c", Args: []string{"sh", "-c", script, pidFile, holderFile}})
 	holder := groupOf(t, holderFile)
-	t.Cleanup(func() { syscall.Kill(holder, syscall.SIGKILL) })
+	t.Cleanup(func() {
+		if err := syscall.Kill(holder, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("kill the holder: %v", err)
+		}
+	})
 	if res.Ending != StoppedBySignal {
 		t.Fatalf("ending %s, want stopped-by-signal", res.Ending)
 	}

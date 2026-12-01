@@ -217,7 +217,7 @@ func newProbe(t *testing.T, l *fakeLog, status corev1.PodStatus, drain, startTim
 		Drain: drain, StartTimeout: startTimeout, Raw: s.raw, Now: s.clock.Now,
 	})
 	s.pod.open = l.open
-	t.Cleanup(func() { s.pod.Stop(context.Background()) }) // a test that fails leaves no probe running
+	t.Cleanup(func() { s.pod.Stop(context.Background()) }) //nolint:errcheck // a test that fails leaves no probe running; a test that expects Stop to fail checks that error itself
 	return s
 }
 
@@ -344,15 +344,17 @@ func (s probeSetup) endsWhenDeleted(t *testing.T, text string) {
 	pr, pw := io.Pipe()
 	t.Cleanup(func() {
 		close(testEnded)
-		pw.Close()
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
 	})
 	go func() {
-		io.WriteString(pw, text)
+		io.WriteString(pw, text) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 		select {
 		case <-deleted:
 		case <-testEnded:
 		}
-		pw.Close()
+		pw.Close() //nolint:errcheck // ends the fake log's stream in a goroutine that can outlive the test; a pipe's writer closes with no error
 	}()
 	s.pod.open = (&fakeLog{streams: []io.Reader{pr}}).open
 }
@@ -362,8 +364,12 @@ func (s probeSetup) endsWhenDeleted(t *testing.T, text string) {
 func openStream(t *testing.T, line string) io.Reader {
 	t.Helper()
 	pr, pw := io.Pipe()
-	t.Cleanup(func() { pw.Close() })
-	go io.WriteString(pw, line)
+	t.Cleanup(func() {
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
+	})
+	go io.WriteString(pw, line) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 	return pr
 }
 
@@ -373,7 +379,11 @@ func TestStartReplacesALeftoverPod(t *testing.T) {
 	if _, err := s.pod.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	defer s.pod.Stop(context.Background())
+	defer func() {
+		if _, err := s.pod.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v", err)
+		}
+	}()
 	var verbs []string
 	for _, a := range s.client.Actions() {
 		if a.GetResource().Resource == "pods" && (a.GetVerb() == "delete" || a.GetVerb() == "create") {
@@ -603,7 +613,11 @@ func TestProbeExitsAfterStart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer s.pod.Stop(context.Background())
+			defer func() {
+				if _, err := s.pod.Stop(context.Background()); err != nil {
+					t.Errorf("Stop = %v", err)
+				}
+			}()
 			s.setStatus(t, terminatedStatus(1, c.finished))
 			timeout := time.After(2 * time.Second)
 			for {
@@ -637,7 +651,7 @@ func TestStopDrains(t *testing.T) {
 			pr, pw := io.Pipe()
 			s := newProbe(t, &fakeLog{streams: []io.Reader{pr}}, runningStatus(), 2500*time.Millisecond, 5*time.Second)
 			s.clock.Set(logAt(700))
-			go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`))
+			go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`)) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 			_, err := s.pod.Start(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -649,8 +663,12 @@ func TestStopDrains(t *testing.T) {
 			}()
 			s.waitGone(t)
 			s.clock.Set(logAt(700).Add(c.clockRan))
-			io.WriteString(pw, logLine(logAt(9000), `{"ok":true}`))
-			pw.Close()
+			if _, err := io.WriteString(pw, logLine(logAt(9000), `{"ok":true}`)); err != nil {
+				t.Errorf("write the fake log: %v", err)
+			}
+			if err := pw.Close(); err != nil {
+				t.Errorf("close the fake log: %v", err)
+			}
 			facts := <-done
 			if facts.StoppedWhenAsked != c.stopped {
 				t.Errorf("StoppedWhenAsked = %v, want %v", facts.StoppedWhenAsked, c.stopped)
@@ -914,7 +932,9 @@ func TestAnAPIErrorIsNoExit(t *testing.T) {
 			case c.want != "" && condition(err) != verdict.Condition{Code: verdict.ProbeNotStarted, Text: c.want}:
 				t.Errorf("Start = %v, want probe-not-started with %q", err, c.want)
 			}
-			s.pod.Stop(context.Background())
+			if _, err := s.pod.Stop(context.Background()); err != nil {
+				t.Errorf("Stop = %v", err)
+			}
 		})
 	}
 }
@@ -1227,8 +1247,12 @@ func TestRefusedPodWritesNoEvidence(t *testing.T) {
 	refusedBy(s, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "probe", errors.New("denied")))
 	var ev evidenceFiles
 	s.pod.o.Evidence = ev.open
-	s.pod.Start(context.Background())
-	s.pod.Stop(context.Background())
+	if _, err := s.pod.Start(context.Background()); err == nil {
+		t.Error("Start gave no error, want the API server's refusal")
+	}
+	if _, err := s.pod.Stop(context.Background()); err != nil {
+		t.Errorf("Stop = %v", err)
+	}
 	if len(ev.files) != 0 {
 		t.Errorf("evidence %v, want none for a pod that never existed", ev.files)
 	}
@@ -1423,10 +1447,14 @@ func TestStopAfterAStartThatPanicked(t *testing.T) {
 				t.Fatal("Start did not panic")
 			}
 		}()
-		s.pod.Start(context.Background())
+		if _, err := s.pod.Start(context.Background()); err != nil {
+			t.Errorf("Start = %v, want a panic", err)
+		}
 	}()
 	began := time.Now()
-	s.pod.Stop(context.Background())
+	if _, err := s.pod.Stop(context.Background()); err != nil {
+		t.Errorf("Stop = %v", err)
+	}
 	if took, limit := time.Since(began), drain+stopMargin+time.Second; took > limit {
 		t.Errorf("Stop took %v, want at most %v", took, limit)
 	}
@@ -1452,7 +1480,9 @@ func TestStopAfterAStartThatPanickedBeforeItsRun(t *testing.T) {
 				t.Fatal("Start did not panic")
 			}
 		}()
-		s.pod.Start(context.Background())
+		if _, err := s.pod.Start(context.Background()); err != nil {
+			t.Errorf("Start = %v, want a panic", err)
+		}
 	}()
 	const want = "the probe's start failed before its log was followed"
 	for _, call := range []string{"Stop", "second Stop"} {
@@ -1585,7 +1615,9 @@ func TestCountsAfterAStopThatPanicked(t *testing.T) {
 				t.Fatal("Stop did not panic")
 			}
 		}()
-		s.pod.Stop(context.Background())
+		if _, err := s.pod.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v, want a panic", err)
+		}
 	}()
 	if lines, _ := s.pod.Counts(); lines != 2 {
 		t.Errorf("Counts after a Stop that panicked = %d lines, want 2", lines)
@@ -1603,7 +1635,11 @@ func TestCountsAfterAStopThatPanicked(t *testing.T) {
 // to the end that the pod's status confirms, so the gap still ends Events.
 func TestStopWhileThePodsStatusLags(t *testing.T) {
 	pr, pw := io.Pipe()
-	t.Cleanup(func() { pw.Close() })
+	t.Cleanup(func() {
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
+	})
 	s := newProbe(t, &fakeLog{streams: []io.Reader{pr}}, runningStatus(), 200*time.Millisecond, 5*time.Second)
 	var lagging atomic.Bool
 	deleted := make(chan struct{})
@@ -1622,7 +1658,7 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 		return false, nil, nil
 	})
 	s.clock.Set(logAt(700))
-	go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`))
+	go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`)) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 	if _, err := s.pod.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -1637,8 +1673,12 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Stop did not delete the pod")
 	}
-	io.WriteString(pw, logLine(logAt(900), `{"ok":true}`))
-	pw.Close() // the stream ends inside the drain, by the clock
+	if _, err := io.WriteString(pw, logLine(logAt(900), `{"ok":true}`)); err != nil {
+		t.Errorf("write the fake log: %v", err)
+	}
+	if err := pw.Close(); err != nil { // the stream ends inside the drain, by the clock
+		t.Errorf("close the fake log: %v", err)
+	}
 	var facts Facts
 	select {
 	case facts = <-done:

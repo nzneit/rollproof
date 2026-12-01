@@ -240,7 +240,11 @@ func TestOpenFails(t *testing.T) {
 	if err := os.Mkdir(locked, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, c := range []struct {
 		name, out string
 		notAsRoot bool
@@ -487,14 +491,18 @@ func TestEvidenceNames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
 		if _, err := os.Stat(filepath.Join(w.Dir(), "evidence", want)); err != nil {
 			t.Errorf("no file %s: %v", want, err)
 		}
 	}
 	for _, bad := range []string{"", "../escape", "commands/../../escape", "/etc/escape"} {
 		if f, err := w.Evidence(bad); err == nil {
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Errorf("close: %v", err)
+			}
 			t.Errorf("Evidence(%q) was allowed", bad)
 		}
 	}
@@ -572,7 +580,9 @@ func TestEvidenceNameRefused(t *testing.T) {
 	for _, bad := range []string{"../x", "a/../../x", "/etc/x", "x\x00y", "evidence/../../x", "a/..", ".."} {
 		f, err := w.Evidence(bad)
 		if err == nil {
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Errorf("close: %v", err)
+			}
 			t.Errorf("Evidence(%q) was allowed", bad)
 		}
 	}
@@ -611,7 +621,9 @@ func TestEvidenceNameMayHoldFolders(t *testing.T) {
 	if _, err := f.Write([]byte("x")); err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Errorf("close: %v", err)
+	}
 	if b, err := os.ReadFile(filepath.Join(w.Dir(), "evidence", "probe", "pod", "log.txt")); err != nil || string(b) != "x" {
 		t.Errorf("file = %q, %v", b, err)
 	}
@@ -741,7 +753,11 @@ func TestFinalFailsWhole(t *testing.T) {
 		if err := os.Chmod(out, 0o500); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { os.Chmod(out, 0o700) })
+		t.Cleanup(func() {
+			if err := os.Chmod(out, 0o700); err != nil {
+				t.Error(err)
+			}
+		})
 		if err := w.Final(passRun()); err == nil {
 			t.Error("Final succeeded in a folder that cannot be written")
 		}
@@ -762,7 +778,9 @@ func TestModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Errorf("close: %v", err)
+	}
 	// The brief gives folders 0755 and evidence files 0644; the process umask
 	// may remove bits, never add them. result.json is written through a
 	// temporary file and keeps its 0600.
@@ -860,7 +878,9 @@ func TestEvidenceRefusesALinkOut(t *testing.T) {
 			}
 			f, err := w.Evidence(c.use)
 			if err == nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Errorf("close: %v", err)
+				}
 				t.Errorf("Evidence(%q) followed a link out", c.use)
 			}
 			if n := names(t, outside); len(n) != 0 {
@@ -1012,7 +1032,9 @@ func TestEvidenceRefusesALinkToTheResultsFolder(t *testing.T) {
 			for _, use := range []string{"link/x", "link/new/x"} {
 				f, err := w.Evidence(use)
 				if err == nil {
-					f.Close()
+					if err := f.Close(); err != nil {
+						t.Errorf("close: %v", err)
+					}
 					t.Errorf("Evidence(%q) followed the link to %s", use, target)
 				}
 			}
@@ -1066,7 +1088,9 @@ func TestEvidenceRefusesASwappedEvidenceFolder(t *testing.T) {
 			}
 			f, err := w.Evidence("x")
 			if err == nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Errorf("close: %v", err)
+				}
 				t.Error("Evidence followed the swapped folder")
 			}
 			if n := names(t, target); len(n) != 0 {

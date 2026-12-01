@@ -174,16 +174,24 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		{"connection reset", "reset", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
 			if tcp, ok := conn.(*net.TCPConn); ok {
-				tcp.SetLinger(0)
+				if err := tcp.SetLinger(0); err != nil {
+					t.Errorf("SetLinger(0) = %v", err)
+				}
 			} else {
 				t.Errorf("the hijacked connection is a %T, want a *net.TCPConn", conn)
 			}
-			conn.Close()
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 		{"a body cut short after the headers", "eof", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort"))
-			conn.Close()
+			if _, err := conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort")); err != nil {
+				t.Errorf("write the hijacked connection: %v", err)
+			}
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 		{"no answer within the timeout", "timeout", func(_ http.ResponseWriter, r *http.Request) {
 			<-r.Context().Done()
@@ -200,8 +208,12 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		}},
 		{"an answer that is not HTTP", "other", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.Write([]byte("not http\r\n\r\n"))
-			conn.Close()
+			if _, err := conn.Write([]byte("not http\r\n\r\n")); err != nil {
+				t.Errorf("write the hijacked connection: %v", err)
+			}
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 	}
 	for _, tc := range tests {
@@ -213,7 +225,9 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 					t.Fatal(err)
 				}
 				url = "http://" + ln.Addr().String() + "/"
-				ln.Close()
+				if err := ln.Close(); err != nil {
+					t.Fatal(err)
+				}
 			} else {
 				srv := httptest.NewServer(tc.handler)
 				defer srv.Close()
@@ -380,8 +394,16 @@ func serveOn(t *testing.T, addr string, hit func()) string {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit() })}
-	t.Cleanup(func() { srv.Close() })
-	go srv.Serve(ln)
+	served := make(chan error, 1)
+	t.Cleanup(func() {
+		if err := srv.Close(); err != nil {
+			t.Errorf("close the server: %v", err)
+		}
+		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("Serve = %v, want http.ErrServerClosed", err)
+		}
+	})
+	go func() { served <- srv.Serve(ln) }()
 	return ln.Addr().String()
 }
 

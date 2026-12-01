@@ -27,7 +27,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 	var reached []string
 	reg := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = append(reached, r.URL.Path)
-		fmt.Fprint(w, r.URL.Path)
+		fmt.Fprint(w, r.URL.Path) //nolint:errcheck // a test's fake registry; a failed write has no reader to tell
 	})
 	h := newHandler(reg, []string{"/docker-io", "/real"}, "u", "p", io.Discard)
 
@@ -156,11 +156,11 @@ func TestLogConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	serverSecond := <-accepted
-	ln.Close()
-	first.Close()
-	second.Close()
-	serverFirst.Close()
-	serverSecond.Close()
+	for _, c := range []io.Closer{ln, first, second, serverFirst, serverSecond} {
+		if err := c.Close(); err != nil {
+			t.Errorf("close %T: %v", c, err)
+		}
+	}
 
 	want := "CONN " + first.LocalAddr().String() + "\n" +
 		"CONN " + second.LocalAddr().String() + "\n"
@@ -210,7 +210,11 @@ func TestLoadImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the manifest's body: %v", err)
+		}
+	}()
 	if resp.StatusCode != 200 {
 		t.Errorf("GET the manifest by digest: status %d, want 200", resp.StatusCode)
 	}
@@ -264,7 +268,9 @@ func TestCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	address := ln.Addr().String()
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err := check(context.Background(), "http://"+address+"/", 500*time.Millisecond); err == nil {
 		t.Error("check of a closed port = nil, want an error")
 	}
@@ -296,12 +302,16 @@ func captureStdout(t *testing.T, fn func() error) string {
 }
 
 // writeEmptyManifest writes an archive whose manifest.json holds no image.
-func writeEmptyManifest(path string) error {
+func writeEmptyManifest(path string) (err error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 	tw := tar.NewWriter(f)
 	body := []byte("[]")
 	if err := tw.WriteHeader(&tar.Header{Name: "manifest.json", Mode: 0o644, Size: int64(len(body))}); err != nil {

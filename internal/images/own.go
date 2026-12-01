@@ -53,7 +53,7 @@ func binaryTar(binary string, size int64) (io.ReadCloser, error) {
 	}
 	pr, pw := io.Pipe()
 	go func() {
-		defer f.Close()
+		defer f.Close() //nolint:errcheck // the binary is only read; a close error changes no result
 		tw := tar.NewWriter(pw)
 		err := tw.WriteHeader(&tar.Header{
 			Name:     "rollproof",

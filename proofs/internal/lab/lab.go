@@ -398,7 +398,8 @@ func (l *Lab) Registry(ctx context.Context, name string, env ...string) (Registr
 		return Registry{}, fmt.Errorf("lab: %w", err)
 	}
 	addr := ln.Addr()
-	ln.Close()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return Registry{}, fmt.Errorf("lab: the listener's address is a %T, want a *net.TCPAddr", addr)
@@ -436,7 +437,7 @@ func waitForRegistry(ctx context.Context, push string) error {
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}

@@ -102,7 +102,7 @@ func run() int {
 		c.fail("a temporary folder for config.json: %v", err)
 		return summary(c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	configJSON := filepath.Join(dir, "config.json")
 	if err := os.WriteFile(configJSON, []byte(authsJSON), 0o600); err != nil {
 		c.fail("writing config.json: %v", err)

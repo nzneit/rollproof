@@ -103,7 +103,7 @@ func TestMain(m *testing.M) {
 	fetchBusybox(ctx)
 	dir := saveArchives(ctx)
 	code := m.Run()
-	os.RemoveAll(dir)
+	os.RemoveAll(dir) //nolint:errcheck // the archives' temporary folder, removed at the end; a remove error changes no result
 	os.Exit(code)
 }
 
@@ -168,7 +168,7 @@ func engineDo(ctx context.Context, cleanup []string, args ...string) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		for _, p := range cleanup {
-			os.RemoveAll(p)
+			os.RemoveAll(p) //nolint:errcheck // a clean-up before the exit that reports the failure; a remove error changes no result
 		}
 		fmt.Fprintf(os.Stderr, "e2e: %s %s: %v\n%s", engine, strings.Join(args, " "), err, out)
 		os.Exit(1)
@@ -186,7 +186,7 @@ func buildImage(ctx context.Context, tag, pkg, ldflags, bin string) {
 		os.Exit(1)
 	}
 	if err := goBuild(ctx, "build", "-trimpath", "-ldflags", ldflags, "-o", filepath.Join(dir, bin), pkg); err != nil {
-		os.RemoveAll(dir)
+		os.RemoveAll(dir) //nolint:errcheck // a clean-up before the exit that reports the failure; a remove error changes no result
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -195,12 +195,12 @@ func buildImage(ctx context.Context, tag, pkg, ldflags, bin string) {
 		err = os.WriteFile(filepath.Join(dir, "Dockerfile"), dockerfile, 0o644)
 	}
 	if err != nil {
-		os.RemoveAll(dir)
+		os.RemoveAll(dir) //nolint:errcheck // a clean-up before the exit that reports the failure; a remove error changes no result
 		fmt.Fprintf(os.Stderr, "e2e: the Dockerfile of %s: %v\n", pkg, err)
 		os.Exit(1)
 	}
 	engineDo(ctx, []string{dir}, "build", "-t", tag, dir)
-	os.RemoveAll(dir)
+	os.RemoveAll(dir) //nolint:errcheck // the image's temporary folder, removed once the image is built; a remove error changes no result
 }
 
 // fetchBusybox puts busybox 1.37.0 for linux/amd64 at busyboxArchive unless a whole image
@@ -220,7 +220,8 @@ func fetchBusybox(ctx context.Context) {
 	tmp := busyboxArchive + ".partial"
 	engineDo(ctx, []string{tmp}, "save", "-o", tmp, tag)
 	if err := os.Rename(tmp, busyboxArchive); err != nil {
-		os.Remove(tmp)
+		os.Remove(tmp) //nolint:errcheck // a clean-up before the exit that reports the failure; a remove error changes no result
+
 		fmt.Fprintf(os.Stderr, "e2e: busybox's archive: %v\n", err)
 		os.Exit(1)
 	}
@@ -261,7 +262,7 @@ func saveArchives(ctx context.Context) string {
 			digest, err = img.Digest()
 		}
 		if err != nil {
-			os.RemoveAll(dir)
+			os.RemoveAll(dir) //nolint:errcheck // a clean-up before the exit that reports the failure; a remove error changes no result
 			fmt.Fprintf(os.Stderr, "e2e: the archive of rollproof-fixture:%s: %v\n", entry, err)
 			os.Exit(1)
 		}

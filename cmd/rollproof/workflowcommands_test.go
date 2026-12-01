@@ -48,8 +48,8 @@ func githubEnv(name string) string {
 // returns 1.
 func fakeCommand(stdout, stderr io.Writer) func() int {
 	return func() int {
-		fmt.Fprint(stdout, "a line of the run\n")
-		fmt.Fprint(stderr, "an error of the run\n")
+		fmt.Fprint(stdout, "a line of the run\n")   //nolint:errcheck // a test's fake command writes to the test's buffer; a failed write has no reader to tell
+		fmt.Fprint(stderr, "an error of the run\n") //nolint:errcheck // a test's fake command writes to the test's buffer; a failed write has no reader to tell
 		return 1
 	}
 }

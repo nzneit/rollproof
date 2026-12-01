@@ -134,7 +134,7 @@ func raise(sig syscall.Signal) {
 // the command.
 func realMain(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
 	switch args[0] {
@@ -149,7 +149,7 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	case "version":
 		return versionCommand(args[1:], stdout, stderr)
 	}
-	fmt.Fprint(stderr, usageText)
+	fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	return 2
 }
 
@@ -159,7 +159,7 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 func runCommand(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, usageText) }
+	fs.Usage = func() { fmt.Fprint(stderr, usageText) } //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	file := fs.String("f", "rollproof.yaml", "the configuration file")
 	out := fs.String("out", "", "the folder for the results")
 	name := fs.String("name", "", "the cluster's name after the rollproof- prefix")
@@ -183,14 +183,14 @@ func runCommand(args []string, stdout, stderr io.Writer, getenv func(string) str
 func probeCommand(args []string, stdout, stderr io.Writer) int {
 	o, err := probe.ParseHTTPArgs(args)
 	if err != nil {
-		fmt.Fprintln(stderr, "rollproof: "+err.Error())
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprintln(stderr, "rollproof: "+err.Error()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
+		fmt.Fprint(stderr, usageText)                   //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
 	ctx, stop := probeContext()
 	defer stop()
 	if err := probe.RunHTTP(ctx, o, stdout); err != nil {
-		fmt.Fprintln(stderr, "rollproof: "+err.Error())
+		fmt.Fprintln(stderr, "rollproof: "+err.Error()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 1
 	}
 	return 0
@@ -200,12 +200,12 @@ func probeCommand(args []string, stdout, stderr io.Writer) int {
 // default, one a line.
 func versionCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
-	fmt.Fprintln(stdout, "rollproof "+version)
-	fmt.Fprintln(stdout, "kind "+cluster.KindVersion())
-	fmt.Fprintln(stdout, "node image "+cluster.DefaultNodeImage())
-	fmt.Fprintln(stdout, "registry image "+cluster.DefaultRegistryImage)
+	fmt.Fprintln(stdout, "rollproof "+version)                           //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "kind "+cluster.KindVersion())                  //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "node image "+cluster.DefaultNodeImage())       //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "registry image "+cluster.DefaultRegistryImage) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	return 0
 }

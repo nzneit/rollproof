@@ -50,12 +50,12 @@ func run(args []string, stderr io.Writer) int {
 		return 2
 	}
 	if f.NArg() > 0 {
-		fmt.Fprintf(stderr, "actioncheck: %q is no flag; every input is a flag\n", f.Arg(0))
+		fmt.Fprintf(stderr, "actioncheck: %q is no flag; every input is a flag\n", f.Arg(0)) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
 	faults := check(o)
 	for _, fault := range faults {
-		fmt.Fprintln(stderr, fault)
+		fmt.Fprintln(stderr, fault) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	}
 	if len(faults) > 0 {
 		return 1

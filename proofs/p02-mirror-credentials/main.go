@@ -344,7 +344,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, work)
 	return summary(ctx, c)
 }
@@ -763,7 +763,7 @@ func status(ctx context.Context, client *http.Client, url string, u *cred) (int,
 	if err != nil {
 		return 0, err
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	return resp.StatusCode, nil
 }
 
@@ -878,7 +878,8 @@ func freePort(ctx context.Context) (string, error) {
 		return "", err
 	}
 	addr := ln.Addr()
-	ln.Close()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)

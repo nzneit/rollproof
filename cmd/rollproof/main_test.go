@@ -871,39 +871,39 @@ func TestHelperProcess(t *testing.T) { //nolint:unparam // the test binary runs 
 		orphaned := time.After(time.Minute)
 		switch fake {
 		case fakeWaits:
-			fmt.Fprintln(o.Stdout, "started")
+			fmt.Fprintln(o.Stdout, "started") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			select {
 			case <-ctx.Done():
 			case <-orphaned:
 				return 3
 			}
-			fmt.Fprintln(o.Stdout, "returned")
+			fmt.Fprintln(o.Stdout, "returned") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			return 2
 		case fakeLingers:
-			fmt.Fprintln(o.Stdout, "started")
+			fmt.Fprintln(o.Stdout, "started") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			select {
 			case <-ctx.Done():
 			case <-orphaned:
 				return 3
 			}
-			fmt.Fprintln(o.Stdout, "cancelled")
+			fmt.Fprintln(o.Stdout, "cancelled") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			time.Sleep(30 * time.Second)
-			fmt.Fprintln(o.Stdout, "returned")
+			fmt.Fprintln(o.Stdout, "returned") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			return 2
 		case fakeFails:
-			fmt.Fprintln(o.Stdout, fakeFailsLine)
+			fmt.Fprintln(o.Stdout, fakeFailsLine) //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			return 1
 		case fakeRefusedFail:
-			fmt.Fprintln(o.Stdout, "started")
+			fmt.Fprintln(o.Stdout, "started") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			select {
 			case <-ctx.Done():
 			case <-orphaned:
 				return 3
 			}
-			fmt.Fprintln(o.Stdout, "returned")
+			fmt.Fprintln(o.Stdout, "returned") //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 			return 1
 		}
-		fmt.Fprintf(o.Stderr, "no fake run is named %q\n", fake)
+		fmt.Fprintf(o.Stderr, "no fake run is named %q\n", fake) //nolint:errcheck // the helper child's own output; a failed write has no reader to tell
 		return 3
 	}
 	endProcess(realMain([]string{"run", "-f", "rollproof.yaml"}, os.Stdout, os.Stderr, os.Getenv))

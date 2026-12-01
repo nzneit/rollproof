@@ -56,7 +56,11 @@ func TestOwnImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rc.Close()
+	defer func() {
+		if err := rc.Close(); err != nil {
+			t.Errorf("close the layer: %v", err)
+		}
+	}()
 	tr := tar.NewReader(rc)
 	hdr, err := tr.Next()
 	if err != nil {

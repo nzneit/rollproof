@@ -166,14 +166,14 @@ func run() int {
 		c.fail("a temporary folder for the three binaries: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(bins)
+	defer os.RemoveAll(bins) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	// The registries mount this folder, so it is removed after Down.
 	certs, err := os.MkdirTemp("", "rollproof-proof-p01b-certs-")
 	if err != nil {
 		c.fail("a temporary folder for the certificates: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(certs)
+	defer os.RemoveAll(certs) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 
 	prove(ctx, c, bins, certs)
 	return summary(ctx, c)
@@ -498,7 +498,8 @@ func freePort(ctx context.Context) (string, error) {
 		return "", err
 	}
 	addr := ln.Addr()
-	ln.Close()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
@@ -529,7 +530,7 @@ func waitTLS(ctx context.Context, client *http.Client, url string) error {
 		}
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}

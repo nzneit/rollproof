@@ -325,7 +325,9 @@ func waitForRegistry(t *testing.T, registry string, limit time.Duration) {
 		}
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			if cerr := resp.Body.Close(); cerr != nil {
+				t.Errorf("close the body of GET http://%s/v2/: %v", registry, cerr)
+			}
 			if resp.StatusCode == http.StatusOK {
 				return
 			}

@@ -41,7 +41,8 @@ func startRegistry(ctx context.Context, e Engine, name, image string, limit time
 		return "", "", err
 	}
 	addr := ln.Addr()
-	ln.Close()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return "", "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
@@ -82,7 +83,7 @@ func waitForRegistry(ctx context.Context, url string, deadline time.Time) error 
 		resp, err := client.Do(req)
 		switch {
 		case err == nil:
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
