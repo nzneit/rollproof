@@ -28,9 +28,7 @@ The mirror job, `go test -tags mirror -p 1 ./e2e/ -run TestMirror -v -timeout 60
 
 ## 4. The workflows
 
-The workflows are in `.github/workflows/`, and all but the unit tests start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-proofs.yml` runs the proofs that need a hosted runner.
-
-`rollproof-unit.yml` runs the unit tests on every pull request.
+The workflows are in `.github/workflows/`. Two run on every pull request: `floor.yml`, which gofloor's `init` wrote, runs `go tool floor check` on every pull request and on every push to `main`, and its scan of `vulnerabilities` and `compromised` every Monday at 06:23 UTC and by hand; `rollproof-unit.yml` builds the amd64 and the arm64 binary and checks that each is statically linked. The rest start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-proofs.yml` runs the proofs that need a hosted runner.
 
 ## 5. The configuration's keys
 
@@ -38,7 +36,7 @@ Every key of version 1 is built: `registries` and `as` in `images` came with ste
 
 ## 6. The unit tests
 
-Run the unit tests with `go test ./...`.
+Run the unit tests with `go test ./...`, or with the quality floor, `go tool floor check`, which also runs them with the race detector and in a shuffled order that is the same for the same code, and once more without the race detector to measure which statements they run, for its check `crap`; `floor.json` exempts the programs under `proofs` from that check, with the reason. `AGENTS.md` says what the floor asks before a commit; `docs/plans/2026-11-29-gofloor-adoption/measurements.md` and its `record.md` hold what the adoption measured.
 
 ## 7. The proofs and the plans
 
