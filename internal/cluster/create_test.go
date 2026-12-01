@@ -5,22 +5,37 @@ package cluster
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"maps"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/version"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/kubernetes/scheme"
 	k8stesting "k8s.io/client-go/testing"
+	"k8s.io/client-go/tools/clientcmd"
 	kindcluster "sigs.k8s.io/kind/pkg/cluster"
+	"sigs.k8s.io/kind/pkg/cluster/nodes"
 
 	"github.com/nzneit/rollproof/internal/config"
 	"github.com/nzneit/rollproof/internal/verdict"
@@ -473,5 +488,479 @@ func TestOneLine(t *testing.T) {
 				t.Errorf("oneLine(%q) = %q, want %q", c.in, got, c.want)
 			}
 		})
+	}
+}
+
+// kubeconfigText returns a kubeconfig as kind writes one, with one cluster at server, one user and
+// one context, all named context, which is the current one.
+func kubeconfigText(server, context string) string {
+	return "apiVersion: v1\n" +
+		"kind: Config\n" +
+		"clusters:\n" +
+		"- cluster:\n" +
+		"    server: " + server + "\n" +
+		"  name: " + context + "\n" +
+		"contexts:\n" +
+		"- context:\n" +
+		"    cluster: " + context + "\n" +
+		"    user: " + context + "\n" +
+		"  name: " + context + "\n" +
+		"current-context: " + context + "\n" +
+		"preferences: {}\n" +
+		"users:\n" +
+		"- name: " + context + "\n" +
+		"  user: {}\n"
+}
+
+// readyAPIServer is the API server of a ready cluster: each node of nodeNames is Ready, coredns has
+// 2 of its 2 replicas available, the create of a namespace is answered 201, and the version is
+// v1.34.11. Any other path gets 404. It returns its URL and a function that gives the namespaces
+// created, in order.
+func readyAPIServer(t *testing.T, nodeNames ...string) (string, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var created []string
+	answer := func(w http.ResponseWriter, status int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		if err := json.NewEncoder(w).Encode(v); err != nil {
+			t.Errorf("the API server's answer: %v", err)
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v1/nodes":
+			list := &corev1.NodeList{Kind: "NodeList", APIVersion: "v1"}
+			for _, name := range nodeNames {
+				list.Items = append(list.Items, corev1.Node{
+					Name: name,
+					Status: corev1.NodeStatus{
+						Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}},
+					},
+				})
+			}
+			answer(w, http.StatusOK, list)
+		case "GET /apis/apps/v1/namespaces/kube-system/deployments/coredns":
+			answer(w, http.StatusOK, &appsv1.Deployment{
+				Kind: "Deployment", APIVersion: "apps/v1",
+				Name: "coredns", Namespace: "kube-system",
+				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
+				Status: appsv1.DeploymentStatus{Replicas: 2, AvailableReplicas: 2},
+			})
+		case "POST /api/v1/namespaces":
+			// The client sends the namespace as protobuf, which its own scheme reads.
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read the namespace's create: %v", err)
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			obj, _, err := scheme.Codecs.UniversalDeserializer().Decode(body, nil, nil)
+			if err != nil {
+				t.Errorf("decode the namespace's create: %v", err)
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			ns, ok := obj.(*corev1.Namespace)
+			if !ok {
+				t.Errorf("the create of a namespace sent a %T", obj)
+				http.Error(w, "not a namespace", http.StatusBadRequest)
+				return
+			}
+			mu.Lock()
+			created = append(created, ns.Name)
+			mu.Unlock()
+			ns.Kind, ns.APIVersion = "Namespace", "v1"
+			answer(w, http.StatusCreated, ns)
+		case "GET /version":
+			answer(w, http.StatusOK, &version.Info{GitVersion: "v1.34.11"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(created)
+	}
+}
+
+// serveRegistryWhenRun stands for the registry's container. It reads the fake engine's log every
+// 10 ms until the log holds the port that the engine's run line published; it then listens on that
+// port and answers 200 to every request until the test ends. It returns a function that gives the
+// port, or "" before the run.
+func serveRegistryWhenRun(t *testing.T, log string) func() string {
+	t.Helper()
+	published := regexp.MustCompile(`-p 127\.0\.0\.1:([0-9]+):5000 `)
+	var mu sync.Mutex
+	port := ""
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+			b, err := os.ReadFile(log)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // the engine has not been called yet
+			}
+			if err != nil {
+				t.Errorf("read the fake engine's log: %v", err)
+				return
+			}
+			m := published.FindSubmatch(b)
+			if m == nil {
+				continue
+			}
+			ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:"+string(m[1]))
+			if err != nil {
+				t.Errorf("listen on the registry's port: %v", err)
+				return
+			}
+			srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			srv.Listener.Close() //nolint:errcheck // the listener that httptest made is never used; a close error changes no assertion
+			srv.Listener = ln
+			srv.Start()
+			mu.Lock()
+			port = string(m[1])
+			mu.Unlock()
+			<-done
+			srv.Close()
+			return
+		}
+	})
+	t.Cleanup(func() {
+		close(done)
+		wg.Wait()
+	})
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return port
+	}
+}
+
+// createFakes are the stand-ins of a Create that needs no cluster: its Spec and Engine, the fake
+// engine's log, the registry's port, the namespaces the API server made, and the files written
+// into the nodes, by "NODE PATH".
+type createFakes struct {
+	spec    Spec
+	engine  Engine
+	log     string
+	port    func() string
+	created func() []string
+	mu      sync.Mutex
+	written map[string]string
+}
+
+// newCreateFakes replaces kind's seams for the cluster rollproof-test-unit until the test ends.
+// kind's Create writes a kubeconfig for the ready API server into the run's folder, with mode
+// 0644; kind lists the worker before the control-plane node; kind's Delete succeeds; and each
+// node's file is recorded in written. The fake engine answers inspect with the address 10.89.0.7
+// on the network kind, then runs engineBody.
+func newCreateFakes(t *testing.T, engineBody string) *createFakes {
+	t.Helper()
+	const name = "rollproof-test-unit"
+	replaceKindSeams(t)
+	inspect := `if [ "$1" = inspect ]; then printf '%s\n' '[{"NetworkSettings":{"Networks":{"kind":{"IPAddress":"10.89.0.7"}}}}]'; fi` + "\n"
+	script, log := fakeEngine(t, inspect+engineBody)
+	api, created := readyAPIServer(t, name+"-control-plane", name+"-worker")
+	f := &createFakes{
+		spec: Spec{
+			Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
+			Timeout:    30 * time.Second,
+			Registries: []config.Registry{{Host: "registry.example", Username: "ci", Password: "pw"}},
+			AsHosts:    []string{"registry.example"},
+		},
+		engine:  Engine{Binary: script},
+		log:     log,
+		port:    serveRegistryWhenRun(t, log),
+		created: created,
+		written: map[string]string{},
+	}
+	kindCreate = func(_ *kindcluster.Provider, n string, _ ...kindcluster.CreateOption) error {
+		return os.WriteFile(filepath.Join(f.spec.RunDir, "kubeconfig"), []byte(kubeconfigText(api, "kind-"+n)), 0o644)
+	}
+	kindListNodes = func(*kindcluster.Provider, string) ([]nodes.Node, error) {
+		return []nodes.Node{fakeNode{name + "-worker", "worker"}, fakeNode{name + "-control-plane", "control-plane"}}, nil
+	}
+	kindDelete = func(*kindcluster.Provider, string, string) error { return nil }
+	writeNodeFile = func(n nodes.Node, path, text string) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.written[n.String()+" "+path] = text
+		return nil
+	}
+	return f
+}
+
+func TestCreateReturnsTheReadyCluster(t *testing.T) {
+	f := newCreateFakes(t, "")
+	got, err := Create(t.Context(), f.spec, f.engine)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if got.provider == nil {
+		t.Error("the cluster has no kind provider")
+	}
+	const controlPlane, worker = "rollproof-test-unit-control-plane", "rollproof-test-unit-worker"
+	if names, want := got.Nodes(), []string{controlPlane, worker}; !slices.Equal(names, want) {
+		t.Errorf("Nodes() = %q, want %q", names, want)
+	}
+	port := f.port()
+	if port == "" {
+		t.Fatal("the engine was not asked to run the registry")
+	}
+	rest := *got
+	rest.provider, rest.nodes = nil, nil
+	want := Cluster{
+		Name:              f.spec.Name,
+		RunDir:            f.spec.RunDir,
+		Kubeconfig:        filepath.Join(f.spec.RunDir, "kubeconfig"),
+		Context:           "kind-rollproof-test-unit",
+		Engine:            f.engine,
+		PushRegistry:      "127.0.0.1:" + port,
+		NodeRegistry:      "10.89.0.7:5000",
+		KubernetesVersion: "v1.34.11",
+		NodeImage:         DefaultNodeImage(),
+		Workers:           1,
+	}
+	if !reflect.DeepEqual(rest, want) {
+		t.Errorf("the cluster is %+v, want %+v", rest, want)
+	}
+
+	run := "[host.\"http://10.89.0.7:5000\"]\n  capabilities = [\"pull\"]\n"
+	wantFiles := map[string]string{
+		controlPlane + " /etc/containerd/certs.d/registry.example/hosts.toml": run,
+		controlPlane + " /etc/containerd/certs.d/rollproof.test/hosts.toml":   run,
+		worker + " /etc/containerd/certs.d/registry.example/hosts.toml":       run,
+		worker + " /etc/containerd/certs.d/rollproof.test/hosts.toml":         run,
+	}
+	f.mu.Lock()
+	written := maps.Clone(f.written)
+	f.mu.Unlock()
+	if !maps.Equal(written, wantFiles) {
+		t.Errorf("the nodes' files are %q, want %q", written, wantFiles)
+	}
+
+	if names, want := f.created(), []string{ProbeNamespace, "app"}; !slices.Equal(names, want) {
+		t.Errorf("the namespaces made are %q, want %q", names, want)
+	}
+	cfg, err := clientcmd.LoadFromFile(got.Kubeconfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := cfg.Contexts["kind-rollproof-test-unit"]; !ok || c.Namespace != "app" {
+		t.Errorf("the kubeconfig's context kind-rollproof-test-unit is %+v, want the namespace app", c)
+	}
+	for _, path := range []string{got.Kubeconfig, filepath.Join(f.spec.RunDir, "node-credentials.json")} {
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if perm := fi.Mode().Perm(); perm != 0o600 {
+			t.Errorf("%s has mode %v, want 0600", path, perm)
+		}
+	}
+	wantRun := "run -d --name rollproof-test-unit-registry --network kind -p 127.0.0.1:" + port + ":5000 " + DefaultRegistryImage
+	if calls := engineCalls(t, f.log); !hasCall(calls, wantRun) {
+		t.Errorf("the engine's calls %q, want them to hold %q", calls, wantRun)
+	}
+}
+
+func TestCreateRefusesANameWithoutThePrefix(t *testing.T) {
+	replaceKindSeams(t)
+	kindDelete = func(*kindcluster.Provider, string, string) error {
+		t.Error("kind's Delete was called")
+		return nil
+	}
+	script, log := fakeEngine(t, "")
+	runDir := filepath.Join(t.TempDir(), "other")
+	if err := os.Mkdir(runDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(runDir, "kept")
+	if err := os.WriteFile(kept, []byte("kept\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := Spec{Name: "other", RunDir: runDir, Workers: 1, Namespace: "app", Timeout: 30 * time.Second}
+
+	_, err := Create(t.Context(), s, Engine{Binary: script})
+	if err == nil {
+		t.Fatal("Create gave no error")
+	}
+	want := verdict.Condition{Code: verdict.InternalError, Text: "refused to remove a cluster whose name does not start with rollproof-"}
+	if got := verdict.AsCondition(err); got != want {
+		t.Errorf("Create = %s: %q\nwant %s: %q", got.Code, got.Text, want.Code, want.Text)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("the file in the folder named after the cluster: %v, want it to stay", err)
+	}
+	if _, err := os.Stat(log); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the fake engine's log: %v, want none, as the engine is never called", err)
+	}
+}
+
+func TestCreateFailsAtAStepAfterKind(t *testing.T) {
+	for _, tc := range []struct {
+		name, engineBody string
+		nodeImage        string // Spec.NodeImage
+		writeErr         error  // what writing a node's file returns
+		prefix, suffix   string // of the failure's text
+	}{
+		{
+			name:       "the registry's container",
+			engineBody: `if [ "$1" = run ]; then echo 'Error: port is already allocated'; exit 125; fi` + "\n",
+			prefix:     "start the registry: ",
+			suffix:     ": exit status 125: Error: port is already allocated",
+		},
+		{
+			name:     "a node's file",
+			writeErr: errors.New("no space left on device"),
+			prefix:   "write the node settings: node rollproof-test-unit-worker: no space left on device",
+		},
+		{
+			name:       "the node image's digest",
+			engineBody: `if [ "$1 $2" = "image inspect" ]; then echo '[]'; fi` + "\n",
+			nodeImage:  "kindest/node:v1.34.11",
+			prefix:     "read the versions: the engine lists no digest for the node image",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newCreateFakes(t, tc.engineBody)
+			f.spec.NodeImage = tc.nodeImage
+			var deletes atomic.Int32
+			kindDelete = func(*kindcluster.Provider, string, string) error {
+				deletes.Add(1)
+				return nil
+			}
+			if tc.writeErr != nil {
+				writeNodeFile = func(nodes.Node, string, string) error { return tc.writeErr }
+			}
+
+			_, err := Create(t.Context(), f.spec, f.engine)
+			if err == nil {
+				t.Fatal("Create gave no error")
+			}
+			c := verdict.AsCondition(err)
+			if c.Code != verdict.ClusterFailed || !strings.HasPrefix(c.Text, tc.prefix) || !strings.HasSuffix(c.Text, tc.suffix) {
+				t.Errorf("Create = %s: %q\nwant cluster-failed, beginning %q and ending %q", c.Code, c.Text, tc.prefix, tc.suffix)
+			}
+			if n := deletes.Load(); n != 2 {
+				t.Errorf("kind's Delete was called %d times, want 2 (the leftovers' and the clean-up's)", n)
+			}
+			if _, err := os.Stat(f.spec.RunDir); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("the run's folder: %v, want it gone", err)
+			}
+		})
+	}
+}
+
+func TestWriteRegistryFiles(t *testing.T) {
+	regs := []config.Registry{
+		{Host: "registry.example", CA: "/etc/corp/ca.pem", Mirror: "mirror.corp.example/registry-example"},
+		{Host: "docker.io", Username: "ci", Password: "pw"},
+		{Host: "quay.io", Username: "ci", Password: "pw"},
+	}
+	cas := [][]byte{[]byte("CORP CA\n"), nil, nil}
+	asHosts := []string{"docker.io", "ghcr.io"}
+	node := fakeNode{"rollproof-test-unit-worker", "worker"}
+	const (
+		ca            = "/etc/containerd/certs.d/registry.example/ca.pem"
+		registryHosts = "/etc/containerd/certs.d/registry.example/hosts.toml"
+		dockerHosts   = "/etc/containerd/certs.d/docker.io/hosts.toml"
+		ghcrHosts     = "/etc/containerd/certs.d/ghcr.io/hosts.toml"
+	)
+	type file struct{ node, path, text string }
+
+	t.Run("every file in order", func(t *testing.T) {
+		replaceKindSeams(t)
+		var files []file
+		writeNodeFile = func(n nodes.Node, path, text string) error {
+			files = append(files, file{n.String(), path, text})
+			return nil
+		}
+		if err := writeRegistryFiles(node, regs, cas, asHosts, "10.89.0.5:5000"); err != nil {
+			t.Fatalf("writeRegistryFiles: %v", err)
+		}
+		run := "[host.\"http://10.89.0.5:5000\"]\n  capabilities = [\"pull\"]\n"
+		want := []file{
+			{node.name, ca, "CORP CA\n"},
+			{node.name, registryHosts, "server = \"https://mirror.corp.example/registry-example\"\nca = \"/etc/containerd/certs.d/registry.example/ca.pem\"\n"},
+			{node.name, dockerHosts, run},
+			{node.name, ghcrHosts, run},
+		}
+		if !slices.Equal(files, want) {
+			t.Errorf("the files written are %q, want %q", files, want)
+		}
+	})
+
+	order := []string{ca, registryHosts, dockerHosts, ghcrHosts}
+	for _, failAt := range []string{ca, dockerHosts} {
+		t.Run("a file that cannot be written: "+failAt, func(t *testing.T) {
+			replaceKindSeams(t)
+			failure := errors.New("no space left on device")
+			var paths []string
+			writeNodeFile = func(_ nodes.Node, path, _ string) error {
+				paths = append(paths, path)
+				if path == failAt {
+					return failure
+				}
+				return nil
+			}
+			err := writeRegistryFiles(node, regs, cas, asHosts, "10.89.0.5:5000")
+			if !errors.Is(err, failure) {
+				t.Errorf("writeRegistryFiles = %v, want %v", err, failure)
+			}
+			if want := order[:slices.Index(order, failAt)+1]; !slices.Equal(paths, want) {
+				t.Errorf("the files written are %q, want %q", paths, want)
+			}
+		})
+	}
+}
+
+func TestSetNamespace(t *testing.T) {
+	const kindContext = "kind-rollproof-test-unit"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "kubeconfig")
+	if err := os.WriteFile(path, []byte(kubeconfigText("https://127.0.0.1:6443", kindContext)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := setNamespace(path, "app")
+	if err != nil || got != kindContext {
+		t.Fatalf("setNamespace = %q, %v; want %q, nil", got, err, kindContext)
+	}
+	cfg, err := clientcmd.LoadFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := cfg.Contexts[kindContext]; !ok || c.Namespace != "app" || c.Cluster != kindContext {
+		t.Errorf("the context %s is %+v, want the namespace app on the cluster %s", kindContext, c, kindContext)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := fi.Mode().Perm(); perm != 0o600 {
+		t.Errorf("the kubeconfig has mode %v, want 0600", perm)
+	}
+
+	if _, err := setNamespace(filepath.Join(dir, "missing"), "app"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("setNamespace of a missing file = %v, want an error that wraps fs.ErrNotExist", err)
+	}
+
+	gone := filepath.Join(dir, "gone")
+	text := strings.Replace(kubeconfigText("https://127.0.0.1:6443", kindContext), "current-context: "+kindContext, "current-context: gone", 1)
+	if err := os.WriteFile(gone, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setNamespace(gone, "app"); err == nil || err.Error() != "the kubeconfig has no current context" {
+		t.Errorf("setNamespace of a kubeconfig whose current context is gone = %v, want the kubeconfig has no current context", err)
 	}
 }
