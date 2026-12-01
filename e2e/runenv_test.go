@@ -250,9 +250,9 @@ type commandLog struct {
 
 // failedCommands reads the evidence of a run's commands, the files of dir, and returns, in the
 // order of their names, each file whose last line is not "rollproof: ok, exit code 0", with its
-// last max lines: a command that failed, was stopped or has not ended. A folder that does not
+// last maxValue lines: a command that failed, was stopped or has not ended. A folder that does not
 // exist gives none: a run that stopped before its first command has no such folder.
-func failedCommands(dir string, max int) ([]commandLog, error) {
+func failedCommands(dir string, maxValue int) ([]commandLog, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -273,8 +273,8 @@ func failedCommands(dir string, max int) ([]commandLog, error) {
 		if lines[len(lines)-1] == "rollproof: ok, exit code 0" {
 			continue
 		}
-		if len(lines) > max {
-			lines = lines[len(lines)-max:]
+		if len(lines) > maxValue {
+			lines = lines[len(lines)-maxValue:]
 		}
 		logs = append(logs, commandLog{e.Name(), lines})
 	}

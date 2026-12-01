@@ -91,10 +91,10 @@ func ParseHTTPArgs(args []string) (HTTPOptions, error) {
 		return HTTPOptions{}, errors.New("--timeout is not a duration above zero")
 	}
 	lo, hi, ok := strings.Cut(*expect, "-")
-	min, err1 := strconv.Atoi(lo)
-	max, err2 := strconv.Atoi(hi)
-	if !ok || err1 != nil || err2 != nil || min > max {
+	minValue, err1 := strconv.Atoi(lo)
+	maxValue, err2 := strconv.Atoi(hi)
+	if !ok || err1 != nil || err2 != nil || minValue > maxValue {
 		return HTTPOptions{}, errors.New("--expect-status is not MIN-MAX with MIN not above MAX")
 	}
-	return HTTPOptions{URL: *url, Headers: headers, Rate: *rate, Timeout: d, ExpectMin: min, ExpectMax: max}, nil
+	return HTTPOptions{URL: *url, Headers: headers, Rate: *rate, Timeout: d, ExpectMin: minValue, ExpectMax: maxValue}, nil
 }

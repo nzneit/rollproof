@@ -766,13 +766,13 @@ func TestModes(t *testing.T) {
 	// The brief gives folders 0755 and evidence files 0644; the process umask
 	// may remove bits, never add them. result.json is written through a
 	// temporary file and keeps its 0600.
-	for p, max := range map[string]os.FileMode{"evidence": 0o755, "evidence/a": 0o755, "evidence/a/log": 0o644} {
+	for p, maxValue := range map[string]os.FileMode{"evidence": 0o755, "evidence/a": 0o755, "evidence/a/log": 0o644} {
 		fi, err := os.Stat(filepath.Join(w.Dir(), p))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fi.Mode().Perm()&^max != 0 {
-			t.Errorf("%s has mode %v, more than %v", p, fi.Mode().Perm(), max)
+		if fi.Mode().Perm()&^maxValue != 0 {
+			t.Errorf("%s has mode %v, more than %v", p, fi.Mode().Perm(), maxValue)
 		}
 	}
 	if fi, err := os.Stat(filepath.Join(w.Dir(), "result.json")); err != nil || fi.Mode().Perm() != 0o600 {

@@ -143,7 +143,7 @@ func TestValidateAccepts(t *testing.T) {
 
 // project makes a folder named "my project" under a new temporary folder,
 // with the given subfolders, and returns the folder and its real path.
-func project(t *testing.T, subfolders ...string) (dir, real string) {
+func project(t *testing.T, subfolders ...string) (dir, realValue string) {
 	t.Helper()
 	dir = filepath.Join(t.TempDir(), "my project")
 	for _, sub := range append([]string{"."}, subfolders...) {
@@ -161,14 +161,14 @@ func TestVersionBesideAChartPath(t *testing.T) {
 }
 
 func TestChartPaths(t *testing.T) {
-	dir, real := project(t, "chart")
+	dir, realValue := project(t, "chart")
 	t.Chdir(t.TempDir())
 	for _, chart := range []string{"./chart", "chart", "chart/", filepath.Join(dir, "chart")} {
 		c, err := loadWith(t, dir, variant(t, base, candidateBlock, "    candidate:\n      chart: "+chart+"\n"), noEnv)
 		if err != nil {
 			t.Fatalf("chart %q: %v", chart, err)
 		}
-		want := &Release{Chart: filepath.Join(real, "chart"), IsPath: true}
+		want := &Release{Chart: filepath.Join(realValue, "chart"), IsPath: true}
 		if d := cmp.Diff(want, c.Deploy.Helm.Candidate); d != "" {
 			t.Errorf("chart %q (-want +got):\n%s", chart, d)
 		}
@@ -186,7 +186,7 @@ func TestChartPaths(t *testing.T) {
 }
 
 func TestPathsAreRelativeToTheFile(t *testing.T) {
-	dir, real := project(t, "chart", "images", "certs")
+	dir, realValue := project(t, "chart", "images", "certs")
 	t.Chdir(t.TempDir())
 	writeArchive(t, filepath.Join(dir, "images", "orders.tar"), 1)
 	writeCA(t, filepath.Join(dir, "certs", "corp-ca.pem"))
@@ -197,14 +197,14 @@ func TestPathsAreRelativeToTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantValues := []Value{{File: filepath.Join(real, "test", "values-kind.yaml")}, {Inline: map[string]any{"replicas": 2}}}
+	wantValues := []Value{{File: filepath.Join(realValue, "test", "values-kind.yaml")}, {Inline: map[string]any{"replicas": 2}}}
 	if d := cmp.Diff(wantValues, c.Deploy.Helm.Candidate.Values); d != "" {
 		t.Errorf("values (-want +got):\n%s", d)
 	}
-	if got, want := c.Registries[0].CA, filepath.Join(real, "certs", "corp-ca.pem"); got != want {
+	if got, want := c.Registries[0].CA, filepath.Join(realValue, "certs", "corp-ca.pem"); got != want {
 		t.Errorf("ca %q, want %q", got, want)
 	}
-	if got, want := c.Images["orders"].Archive, filepath.Join(real, "images", "orders.tar"); got != want {
+	if got, want := c.Images["orders"].Archive, filepath.Join(realValue, "images", "orders.tar"); got != want {
 		t.Errorf("archive %q, want %q", got, want)
 	}
 	if d := cmp.Diff([][]string{{"kubectl", "apply", "-f", "test/prerequisites.yaml"}}, c.Setup); d != "" {
@@ -222,7 +222,7 @@ func TestPathsAreRelativeToTheFile(t *testing.T) {
 }
 
 func TestPathsThroughALink(t *testing.T) {
-	dir, real := project(t, "chart")
+	dir, realValue := project(t, "chart")
 	target := filepath.Join(dir, "rollproof.yaml")
 	if err := os.WriteFile(target, []byte(variant(t, base, candidateBlock, "    candidate:\n      chart: ./chart\n")), 0o644); err != nil {
 		t.Fatal(err)
@@ -235,7 +235,7 @@ func TestPathsThroughALink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := c.Deploy.Helm.Candidate.Chart, filepath.Join(real, "chart"); got != want {
+	if got, want := c.Deploy.Helm.Candidate.Chart, filepath.Join(realValue, "chart"); got != want {
 		t.Errorf("chart %q, want %q", got, want)
 	}
 }
@@ -376,13 +376,13 @@ func TestArchiveThatDoesNotExist(t *testing.T) {
 }
 
 func TestArchiveWithOneImage(t *testing.T) {
-	dir, real := project(t)
+	dir, realValue := project(t)
 	writeArchive(t, filepath.Join(dir, "S3CRET-VALUE.tar"), 1)
 	c, err := loadWith(t, dir, archiveConfig(t), noEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := c.Images["orders"].Archive, filepath.Join(real, "S3CRET-VALUE.tar"); got != want {
+	if got, want := c.Images["orders"].Archive, filepath.Join(realValue, "S3CRET-VALUE.tar"); got != want {
 		t.Errorf("archive %q, want %q", got, want)
 	}
 }

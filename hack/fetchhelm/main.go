@@ -50,12 +50,12 @@ var versions = []struct{ version, major string }{
 
 func main() {
 	dir := flag.String("dir", ".tools", "folder that receives the binaries")
-	print := flag.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
+	printSums := flag.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
 	flag.Parse()
 	const base = "https://get.helm.sh"
 	const kubectlBase = "https://dl.k8s.io"
 	var err error
-	if *print {
+	if *printSums {
 		err = printChecksums(base, kubectlBase)
 	} else {
 		err = fetch(base, checksums, *dir)

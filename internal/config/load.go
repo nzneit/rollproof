@@ -388,13 +388,13 @@ var syntaxLineRe = regexp.MustCompile(`line (\d+)`)
 // file's folder. An error is a verdict.Condition with ConfigRejected. Where the tool can find the
 // key at fault, the text names it; the text never quotes a value.
 func Load(path string, env func(name string) (string, bool)) (*Config, error) {
-	real, err := filepath.Abs(path)
+	realValue, err := filepath.Abs(path)
 	if err == nil {
-		real, err = filepath.EvalSymlinks(real)
+		realValue, err = filepath.EvalSymlinks(realValue)
 	}
 	var data []byte
 	if err == nil {
-		data, err = os.ReadFile(real)
+		data, err = os.ReadFile(realValue)
 	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -446,7 +446,7 @@ func Load(path string, env func(name string) (string, bool)) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Path, c.Dir = real, filepath.Dir(real)
+	c.Path, c.Dir = realValue, filepath.Dir(realValue)
 	c.SetupWords = firstWords(f.Setup)
 	absolutePaths(c)
 	if err := validate(c, x); err != nil {

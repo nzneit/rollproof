@@ -112,11 +112,11 @@ func newSteeredClient(later func(n int32) (bool, k8swatch.Interface, error)) (*w
 		n := podWatches.Add(1)
 		if n == 1 {
 			client.watches.Add(1)
-			real, err := client.Tracker().Watch(schema.GroupVersionResource{Version: "v1", Resource: "pods"}, "orders")
+			realValue, err := client.Tracker().Watch(schema.GroupVersionResource{Version: "v1", Resource: "pods"}, "orders")
 			if err != nil {
 				return true, nil, err
 			}
-			first.real = real
+			first.real = realValue
 			go first.run()
 			return true, first, nil
 		}

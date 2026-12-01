@@ -19,21 +19,21 @@ import (
 // t.Cleanup.
 func stopToken(t *testing.T, token string) {
 	t.Helper()
-	real := newStopToken
+	realValue := newStopToken
 	newStopToken = func() string { return token }
-	t.Cleanup(func() { newStopToken = real })
+	t.Cleanup(func() { newStopToken = realValue })
 }
 
 // noStopToken replaces newStopToken, for the test, by one that fails the test when called, and
 // puts it back with t.Cleanup.
 func noStopToken(t *testing.T) {
 	t.Helper()
-	real := newStopToken
+	realValue := newStopToken
 	newStopToken = func() string {
 		t.Error("newStopToken was called")
 		return "NOTOKEN"
 	}
-	t.Cleanup(func() { newStopToken = real })
+	t.Cleanup(func() { newStopToken = realValue })
 }
 
 // githubEnv is a getenv that gives GITHUB_ACTIONS "true" and nothing else.
