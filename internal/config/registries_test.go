@@ -162,11 +162,15 @@ func TestCARejects(t *testing.T) {
 	}{
 		{"nothing at the path", nil, "does not exist"},
 		{"a folder", func(t *testing.T, path string) {
+			t.Helper()
 			if err := os.Mkdir(path, 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}, "is not a file the tool can read"},
-		{"an empty file", func(t *testing.T, path string) { writeFile(t, path, "") }, "holds no certificate in PEM form"},
+		{"an empty file", func(t *testing.T, path string) {
+			t.Helper()
+			writeFile(t, path, "")
+		}, "holds no certificate in PEM form"},
 		{"a private key alone", writeKeyPEM, "holds no certificate in PEM form"},
 		{"a certificate in DER", writeDER, "holds no certificate in PEM form"},
 	} {

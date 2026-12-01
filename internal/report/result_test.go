@@ -628,19 +628,23 @@ func TestOpenRefusesWhatIsNotOurs(t *testing.T) {
 		setup func(t *testing.T, out, elsewhere string)
 	}{
 		{"evidence is a link", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			if err := os.Symlink(elsewhere, filepath.Join(out, "evidence")); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"evidence is a file", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			write(t, filepath.Join(out, "evidence"), "x")
 		}},
 		{"result.json is an empty folder", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			if err := os.Mkdir(filepath.Join(out, "result.json"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"result.json is a folder", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			write(t, filepath.Join(out, "result.json", "inside"), "x")
 		}},
 	}
@@ -817,15 +821,22 @@ func TestEvidenceRefusesALinkOut(t *testing.T) {
 		link func(t *testing.T, evidence, outside string) string // returns the link's target text
 		use  string
 	}{
-		{"absolute link", func(t *testing.T, evidence, outside string) string { return outside }, "link/x"},
+		{"absolute link", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
+			return outside
+		}, "link/x"},
 		{"relative link", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
 			rel, err := filepath.Rel(evidence, outside)
 			if err != nil {
 				t.Fatal(err)
 			}
 			return rel
 		}, "link/x"},
-		{"link in a folder part", func(t *testing.T, evidence, outside string) string { return outside }, "link/new/deeper/x"},
+		{"link in a folder part", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
+			return outside
+		}, "link/new/deeper/x"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w, err := Open(t.TempDir(), noEnv)

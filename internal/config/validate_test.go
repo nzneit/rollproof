@@ -295,6 +295,7 @@ func mkdir(t *testing.T, path string) {
 
 // archiveConfig is base with one image entry whose archive is the file S3CRET-VALUE.tar.
 func archiveConfig(t *testing.T) string {
+	t.Helper()
 	return variant(t, base, "deploy:\n", "images:\n  orders:\n    archive: S3CRET-VALUE.tar\ndeploy:\n")
 }
 
@@ -305,21 +306,34 @@ func TestArchiveThatIsNotAnImage(t *testing.T) {
 		name string
 		make func(t *testing.T, path string)
 	}{
-		{"a folder", func(t *testing.T, p string) { mkdir(t, p) }},
+		{"a folder", func(t *testing.T, p string) {
+			t.Helper()
+			mkdir(t, p)
+		}},
 		{"a FIFO", func(t *testing.T, p string) {
+			t.Helper()
 			if err := syscall.Mkfifo(p, 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"an empty file", func(t *testing.T, p string) { writeFile(t, p, "") }},
-		{"not a tar", func(t *testing.T, p string) { writeFile(t, p, "not a tar S3CRET-VALUE\n") }},
+		{"an empty file", func(t *testing.T, p string) {
+			t.Helper()
+			writeFile(t, p, "")
+		}},
+		{"not a tar", func(t *testing.T, p string) {
+			t.Helper()
+			writeFile(t, p, "not a tar S3CRET-VALUE\n")
+		}},
 		{"an OCI layout with no manifest.json", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"oci-layout": `{"imageLayoutVersion":"1.0.0"}`, "index.json": `{"schemaVersion":2,"manifests":[]}`})
 		}},
 		{"a manifest.json that lists no image", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"manifest.json": "[]"})
 		}},
 		{"a manifest.json whose config is not in the tar", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"manifest.json": `[{"Config":"blobs/sha256/absent","RepoTags":[],"Layers":[]}]`})
 		}},
 	} {

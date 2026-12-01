@@ -236,6 +236,7 @@ func TestTheRunCommandsLinesComeFirstAndLast(t *testing.T) {
 		check func(t *testing.T, stdout, stderr string)
 	}{
 		{"a flag it does not know", []string{"run", "--nope"}, func(t *testing.T, stdout, stderr string) {
+			t.Helper()
 			if want := stop + "\n" + resume + "\n"; stdout != want {
 				t.Errorf("stdout is %q, want %q", stdout, want)
 			}
@@ -248,6 +249,7 @@ func TestTheRunCommandsLinesComeFirstAndLast(t *testing.T) {
 			}
 		}},
 		{"an argument that is no flag", []string{"run", "-f", "rollproof.yaml", "extra"}, func(t *testing.T, stdout, stderr string) {
+			t.Helper()
 			if want := stop + "\n" + resume + "\n"; stdout != want {
 				t.Errorf("stdout is %q, want %q", stdout, want)
 			}
@@ -259,6 +261,7 @@ func TestTheRunCommandsLinesComeFirstAndLast(t *testing.T) {
 			}
 		}},
 		{"a rejected configuration", []string{"run", "-f", "does-not-exist.yaml", "--out", out}, func(t *testing.T, stdout, stderr string) {
+			t.Helper()
 			lines := splitLines(stdout)
 			n := len(lines)
 			if n < 4 || lines[0] != stop || lines[1] != "rollproof: NOT VERIFIED" || lines[n-1] != resume || lines[n-2] != "results: "+out {
@@ -270,6 +273,7 @@ func TestTheRunCommandsLinesComeFirstAndLast(t *testing.T) {
 			}
 		}},
 		{"a results folder that cannot be opened", []string{"run", "-f", "does-not-exist.yaml", "--out", file}, func(t *testing.T, stdout, stderr string) {
+			t.Helper()
 			if want := stop + "\n" + resume + "\n"; stdout != want {
 				t.Errorf("stdout is %q, want %q", stdout, want)
 			}

@@ -2864,6 +2864,7 @@ func installWindowJudgedLate(t *testing.T, failedCheck bool) {
 // restartWorld is a world whose deployer gives a restart alone, as a Helm driver with no previous
 // release does, and whose restart replaces both pods of deployment/orders.
 func restartWorld(t *testing.T) *world {
+	t.Helper()
 	w := newWorld(t)
 	w.deployer.transitions = []verdict.WindowName{verdict.Restart}
 	w.watcher.restart = watch.Restart{Accepted: true}
@@ -3564,6 +3565,7 @@ func TestTheOutputsAtBothMoments(t *testing.T) {
 // final result.json that cannot be written among them (section 8).
 func TestWhatVerdictSaysAfterEachEnding(t *testing.T) {
 	removeOut := func(t *testing.T, w *world) {
+		t.Helper()
 		w.hooks["end-commands"] = func() {
 			if err := os.RemoveAll(w.out); err != nil {
 				t.Error(err)
@@ -3586,21 +3588,27 @@ func TestWhatVerdictSaysAfterEachEnding(t *testing.T) {
 		refused  bool
 	}{
 		{
-			"a pass", func(t *testing.T, w *world, cancel context.CancelFunc) {},
+			"a pass", func(t *testing.T, w *world, cancel context.CancelFunc) {
+				t.Helper()
+			},
 			0,
 			[]string{"not-verified", "pass"},
 			true, false,
 		},
 		{"a fail", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.probe.events = append(w.probe.events, failureAt(20*time.Second, 20*time.Second))
 		}, 1, []string{"not-verified", "fail"}, true, false},
 		{"not verified", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.probe.events = append(w.probe.events, failureAt(5*time.Second, 5*time.Second))
 		}, 2, []string{"not-verified", "not-verified"}, true, false},
 		{"a rejected configuration", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.loadErr = verdict.Condition{Code: verdict.ConfigRejected, Text: "version: must be 1"}
 		}, 2, []string{"not-verified", "not-verified"}, true, false},
 		{"a signal during the deploy", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.deployer.results["deploy"] = deploy.Result{Ending: deploy.StoppedBySignal, ExitCode: -1}
 			w.hooks["transition-deploy"] = func() {
 				w.clock.Advance(5 * time.Second)
@@ -3608,23 +3616,29 @@ func TestWhatVerdictSaysAfterEachEnding(t *testing.T) {
 			}
 		}, 2, []string{"not-verified", "not-verified"}, true, false},
 		{"a signal after the deploy failed", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			signalAfterDeployFailed(w, cancel)
 		}, 1, []string{"not-verified", "fail"}, true, false},
 		{"a refused final write after a fail", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.probe.events = append(w.probe.events, failureAt(20*time.Second, 20*time.Second))
 			removeOut(t, w)
 		}, 1, []string{"not-verified", "fail"}, false, true},
 		{"a refused final write, no fail", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			removeOut(t, w)
 		}, 2, []string{"not-verified", "not-verified"}, false, true},
 		{"a signal and a refused final write after a fail", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			signalAfterDeployFailed(w, cancel)
 			removeOut(t, w)
 		}, 1, []string{"not-verified", "fail"}, false, true},
 		{"a failure of the tool", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.hooks["deployer"] = func() { panic("the deployer broke") }
 		}, 2, []string{"not-verified", "not-verified"}, true, false},
 		{"a results folder that cannot be opened", func(t *testing.T, w *world, cancel context.CancelFunc) {
+			t.Helper()
 			w.out = filepath.Join(t.TempDir(), "a-file")
 			if err := os.WriteFile(w.out, []byte("x"), 0o600); err != nil {
 				t.Fatal(err)

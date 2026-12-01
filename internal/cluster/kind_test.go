@@ -159,6 +159,7 @@ type blocker struct {
 // newBlocker returns a blocker whose release comes in a t.Cleanup. Called after replaceKindSeams,
 // that release runs before the seams are restored.
 func newBlocker(t *testing.T) *blocker {
+	t.Helper()
 	b := &blocker{entered: make(chan struct{}), release: make(chan struct{})}
 	t.Cleanup(func() { close(b.release) })
 	return b
@@ -199,6 +200,7 @@ func cancelWhenEntered(t *testing.T, b *blocker, f func(ctx context.Context) err
 func TestASignalDuringEachCallIntoKind(t *testing.T) {
 	const name = "rollproof-test-unit"
 	spec := func(t *testing.T) Spec {
+		t.Helper()
 		return Spec{
 			Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
 			Timeout: time.Minute,
@@ -295,6 +297,7 @@ func TestASignalDuringEachCallIntoKind(t *testing.T) {
 	// evidence is written into a folder of its own; it returns that folder and a count of the calls
 	// of containerLogs.
 	logsRow := func(t *testing.T, s *Spec) (evDir string, containers *atomic.Int32) {
+		t.Helper()
 		evDir = t.TempDir()
 		s.Evidence = evidenceDir(evDir)
 		kindCreate = func(*kindcluster.Provider, string, ...kindcluster.CreateOption) error {

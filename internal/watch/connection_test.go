@@ -156,6 +156,7 @@ func waitFor(t *testing.T, n *atomic.Int32, want int32, what string) {
 // follow runs a deploy from began, with a command that has not exited, until
 // the test ends, and waits for it to return.
 func follow(t *testing.T, w *Watcher, began time.Time) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	res := make(chan Transition, 1)
 	go func() { res <- w.Transition(ctx, verdict.Deploy, began, make(chan struct{})) }()

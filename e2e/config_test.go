@@ -417,6 +417,7 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 		check func(t *testing.T, text string, cfg *config.Config)
 	}{
 		{"both releases", fixture{}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Deploy.Helm == nil || cfg.Deploy.Helm.Previous == nil {
 				t.Errorf("no previous release")
 			}
@@ -431,11 +432,13 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			}
 		}},
 		{"no previous", fixture{noPrevious: true}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Deploy.Helm == nil || cfg.Deploy.Helm.Previous != nil || cfg.Deploy.Helm.Candidate == nil {
 				t.Errorf("deploy.helm %+v, want a candidate and no previous", cfg.Deploy.Helm)
 			}
 		}},
 		{"candidate runs previous", fixture{candidateRunsPrevious: true}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if n := strings.Count(text, `"${images.previous.digest}"`); n != 2 {
 				t.Errorf("the text names the previous digest %d times, want 2:\n%s", n, text)
 			}
@@ -444,16 +447,19 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			}
 		}},
 		{"node image", fixture{nodeImage: nodeImage}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Cluster.NodeImage != nodeImage {
 				t.Errorf("cluster.node-image %q", cfg.Cluster.NodeImage)
 			}
 		}},
 		{"setup", fixture{setup: setup}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if diff := cmp.Diff(setup, cfg.Setup); diff != "" {
 				t.Errorf("setup (-want +got):\n%s", diff)
 			}
 		}},
 		{"three commands", fixture{commands: []string{"install", "deploy", "rollback"}}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Deploy.Helm != nil || cfg.Deploy.Commands == nil {
 				t.Fatalf("deploy %+v, want commands and no helm", cfg.Deploy)
 			}
@@ -472,6 +478,7 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			}
 		}},
 		{"two commands", fixture{commands: []string{"install", "deploy"}}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Deploy.Commands == nil || cfg.Deploy.Commands.Rollback != nil {
 				t.Errorf("deploy.commands %+v, want no rollback", cfg.Deploy.Commands)
 			}
@@ -480,6 +487,7 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			"fixture probe",
 			fixture{custom: &customProbe{image: "probe", env: map[string]string{"VERSION": "candidate", "ON_VERSION": "silent"}}},
 			func(t *testing.T, text string, cfg *config.Config) {
+				t.Helper()
 				if cfg.Probe.HTTP != nil || cfg.Probe.Custom == nil {
 					t.Fatalf("probe %+v, want a custom probe only", cfg.Probe)
 				}
@@ -502,6 +510,7 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			"TCP loop",
 			fixture{custom: &customProbe{image: "busybox", command: []string{"sh", "-c", tcpLoop}}},
 			func(t *testing.T, text string, cfg *config.Config) {
+				t.Helper()
 				if cfg.Probe.Custom == nil {
 					t.Fatalf("probe %+v, want a custom probe", cfg.Probe)
 				}
@@ -517,11 +526,13 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			},
 		},
 		{"limits", fixture{limits: map[string]string{"settle": "30s", "timeout": "90s"}}, func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if cfg.Limits.Settle != 30*time.Second || cfg.Limits.Timeout != 90*time.Second {
 				t.Errorf("limits %+v, want settle 30s and timeout 90s", cfg.Limits)
 			}
 		}},
 		{"through the mirror", throughTheMirror(mirrorIn), func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			want := []config.Registry{
 				{Host: "docker.io", Username: jobUser, Password: "pw", CA: mirrorIn.ca, Mirror: mirrorHost + "/docker-io"},
 				{Host: realHost, Username: jobUser, Password: "pw", CA: mirrorIn.ca, Mirror: mirrorHost + "/real"},
@@ -534,6 +545,7 @@ func TestConfigOfEachShapeLoads(t *testing.T) {
 			}
 		}},
 		{"the mirror replaces its host", mirrorReplacesItsHost(mirrorIn), func(t *testing.T, text string, cfg *config.Config) {
+			t.Helper()
 			if len(cfg.Images) != 0 {
 				t.Errorf("images holds %d entries, want none: %v", len(cfg.Images), cfg.Images)
 			}

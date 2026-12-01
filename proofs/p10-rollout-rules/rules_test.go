@@ -82,17 +82,22 @@ func TestRolloutRules(t *testing.T) {
 		assert func(t *testing.T, done bool, err error)
 	}
 	doneTrue := func(t *testing.T, done bool, err error) {
+		t.Helper()
 		if !done || err != nil {
 			t.Errorf("want done true and no error, got done %v, error %v", done, err)
 		}
 	}
 	doneFalse := func(t *testing.T, done bool, err error) {
+		t.Helper()
 		if done {
 			t.Errorf("want done false, got true (error %v)", err)
 		}
 	}
-	logOnly := func(t *testing.T, done bool, err error) {}
+	logOnly := func(t *testing.T, done bool, err error) {
+		t.Helper()
+	}
 	wantErr := func(t *testing.T, done bool, err error) {
+		t.Helper()
 		if err == nil {
 			t.Errorf("want an error, got none (done %v)", done)
 		}

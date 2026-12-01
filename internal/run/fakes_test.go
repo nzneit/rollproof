@@ -621,6 +621,7 @@ func (p *fakeProbe) Stop(ctx context.Context) (probe.Facts, error) {
 // begins; the deploy and the rollback each replace both pods of
 // deployment/orders, finish 15 s after they begin, and end 30 s after.
 func newWorld(t *testing.T) *world {
+	t.Helper()
 	w := &world{
 		t: t, clock: &fakeClock{now: t0.Add(-15 * time.Second)}, calls: &callLog{}, hooks: map[string]func(){},
 		out: t.TempDir(), cfg: testConfig(t),

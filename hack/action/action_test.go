@@ -493,16 +493,22 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		beforeStop bool
 	}{
 		{
-			name:   "not Linux",
-			change: func(t *testing.T, r *scriptRun) { r.command("uname", "printf '%s\\n' Darwin\n") },
+			name: "not Linux",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("uname", "printf '%s\\n' Darwin\n")
+			},
 			text: func(*scriptRun) string {
 				return "rollproof: the runner is not Linux; the action runs only on Linux"
 			},
 			exact: true, beforeStop: true,
 		},
 		{
-			name:   "a uname that fails",
-			change: func(t *testing.T, r *scriptRun) { r.command("uname", "exit 1\n") },
+			name: "a uname that fails",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("uname", "exit 1\n")
+			},
 			text: func(*scriptRun) string {
 				return "rollproof: uname -s failed, so the runner's system is not known; the action runs only on Linux"
 			},
@@ -511,6 +517,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "no engine",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				if err := os.Remove(filepath.Join(r.path, "docker")); err != nil {
 					t.Fatal(err)
 				}
@@ -522,6 +529,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "no image",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["ROLLPROOF_ACTION_IMAGE"] = ""
 				r.env["ROLLPROOF_ACTION_REPOSITORY"] = ""
 				r.env["ROLLPROOF_ACTION_DIGEST"] = ""
@@ -534,6 +542,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "no digest",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["ROLLPROOF_ACTION_IMAGE"] = "r.example/rollproof"
 				r.env["ROLLPROOF_ACTION_DIGEST"] = ""
 			},
@@ -544,19 +553,24 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "a pull that fails",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.engine("docker", engineBehaviour{banner: dockerBanner, pull: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
 			},
 			text: func(*scriptRun) string { return "rollproof: docker could not pull " + ref },
 		},
 		{
-			name:    "no folder for the binary",
-			change:  func(t *testing.T, r *scriptRun) { r.command("mktemp", "exit 1\n") },
+			name: "no folder for the binary",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("mktemp", "exit 1\n")
+			},
 			text:    func(r *scriptRun) string { return "rollproof: no folder for the binary under " + r.temp },
 			logEnds: "docker pull " + ref,
 		},
 		{
 			name: "a create that fails",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.engine("docker", engineBehaviour{banner: dockerBanner, create: 125, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: docker could not create a container from " + ref },
@@ -565,6 +579,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "an export that fails",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.engine("docker", engineBehaviour{banner: dockerBanner, export: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
@@ -573,6 +588,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "an image without the binary",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "other", 0o755, fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
@@ -581,6 +597,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "a workspace that cannot be entered",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["GITHUB_WORKSPACE"] = filepath.Join(r.root, "no-such-workspace")
 			},
 			text: func(r *scriptRun) string {
@@ -596,6 +613,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		{
 			name: "a binary that cannot start",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				content := append([]byte("\x7fELF\x02\x01\x01"), make([]byte, 57)...)
 				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", 0o755, content)})
 			},

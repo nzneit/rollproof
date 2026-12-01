@@ -613,6 +613,7 @@ func checkClusterKept(t *testing.T, f fixture) {
 // removeKeptCluster removes, with their volumes, every container whose name begins
 // rollproof-e2e-, and then the run folder of the cluster rollproof-e2e. It removes nothing else.
 func removeKeptCluster(t *testing.T) {
+	t.Helper()
 	out, err := exec.Command(engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
 	if err != nil {
 		t.Errorf("%s ps -a: %v\n%s", engine, err, out)
@@ -637,6 +638,7 @@ func removeKeptCluster(t *testing.T) {
 // evidence. It is not rollproof-e2e, because that is the run folder of the
 // cluster rollproof-e2e, which the tool removes when it starts.
 func outDir(t *testing.T) string {
+	t.Helper()
 	return filepath.Join(os.TempDir(), "rollproof-e2e-results", strings.ReplaceAll(t.Name(), "/", "-"))
 }
 

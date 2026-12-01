@@ -312,6 +312,7 @@ func TestCreateFailureTexts(t *testing.T) {
 		{
 			name: "two removals of leftovers fail",
 			setup: func(t *testing.T, runDir string) {
+				t.Helper()
 				if err := os.MkdirAll(filepath.Join(runDir, "kubeconfig.lock", "x"), 0o700); err != nil {
 					t.Fatal(err)
 				}

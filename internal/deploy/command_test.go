@@ -64,6 +64,7 @@ func (h harness) read(t *testing.T, name string) string {
 
 // setKillAfter shortens the wait between SIGTERM and SIGKILL for one test.
 func setKillAfter(t *testing.T, d time.Duration) {
+	t.Helper()
 	old := killAfter
 	killAfter = d
 	t.Cleanup(func() { killAfter = old })
@@ -71,6 +72,7 @@ func setKillAfter(t *testing.T, d time.Duration) {
 
 // setWaitDelay shortens how long Run waits for the output to close after the child exited.
 func setWaitDelay(t *testing.T, d time.Duration) {
+	t.Helper()
 	old := waitDelay
 	waitDelay = d
 	t.Cleanup(func() { waitDelay = old })
