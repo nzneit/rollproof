@@ -184,7 +184,9 @@ func (l *Lab) up(ctx context.Context, cfg *v1alpha4.Cluster) error {
 	if err != nil {
 		return err
 	}
-	var info struct{ SecurityOptions []string }
+	var info struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err := json.Unmarshal([]byte(out), &info); err != nil {
 		return fmt.Errorf("lab: reading %s info: %w", l.engine, err)
 	}
@@ -362,8 +364,10 @@ func (l *Lab) Container(ctx context.Context, name string, args ...string) (Conta
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil {
 		return Container{}, fmt.Errorf("lab: reading %s inspect %s: %w\n%s", l.engine, full, err, out)

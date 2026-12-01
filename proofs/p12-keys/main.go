@@ -219,7 +219,9 @@ func isRootless(ctx context.Context, engine string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%s info --format {{json .}}: %w", engine, err)
 	}
-	var engineInfo struct{ SecurityOptions []string }
+	var engineInfo struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err := json.Unmarshal(out, &engineInfo); err != nil {
 		return false, fmt.Errorf("reading %s info: %w", engine, err)
 	}

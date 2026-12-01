@@ -179,7 +179,9 @@ func run() int {
 
 	// Action 6: facts and the plan's versions.
 	out, err := exec.CommandContext(ctx, engine, "info", "--format", "{{json .}}").Output()
-	var engineInfo struct{ SecurityOptions []string }
+	var engineInfo struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err == nil {
 		err = json.Unmarshal(out, &engineInfo)
 	}
@@ -201,8 +203,10 @@ func run() int {
 		c.fail("defaults.Image is %q, want kindest/node:v1.37.0@sha256:…", defaults.Image)
 	}
 	var containers []struct {
-		Image  string
-		Config struct{ Image string }
+		Image  string `json:"Image"`
+		Config struct {
+			Image string `json:"Image"`
+		} `json:"Config"`
 	}
 	if err := json.Unmarshal(inspected, &containers); err != nil {
 		info("the image of %s could not be read from %s inspect: %v", controlPlane, engine, err)

@@ -98,8 +98,10 @@ func (e Engine) address(ctx context.Context, container, network string) (string,
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil {
 		return "", fmt.Errorf("%s inspect %s: %w", e.Binary, container, err)

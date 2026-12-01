@@ -426,7 +426,7 @@ func TestResolveFillsEveryPath(t *testing.T) {
 			if d := cmp.Diff(tc.want, tc.get(c)); d != "" {
 				t.Errorf("(-want +got):\n%s", d)
 			}
-			raw, err := json.Marshal(c)
+			raw, err := json.Marshal(c) //nolint:musttag // the test encodes the configuration only to search its text for a form left behind; no key is read
 			if err != nil {
 				t.Fatal(err)
 			}

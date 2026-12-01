@@ -67,7 +67,9 @@ func tags(t *testing.T, push, repository string) []string {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var body struct{ Tags []string }
+	var body struct {
+		Tags []string `json:"Tags"`
+	}
 	if resp.StatusCode == http.StatusOK {
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			t.Fatal(err)

@@ -261,9 +261,13 @@ func address(ctx context.Context, container string) (string, error) {
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
-		Config struct{ Env []string }
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
+		Config struct {
+			Env []string `json:"Env"`
+		} `json:"Config"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil || len(inspected) != 1 {
 		return "", fmt.Errorf("reading nerdctl inspect %s: %v", container, err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>

@@ -118,7 +118,7 @@ func pickEngine(ctx context.Context) string {
 // is true (the form of Podman). An error when the text is not JSON.
 func rootlessFromInfo(info []byte) (bool, error) {
 	var v struct {
-		SecurityOptions []string
+		SecurityOptions []string `json:"SecurityOptions"`
 		Host            struct {
 			Security struct {
 				Rootless bool `json:"rootless"`

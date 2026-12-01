@@ -1731,7 +1731,11 @@ func (p *proof) engineSubnets() (v4, v6 []string, err error) {
 		return nil, nil, fmt.Errorf("%s network inspect kind: %w", p.l.Engine(), err)
 	}
 	var nets []struct {
-		IPAM struct{ Config []struct{ Subnet string } }
+		IPAM struct {
+			Config []struct {
+				Subnet string `json:"Subnet"`
+			} `json:"Config"`
+		} `json:"IPAM"`
 	}
 	if err := json.Unmarshal(out, &nets); err != nil || len(nets) != 1 {
 		return nil, nil, fmt.Errorf("reading %s network inspect kind: %v\n%s", p.l.Engine(), err, out) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>

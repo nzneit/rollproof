@@ -343,7 +343,10 @@ func (p *proof) inspect(ref string) (tags, digests []string, err error) {
 		return nil, nil, fmt.Errorf("crictl inspecti %s printed no JSON object:\n%s", ref, out)
 	}
 	var v struct {
-		Status struct{ RepoTags, RepoDigests []string } `json:"status"`
+		Status struct {
+			RepoTags    []string `json:"RepoTags"`
+			RepoDigests []string `json:"RepoDigests"`
+		} `json:"status"`
 	}
 	if err := json.NewDecoder(strings.NewReader(out[i:])).Decode(&v); err != nil {
 		return nil, nil, fmt.Errorf("reading crictl inspecti %s: %w\n%s", ref, err, out)
