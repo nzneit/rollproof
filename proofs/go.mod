@@ -7,7 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/google/go-containerregistry v0.22.1
 	k8s.io/api v0.37.2
-	k8s.io/apimachinery v0.37.2
+	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.2
 	k8s.io/kubectl v0.37.2
 	sigs.k8s.io/kind v0.33.0
