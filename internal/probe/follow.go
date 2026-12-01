@@ -140,7 +140,6 @@ func (f *follower) run(ctx context.Context) (ended time.Time) {
 			}
 			continue
 		}
-		reopen = false
 		s := &stream{skipping: since != nil}
 		piece, err := f.follow(ctx, rc, s)
 		ended = f.now()

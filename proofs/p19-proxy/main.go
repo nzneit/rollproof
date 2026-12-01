@@ -389,8 +389,13 @@ func prove(ctx context.Context, c *checks, done map[string]bool, root, work stri
 		}
 	}
 	src := filepath.Join(work, "proxy-src")
-	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(fwdProxyGoMod), 0o644); err == nil {
-		err = os.WriteFile(filepath.Join(src, "main.go"), []byte(fwdProxyGo), 0o644)
+	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(fwdProxyGoMod), 0o644); err != nil {
+		c.fail("the proxy's go.mod: %v", err)
+		return
+	}
+	if err := os.WriteFile(filepath.Join(src, "main.go"), []byte(fwdProxyGo), 0o644); err != nil {
+		c.fail("the proxy's main.go: %v", err)
+		return
 	}
 	if err := goBuild(ctx, src, "-ldflags", "-s -w", "-o", filepath.Join(work, "proxy", "fwdproxy"), "."); err != nil {
 		c.fail("building the proxy: %v", err)
