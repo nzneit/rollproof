@@ -273,7 +273,7 @@ func saveArchives(ctx context.Context) string {
 
 // transitionResult is one entry of result.json's transitions, as far as the
 // fixtures read it.
-type transitionResult struct {
+type transitionResult struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Name      string `json:"name"`
 	Workloads []struct {
 		Workload       string `json:"workload"`
@@ -684,7 +684,7 @@ func checkGitHubFiles(t *testing.T, out, word, value string) (summary string) { 
 }
 
 // readTransitions reads the key transitions of out/result.json.
-func readTransitions(t *testing.T, out string) []transitionResult {
+func readTransitions(t *testing.T, out string) []transitionResult { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(out, "result.json"))
 	if err != nil {
@@ -744,7 +744,7 @@ func readInstall(t *testing.T, out string) installResult {
 }
 
 // record is out/result.json as the step 4 rows read it.
-type record struct {
+type record struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Driver      string             `json:"driver"`
 	Name        string             `json:"name"`
 	Reasons     []recordReason     `json:"reasons"`
@@ -770,7 +770,7 @@ type record struct {
 }
 
 // recordReason is one entry of result.json's reasons, as the step 4 rows read it.
-type recordReason struct {
+type recordReason struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Code   string   `json:"code"`
 	Window string   `json:"window"`
 	Text   string   `json:"text"`
@@ -778,7 +778,7 @@ type recordReason struct {
 }
 
 // recordWindow is one entry of result.json's windows, as the step 4 rows read it.
-type recordWindow struct {
+type recordWindow struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Name              string     `json:"name"`
 	Start             *time.Time `json:"start"`
 	End               *time.Time `json:"end"`
@@ -789,7 +789,7 @@ type recordWindow struct {
 }
 
 // recordInstall is result.json's install, as the step 4 rows read it.
-type recordInstall struct {
+type recordInstall struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Ready             time.Time  `json:"ready"`
 	FirstObservation  *time.Time `json:"first_observation"`
 	Settled           *time.Time `json:"settled"`
@@ -800,7 +800,7 @@ type recordInstall struct {
 }
 
 // recordTransition is one entry of result.json's transitions, as the step 4 rows read it.
-type recordTransition struct {
+type recordTransition struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Name              string           `json:"name"`
 	Command           json.RawMessage  `json:"command"`
 	Restart           *string          `json:"restart"`
@@ -809,7 +809,7 @@ type recordTransition struct {
 }
 
 // recordWorkload is one workload of a transition in result.json, as the step 4 rows read it.
-type recordWorkload struct {
+type recordWorkload struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	Workload     string `json:"workload"`
 	PodsReplaced int    `json:"pods_replaced"`
 	PodsCreated  int    `json:"pods_created"`
@@ -818,7 +818,7 @@ type recordWorkload struct {
 
 // readRecord reads out/result.json as the step 4 rows read it, and fails the test when the
 // file cannot be read or decoded.
-func readRecord(t *testing.T, out string) record {
+func readRecord(t *testing.T, out string) record { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(out, "result.json"))
 	if err != nil {
@@ -832,7 +832,7 @@ func readRecord(t *testing.T, out string) record {
 }
 
 // window returns the record's window name, and fails the test when it has none.
-func (r record) window(t *testing.T, name string) recordWindow {
+func (r record) window(t *testing.T, name string) recordWindow { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	for _, w := range r.Windows {
 		if w.Name == name {
@@ -844,7 +844,7 @@ func (r record) window(t *testing.T, name string) recordWindow {
 }
 
 // transition returns the record's transition name, and fails the test when it has none.
-func (r record) transition(t *testing.T, name string) recordTransition {
+func (r record) transition(t *testing.T, name string) recordTransition { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	for _, tr := range r.Transitions {
 		if tr.Name == name {
@@ -857,7 +857,7 @@ func (r record) transition(t *testing.T, name string) recordTransition {
 
 // workload returns the workload of the record's transition, and fails the test when either is
 // missing.
-func (r record) workload(t *testing.T, transition, workload string) recordWorkload {
+func (r record) workload(t *testing.T, transition, workload string) recordWorkload { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	for _, w := range r.transition(t, transition).Workloads {
 		if w.Workload == workload {
@@ -870,7 +870,7 @@ func (r record) workload(t *testing.T, transition, workload string) recordWorklo
 
 // readConsole returns the console text of the test's last run: the tool's standard output alone,
 // which runFixture keeps in the results folder as console.txt.
-func readConsole(t *testing.T) string {
+func readConsole(t *testing.T) string { //nolint:unused // used by the e2e tests, which build only under the e2e tag
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(outDir(t), "console.txt"))
 	if err != nil {

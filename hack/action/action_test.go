@@ -257,7 +257,7 @@ var ref = "127.0.0.1:5000/rollproof@sha256:" + strings.Repeat("a", 64)
 var scriptStopLine = regexp.MustCompile(`^::stop-commands::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // toolStopLine is the line by which the tool stops them: 26 characters of crypto/rand.Text.
-var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`)
+var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`) //nolint:unused // read by action_cluster_test.go, which builds only under the cluster tag
 
 // startingRun is a run in which the script starts the fake tool: a fake docker whose export gives
 // toolTar("rollproof", fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
