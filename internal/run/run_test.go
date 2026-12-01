@@ -214,12 +214,20 @@ func TestEachBeforeFailure(t *testing.T) {
 		{"store", func(w *world) {
 			w.cluster.storeErr = verdict.Condition{Code: verdict.ClusterFailed, Text: "node rollproof-x-worker could not pull rollproof.test/orders"}
 		}, "cluster-failed", []string{"load", "check", "create", "store", "end-commands", "delete"}},
+		// The command's Deployer returns no error today; the run places one as it places any step's.
+		{"deployer", func(w *world) {
+			w.cluster.deployerErr = verdict.Condition{Code: verdict.ClusterFailed, Text: "the command runner could not be made"}
+		}, "cluster-failed", []string{"load", "check", "create", "store", "deployer", "end-commands", "delete"}},
 		{"fetch", func(w *world) {
 			w.deployer.fetchErr = verdict.Condition{Code: verdict.ChartFetchFailed, Text: "the previous release's chart could not be fetched"}
 		}, "chart-fetch-failed", []string{"load", "check", "create", "store", "deployer", "fetch", "end-commands", "delete"}},
 		{"setup fails", func(w *world) {
 			w.cluster.setup = deploy.Result{Name: "setup", Ending: deploy.ExitedNonZero, ExitCode: 1}
 		}, "setup-failed", then("end-commands", "delete")},
+		// watch.Start's errors are plain, so the run reads one as its own fault.
+		{"watcher", func(w *world) {
+			w.cluster.watcherErr = errors.New("follow the deployments: the server could not find the requested resource")
+		}, "internal-error", then("watcher", "end-commands", "delete")},
 		{"target", func(w *world) {
 			w.cluster.targetErr = verdict.Condition{Code: verdict.TargetUnsupported, Text: "the Service orders/orders is headless"}
 		}, "target-unsupported", then("watcher", "install", "install-ready", "target", "end-commands", "watch-stop", "delete")},
@@ -331,6 +339,41 @@ func TestASignalWhileTheImagesAreStored(t *testing.T) {
 	}
 	if calls := w.calls.list(); slices.Contains(calls, "deployer") || slices.Contains(calls, "delete") {
 		t.Errorf("the run went on after the signal, or deleted the cluster: calls %q", calls)
+	}
+}
+
+// A signal while a step of the set-up runs, and the step then succeeds: the run ends with exit 2
+// and interrupted alone, before the next step, and the cluster stays for the next run.
+func TestASignalDuringEachSetUpStep(t *testing.T) {
+	for _, row := range []struct{ step, next string }{
+		{"load", "check"},
+		{"check", "create"},
+		{"create", "store"},
+		{"store", "deployer"},
+		{"deployer", "fetch"},
+		{"fetch", "setup"},
+		{"watcher", "install"},
+		{"target", "probe"},
+	} {
+		t.Run(row.step, func(t *testing.T) {
+			w := newWorld(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			w.hooks[row.step] = cancel
+			if code := w.run(ctx); code != 2 {
+				t.Fatalf("exit %d, want 2", code)
+			}
+			if diff := cmp.Diff([]string{"interrupted"}, w.result().codes()); diff != "" {
+				t.Errorf("reasons (-want +got):\n%s", diff)
+			}
+			calls := w.calls.list()
+			if !slices.Contains(calls, row.step) {
+				t.Errorf("%s was not called: calls %q", row.step, calls)
+			}
+			if slices.Contains(calls, row.next) || slices.Contains(calls, "delete") {
+				t.Errorf("the run went on to %s, or deleted the cluster, after the signal: calls %q", row.next, calls)
+			}
+		})
 	}
 }
 
