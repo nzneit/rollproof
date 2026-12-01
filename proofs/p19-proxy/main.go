@@ -266,7 +266,7 @@ func address(ctx context.Context, container string) (string, error) {
 		Config struct{ Env []string }
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil || len(inspected) != 1 {
-		return "", fmt.Errorf("reading nerdctl inspect %s: %v", container, err)
+		return "", fmt.Errorf("reading nerdctl inspect %s: %v", container, err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 	networks := inspected[0].NetworkSettings.Networks
 	n, ok := networks[network]

@@ -763,7 +763,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}

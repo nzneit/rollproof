@@ -52,7 +52,7 @@ func run(ctx context.Context, env func(string) string, out io.Writer, term <-cha
 	if v := env("FAIL_FIRST"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return fmt.Errorf("bad FAIL_FIRST=%q: %v", v, err)
+			return fmt.Errorf("bad FAIL_FIRST=%q: %w", v, err)
 		}
 		if d < 0 {
 			return fmt.Errorf("bad FAIL_FIRST=%q: a negative duration", v)

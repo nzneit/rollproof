@@ -537,7 +537,7 @@ func waitTLS(ctx context.Context, client *http.Client, url string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("GET %s did not answer 200 within 30 seconds: %v", url, err)
+			return fmt.Errorf("GET %s did not answer 200 within 30 seconds: %w", url, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
@@ -573,7 +573,7 @@ func removeVolume(ctx context.Context, engine string) (existed bool, err error) 
 	}
 	ls, err := exec.CommandContext(ctx, engine, "volume", "ls", "-q").Output()
 	if err != nil {
-		return false, fmt.Errorf("%s volume ls -q: %w (after %s volume rm -f %s: %v\n%s)", engine, err, engine, prefixedVolume, rmErr, out)
+		return false, fmt.Errorf("%s volume ls -q: %w (after %s volume rm -f %s: %w\n%s)", engine, err, engine, prefixedVolume, rmErr, out)
 	}
 	if slices.Contains(strings.Fields(string(ls)), prefixedVolume) {
 		return true, fmt.Errorf("%s volume rm -f %s: %w\n%s", engine, prefixedVolume, rmErr, out)

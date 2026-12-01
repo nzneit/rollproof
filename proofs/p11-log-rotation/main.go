@@ -289,7 +289,7 @@ func (p *proof) waitServiceAccount() error {
 		return getErr == nil
 	})
 	if err != nil && getErr != nil {
-		return fmt.Errorf("%w (last: %v)", err, getErr)
+		return fmt.Errorf("%w (last: %w)", err, getErr)
 	}
 	return err
 }
@@ -365,7 +365,7 @@ func (p *proof) startPod(args ...string) (*corev1.Pod, error) {
 		_, getErr = pods.Get(p.ctx, podName, metav1.GetOptions{})
 		return apierrors.IsNotFound(getErr)
 	}); err != nil {
-		return nil, fmt.Errorf("waiting until the pod %s that was left is gone: %w (last: %v)", podName, err, getErr)
+		return nil, fmt.Errorf("waiting until the pod %s that was left is gone: %w (last: %v)", podName, err, getErr) //nolint:errorlint // getErr can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 
 	pod := &corev1.Pod{

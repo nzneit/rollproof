@@ -1108,7 +1108,7 @@ func waitStatus(ctx context.Context, client *http.Client, url string, want int, 
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %v", url, want, err)
+			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %w", url, want, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
@@ -1126,7 +1126,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1734,7 +1734,7 @@ func (p *proof) engineSubnets() (v4, v6 []string, err error) {
 		IPAM struct{ Config []struct{ Subnet string } }
 	}
 	if err := json.Unmarshal(out, &nets); err != nil || len(nets) != 1 {
-		return nil, nil, fmt.Errorf("reading %s network inspect kind: %v\n%s", p.l.Engine(), err, out)
+		return nil, nil, fmt.Errorf("reading %s network inspect kind: %v\n%s", p.l.Engine(), err, out) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 	for _, c := range nets[0].IPAM.Config {
 		ip, _, err := net.ParseCIDR(c.Subnet)
@@ -1955,7 +1955,7 @@ func (p *proof) setKubeletKeys(entries []entry) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker's kubelet did not answer ok on its healthz within 2 minutes of its restart: %v", err)
+			return fmt.Errorf("the worker's kubelet did not answer ok on its healthz within 2 minutes of its restart: %v", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1968,7 +1968,7 @@ func (p *proof) setKubeletKeys(entries []entry) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker was not Ready within 2 minutes of the kubelet's restart (last: %v)", err)
+			return fmt.Errorf("the worker was not Ready within 2 minutes of the kubelet's restart (last: %v)", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -2151,7 +2151,7 @@ func (p *proof) caseG() {
 		return
 	}
 	if out, err := exec.CommandContext(p.ctx, p.l.Engine(), "stop", p.mproxy.Name).CombinedOutput(); err != nil {
-		p.c.verdict("g2", observed(fmt.Errorf("%s stop %s: %v\n%s", p.l.Engine(), p.mproxy.Name, err, out)))
+		p.c.verdict("g2", observed(fmt.Errorf("%s stop %s: %w\n%s", p.l.Engine(), p.mproxy.Name, err, out)))
 		p.c.verdict("g2t", observed(fmt.Errorf("M was not stopped")))
 		return
 	}

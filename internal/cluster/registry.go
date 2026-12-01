@@ -99,7 +99,7 @@ func waitForRegistry(ctx context.Context, url string, deadline time.Time) error 
 			if last == nil {
 				return fmt.Errorf("the registry did not answer GET %s before the deadline", url)
 			}
-			return fmt.Errorf("the registry did not answer GET %s with 200 in time; the last answer: %v", url, last)
+			return fmt.Errorf("the registry did not answer GET %s with 200 in time; the last answer: %w", url, last)
 		case <-tick.C:
 		}
 	}

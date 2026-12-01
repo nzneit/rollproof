@@ -27,7 +27,7 @@ import (
 func TestUntilDone(t *testing.T) {
 	t.Run("the call returns first", func(t *testing.T) {
 		want := errors.New("kind said no")
-		if err := untilDone(context.Background(), func() error { return want }); err != want {
+		if err := untilDone(context.Background(), func() error { return want }); !errors.Is(err, want) {
 			t.Errorf("untilDone = %v, want %v", err, want)
 		}
 	})
@@ -40,7 +40,7 @@ func TestUntilDone(t *testing.T) {
 			called = true
 			return nil
 		})
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		if called {
@@ -66,7 +66,7 @@ func TestUntilDone(t *testing.T) {
 			return nil
 		})
 		back := time.Now()
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		if took := back.Sub(<-cancelled); took >= time.Second {
@@ -105,7 +105,7 @@ func TestUntilDone(t *testing.T) {
 			<-release
 			panic("kind broke late")
 		})
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		close(release)
@@ -374,7 +374,7 @@ func TestASignalDuringEachCallIntoKind(t *testing.T) {
 			listed, err = writeNodeSettings(ctx, nil, name, nil, nil, "10.89.0.5:5000")
 			return err
 		})
-		if listed != nil || err != context.Canceled {
+		if listed != nil || !errors.Is(err, context.Canceled) {
 			t.Errorf("writeNodeSettings = %v, %v; want nil, %v", listed, err, context.Canceled)
 		}
 	}

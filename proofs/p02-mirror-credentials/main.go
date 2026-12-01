@@ -781,7 +781,7 @@ func waitStatus(ctx context.Context, client *http.Client, url string, want int) 
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %v", url, want, err)
+			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %w", url, want, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
@@ -920,7 +920,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1449,7 +1449,7 @@ func (p *proof) enableConfigAuth() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("crictl info did not succeed within 2 minutes of the restart: %v", err)
+			return fmt.Errorf("crictl info did not succeed within 2 minutes of the restart: %w", err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1462,7 +1462,7 @@ func (p *proof) enableConfigAuth() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker was not Ready within 2 minutes of the restart (last: %v)", err)
+			return fmt.Errorf("the worker was not Ready within 2 minutes of the restart (last: %v)", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}

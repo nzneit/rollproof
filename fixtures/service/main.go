@@ -43,7 +43,7 @@ func durEnv(env func(string) string, name string, def time.Duration) (time.Durat
 	}
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		return 0, fmt.Errorf("bad %s=%q: %v", name, v, err)
+		return 0, fmt.Errorf("bad %s=%q: %w", name, v, err)
 	}
 	return d, nil
 }

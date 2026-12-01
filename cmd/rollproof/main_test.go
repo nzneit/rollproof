@@ -353,7 +353,7 @@ func TestStoreFailedTakesTheLogs(t *testing.T) {
 				t.Errorf("the collection was called %d times, want %d", calls, tc.wantCalls)
 			}
 			if tc.wantErr != nil {
-				if got != tc.wantErr {
+				if got != tc.wantErr { //nolint:errorlint // the test checks that the error comes back unchanged, not wrapped; errors.Is would accept a wrap
 					t.Errorf("storeFailed = %v, want the error unchanged", got)
 				}
 				return

@@ -440,7 +440,7 @@ func waitForRegistry(ctx context.Context, push string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("lab: GET %s did not answer 200 within 30 seconds: %v", url, err)
+			return fmt.Errorf("lab: GET %s did not answer 200 within 30 seconds: %w", url, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
