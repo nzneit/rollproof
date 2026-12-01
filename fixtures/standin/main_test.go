@@ -4,14 +4,17 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -274,6 +277,98 @@ func TestCheck(t *testing.T) {
 	if err := check(context.Background(), "http://"+address+"/", 500*time.Millisecond); err == nil {
 		t.Error("check of a closed port = nil, want an error")
 	}
+}
+
+func TestLoads(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "fixture.tar")
+	got, err := loads([]string{"rollproof/fixture=" + archive, "library/orders=b=c.tar"})
+	if err != nil {
+		t.Fatalf("loads = %v, want nil", err)
+	}
+	want := []load{
+		{repository: "rollproof/fixture", archive: archive},
+		{repository: "library/orders", archive: "b=c.tar"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("loads = %+v, want %+v", got, want)
+	}
+
+	none, err := loads(nil)
+	if len(none) != 0 || err != nil {
+		t.Errorf("loads(nil) = %+v, %v, want no loads and nil", none, err)
+	}
+
+	for _, value := range []string{"fixture.tar", "=fixture.tar", "rollproof/fixture="} {
+		_, err := loads([]string{"a=b.tar", value})
+		want := `bad -load "` + value + `": want REPOSITORY=ARCHIVE`
+		if err == nil || err.Error() != want {
+			t.Errorf("loads with %q = %v, want %s", value, err, want)
+		}
+	}
+}
+
+func TestRunWithCheck(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	t.Setenv("STANDIN_PASSWORD", "")
+	if err := run(t.Context(), []string{"-check", srv.URL}); err != nil {
+		t.Errorf("run with -check of a TLS server that answers 401 = %v, want nil", err)
+	}
+}
+
+func TestRunRefusesBeforeServing(t *testing.T) {
+	t.Run("no password", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "")
+		err := run(t.Context(), []string{"-load", "x=y.tar"})
+		if want := "STANDIN_PASSWORD is empty"; err == nil || err.Error() != want {
+			t.Errorf("run = %v, want %s", err, want)
+		}
+	})
+
+	t.Run("a bad -load", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "p")
+		err := run(t.Context(), []string{"-load", "a=b.tar", "-load", "fixture.tar"})
+		if want := `bad -load "fixture.tar": want REPOSITORY=ARCHIVE`; err == nil || err.Error() != want {
+			t.Errorf("run = %v, want %s", err, want)
+		}
+	})
+
+	t.Run("a certificate that cannot be read", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "p")
+		dir := t.TempDir()
+		img, err := random.Image(256, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest, err := img.Digest()
+		if err != nil {
+			t.Fatal(err)
+		}
+		archive := filepath.Join(dir, "fixture.tar")
+		if err := tarball.WriteToFile(archive, name.MustParseReference("example.com/rollproof/fixture:latest"), img); err != nil {
+			t.Fatal(err)
+		}
+		certFile := filepath.Join(dir, "cert.pem")
+		keyFile := filepath.Join(dir, "key.pem")
+
+		var runErr error
+		out := captureStdout(t, func() error {
+			runErr = run(t.Context(), []string{
+				"-listen", "127.0.0.1:0", "-cert", certFile, "-key", keyFile,
+				"-load", "rollproof/fixture=" + archive,
+			})
+			return nil
+		})
+		// The archive was pushed before the certificate was read.
+		if want := "LOAD rollproof/fixture@" + digest.String() + "\n"; out != want {
+			t.Errorf("standard output = %q, want %q", out, want)
+		}
+		if !errors.Is(runErr, fs.ErrNotExist) || !strings.Contains(runErr.Error(), certFile) {
+			t.Errorf("run = %v, want an error that wraps fs.ErrNotExist and names %s", runErr, certFile)
+		}
+	})
 }
 
 // captureStdout runs fn with standard output replaced and returns what fn wrote, so that a test's
