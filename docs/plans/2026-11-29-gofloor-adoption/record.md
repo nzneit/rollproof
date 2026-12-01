@@ -113,6 +113,8 @@ After the five runs, one commit changed comments, two reasons of suppressions, t
 test's guard and one message, and the check of that tree read `Result: PASS`, exit 0, with the
 seeds 7743843671071285487 for the root module and 8876318535983577793 for `proofs`.
 
+The first hosted run: 2026-12-01T17:17:37Z to 2026-12-01T17:26:51Z, 0:09:14.
+
 Named gaps: none.
 
 Not verified by `crap`: the 354 functions under `proofs`, which `floor.json` exempts with the
@@ -326,8 +328,6 @@ Task 22's new code drops these five errors, each with its reason. They suppress 
 
 Here the table's `Suppressed` column stands for its 158 suppressions, which cover its 160 findings:
 158 and these 5 are the 163 that each of the five runs printed on `Suppressions in this repo`.
-
-The first hosted run: 2026-12-01T17:17:37Z to 2026-12-01T17:26:51Z, 0:09:14.
 
 ## Decision
 
