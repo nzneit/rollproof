@@ -48,29 +48,37 @@ var versions = []struct{ version, major string }{
 	{"4.3.2", "helm-4"},
 }
 
+// main runs run on the command line after the program's name, against
+// the release hosts, and exits 1 with the error that run returns.
 func main() {
-	dir := flag.String("dir", ".tools", "folder that receives the binaries")
-	printSums := flag.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
-	flag.Parse()
-	const base = "https://get.helm.sh"
-	const kubectlBase = "https://dl.k8s.io"
-	var err error
-	if *printSums {
-		err = printChecksums(base, kubectlBase)
-	} else {
-		err = fetch(base, checksums, *dir)
-		if err == nil && runtime.GOARCH == "amd64" {
-			err = fetchKubectl(kubectlBase, runtime.GOARCH, kubectlSum, *dir)
-		} else if err == nil {
-			// Exit 0 all the same: the Helm binaries stay usable on arm64, and the e2e suite stops
-			// at its own check for kubectl.
-			fmt.Printf("kubectl %s: skipped: it is fetched for linux/amd64 only, and the e2e suite needs it\n", kubectlVersion)
-		}
-	}
-	if err != nil {
+	if err := run(os.Args[1:], "https://get.helm.sh", "https://dl.k8s.io"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// run is the program for a test to call: it reads args, the command line
+// without the program's name, and fetches the binaries from base, Helm's
+// release host, and kubectlBase, kubectl's, or with -print-checksums prints
+// their checksums. A flag it cannot read exits 2 in the flag package, as
+// flag.Parse does.
+func run(args []string, base, kubectlBase string) error {
+	flags := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	dir := flags.String("dir", ".tools", "folder that receives the binaries")
+	printSums := flags.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
+	flags.Parse(args) //nolint:errcheck // with ExitOnError, Parse returns no error
+	if *printSums {
+		return printChecksums(base, kubectlBase)
+	}
+	err := fetch(base, checksums, *dir)
+	if err == nil && runtime.GOARCH == "amd64" {
+		err = fetchKubectl(kubectlBase, runtime.GOARCH, kubectlSum, *dir)
+	} else if err == nil {
+		// Exit 0 all the same: the Helm binaries stay usable on arm64, and the e2e suite stops
+		// at its own check for kubectl.
+		fmt.Printf("kubectl %s: skipped: it is fetched for linux/amd64 only, and the e2e suite needs it\n", kubectlVersion)
+	}
+	return err
 }
 
 // fetch puts each pinned Helm binary at dir/helm-M/helm. A binary whose record

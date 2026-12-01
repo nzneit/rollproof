@@ -6,12 +6,17 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -211,5 +216,207 @@ func TestFetchKubectlRefusesAnotherArchitecture(t *testing.T) {
 	}
 	if n := hits.Load(); n != 0 {
 		t.Errorf("fetchKubectl made %d requests, want none", n)
+	}
+}
+
+// sum returns the SHA-256 of s in hex.
+func sum(s string) string {
+	h := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(h[:])
+}
+
+// fileServer serves the text of each path of files, and 404 for any other path. It returns its
+// URL and a function that gives the paths it was asked for, in order.
+func fileServer(t *testing.T, files map[string]string) (string, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.Path)
+		mu.Unlock()
+		text, ok := files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(text)) //nolint:errcheck // a test's fake server; a failed write has no reader to tell
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(asked)
+	}
+}
+
+// stdoutOf runs fn with standard output replaced and returns what fn wrote to it.
+func stdoutOf(t *testing.T, fn func()) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []byte
+	var readErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { out, readErr = io.ReadAll(r) })
+	saved := os.Stdout
+	os.Stdout = w
+	fn()
+	os.Stdout = saved
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+// releaseFiles returns the files of both release hosts that -print-checksums reads: each Helm
+// archive of both architectures, whose text is its file name and a newline, with its .sha256sum,
+// and kubectl's linux/amd64 binary, whose text is "kubectl" and a newline, with its .sha256.
+func releaseFiles() map[string]string {
+	files := map[string]string{}
+	for _, version := range []string{"3.22.1", "4.3.2"} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			name := "helm-v" + version + "-linux-" + arch + ".tar.gz"
+			text := name + "\n"
+			files["/"+name] = text
+			files["/"+name+".sha256sum"] = sum(text) + "  " + name + "\n"
+		}
+	}
+	const kubectl = "/release/v1.37.0/bin/linux/amd64/kubectl"
+	files[kubectl] = "kubectl\n"
+	files[kubectl+".sha256"] = sum("kubectl\n")
+	return files
+}
+
+func TestRunPrintsTheChecksums(t *testing.T) {
+	base, _ := fileServer(t, releaseFiles())
+	dir := filepath.Join(t.TempDir(), "tools")
+	var err error
+	out := stdoutOf(t, func() { err = run([]string{"-dir", dir, "-print-checksums"}, base, base) })
+	if err != nil {
+		t.Fatalf("run = %v, want nil", err)
+	}
+	var lines []string
+	for _, version := range []string{"3.22.1", "4.3.2"} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			name := "helm-v" + version + "-linux-" + arch + ".tar.gz"
+			s := sum(name + "\n")
+			lines = append(lines, version+" "+arch+" "+s, "  published: "+s+"  "+name)
+		}
+	}
+	lines = append(lines, "kubectl 1.37.0 amd64 "+sum("kubectl\n"), "  published: "+sum("kubectl\n"))
+	if want := strings.Join(lines, "\n") + "\n"; out != want {
+		t.Errorf("standard output = %q, want %q", out, want)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat %s = %v, want that it does not exist", dir, err)
+	}
+}
+
+func TestPrintChecksumsStopsAtAMissingFile(t *testing.T) {
+	for _, c := range []struct {
+		name, missing string
+		printed       []string
+	}{
+		{"the published checksum of 4.3.2 amd64", "/helm-v4.3.2-linux-amd64.tar.gz.sha256sum", []string{"3.22.1 amd64", "3.22.1 arm64", "4.3.2 amd64"}},
+		{"kubectl's binary", "/release/v1.37.0/bin/linux/amd64/kubectl", []string{"3.22.1 amd64", "3.22.1 arm64", "4.3.2 amd64", "4.3.2 arm64"}},
+		{"kubectl's checksum", "/release/v1.37.0/bin/linux/amd64/kubectl.sha256", []string{"3.22.1 amd64", "3.22.1 arm64", "4.3.2 amd64", "4.3.2 arm64", "kubectl 1.37.0 amd64"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := releaseFiles()
+			delete(files, c.missing)
+			base, _ := fileServer(t, files)
+			var err error
+			out := stdoutOf(t, func() { err = printChecksums(base, base) })
+			if want := base + c.missing + ": status 404"; err == nil || err.Error() != want {
+				t.Errorf("printChecksums = %v, want %s", err, want)
+			}
+			var printed []string
+			for line := range strings.SplitSeq(strings.TrimSuffix(out, "\n"), "\n") {
+				if line == "" || strings.HasPrefix(line, "  published: ") {
+					continue
+				}
+				printed = append(printed, line[:strings.LastIndex(line, " ")])
+			}
+			if !slices.Equal(printed, c.printed) {
+				t.Errorf("the archives printed are %q, want %q", printed, c.printed)
+			}
+		})
+	}
+}
+
+func TestRunRefusesAnArchiveThatIsNotThePinnedOne(t *testing.T) {
+	base, _ := fileServer(t, releaseFiles())
+	dir := t.TempDir()
+	err := run([]string{"-dir", dir}, base, base)
+	want := "helm 3.22.1: checksum mismatch: got " + sum("helm-v3.22.1-linux-"+runtime.GOARCH+".tar.gz\n") +
+		", want " + checksums[key{"3.22.1", runtime.GOARCH}]
+	if err == nil || err.Error() != want {
+		t.Errorf("run = %v, want %s", err, want)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("%s holds %v after a mismatch, want nothing", dir, entries)
+	}
+}
+
+func TestRunLeavesPresentBinariesAndChecksKubectl(t *testing.T) {
+	helms := []struct{ version, major string }{{"3.22.1", "helm-3"}, {"4.3.2", "helm-4"}}
+	for _, h := range helms {
+		if checksums[key{h.version, runtime.GOARCH}] == "" {
+			t.Skipf("the program pins no Helm %s for %s", h.version, runtime.GOARCH)
+		}
+	}
+	base, asked := fileServer(t, releaseFiles())
+	dir := t.TempDir()
+	for _, h := range helms {
+		text := "helm " + h.version + "\n"
+		folder := filepath.Join(dir, h.major)
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, "helm"), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		record := checksums[key{h.version, runtime.GOARCH}] + " " + sum(text) + "\n"
+		if err := os.WriteFile(filepath.Join(folder, "helm.sha256"), []byte(record), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var err error
+	out := stdoutOf(t, func() { err = run([]string{"-dir", dir}, base, base) })
+	if want := "helm 3.22.1: already present\nhelm 4.3.2: already present\n"; !strings.HasPrefix(out, want) {
+		t.Errorf("standard output = %q, want it to begin %q", out, want)
+	}
+	if runtime.GOARCH != "amd64" {
+		if err != nil {
+			t.Errorf("run = %v, want nil", err)
+		}
+		if want := "kubectl 1.37.0: skipped: it is fetched for linux/amd64 only, and the e2e suite needs it\n"; !strings.HasSuffix(out, want) {
+			t.Errorf("standard output = %q, want it to end %q", out, want)
+		}
+		return
+	}
+	if want := "kubectl 1.37.0: checksum mismatch: got " + sum("kubectl\n") + ", want " + kubectlSum; err == nil || err.Error() != want {
+		t.Errorf("run = %v, want %s", err, want)
+	}
+	if got, want := asked(), []string{"/release/v1.37.0/bin/linux/amd64/kubectl"}; !slices.Equal(got, want) {
+		t.Errorf("the paths asked for are %q, want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kubectl")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat %s = %v, want that it does not exist", filepath.Join(dir, "kubectl"), err)
 	}
 }
