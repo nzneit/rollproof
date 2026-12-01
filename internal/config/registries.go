@@ -123,8 +123,8 @@ func portNumber(port string) bool {
 	return n > 0
 }
 
-// asProblem returns the problem with an as as section 8 gives its form, as a phrase that quotes
-// no value; it is empty when the as has that form.
+// asProblem returns the problem with the field `as` against the form that section 8 gives, as a
+// phrase that quotes no value; it is empty when the field has that form.
 func asProblem(as string) string {
 	if strings.IndexFunc(as, unicode.IsUpper) >= 0 {
 		return "must be lower case"

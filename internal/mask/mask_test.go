@@ -227,7 +227,7 @@ func TestWriterPrefixPair(t *testing.T) {
 			t.Errorf("%s: the writer gives %q, want %q", c.name, got, c.want)
 		}
 	}
-	checkEverySplit(t, m, "xabcdef xabc yabcde", "x*** x*** y***de")
+	checkEverySplit(t, m, "xabcdef zabc yabcde", "x*** z*** y***de")
 }
 
 func TestWriterPasswordsOfAsterisks(t *testing.T) {
