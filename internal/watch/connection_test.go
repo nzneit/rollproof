@@ -93,20 +93,25 @@ func (s *steeredStream) fail(status *metav1.Status) {
 // pods, numbered from 2; when it returns false the fake client answers.
 func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, error)) (*Watcher, *fake.Clientset, *fakeClock, *steeredStream, *atomic.Int32) {
 	t.Helper()
-	client := fake.NewClientset(base()...)
+	client, first, podWatches := newSteeredClient(later)
+	w, _, clock := startWatcherOn(t, client, nil, nil)
+	return w, client.Clientset, clock, first, podWatches
+}
+
+// newSteeredClient makes the client of startSteered, so that a test can install its reactors
+// before startWatcherOn starts a Watcher on it. It returns the client, the first stream of pods
+// and the count of the watches of pods.
+func newSteeredClient(later func(n int32) (bool, k8swatch.Interface, error)) (*watcherClient, *steeredStream, *atomic.Int32) {
+	client := newWatcherClient(base()...)
 	first := &steeredStream{
 		out: make(chan k8swatch.Event, 100), expire: make(chan struct{}),
 		throttle: make(chan struct{}), end: make(chan struct{}), done: make(chan struct{}),
 	}
-	var watches, podWatches atomic.Int32
-	client.PrependWatchReactor("*", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
-		watches.Add(1)
-		return false, nil, nil
-	})
+	var podWatches atomic.Int32
 	client.PrependWatchReactor("pods", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
 		n := podWatches.Add(1)
 		if n == 1 {
-			watches.Add(1)
+			client.watches.Add(1)
 			real, err := client.Tracker().Watch(schema.GroupVersionResource{Version: "v1", Resource: "pods"}, "orders")
 			if err != nil {
 				return true, nil, err
@@ -120,21 +125,7 @@ func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, e
 		}
 		return false, nil, nil
 	})
-	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), client, Options{
-		Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(w.Stop)
-	for deadline := time.Now().Add(5 * time.Second); watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the informers did not start their watches")
-		}
-	}
-	return w, client, clock, first, &podWatches
+	return client, first, &podWatches
 }
 
 // passEvent changes pod orders-a-1 and waits until the first stream has passed
@@ -477,18 +468,26 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 				<-free
 			}
 			var lists atomic.Int32
-			w, client, clock, first, podWatches := startSteered(t, func(n int32) (bool, k8swatch.Interface, error) {
+			// The reactor is installed before the start, which lists pods itself; it counts no list
+			// until gate is set after the start, so that the first list it counts is a later one.
+			var gate atomic.Bool
+			wc, first, podWatches := newSteeredClient(func(n int32) (bool, k8swatch.Interface, error) {
 				if n == 2 && !r.expire {
 					hold() // the renewal's watch call
 				}
 				return false, nil, nil
 			})
-			client.PrependReactor("list", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+			wc.PrependReactor("list", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				if !gate.Load() {
+					return false, nil, nil
+				}
 				if lists.Add(1) == 1 && r.expire {
 					hold() // the list after the expired watch
 				}
 				return false, nil, nil
 			})
+			w, client, clock := startWatcherOn(t, wc, nil, nil)
+			gate.Store(true)
 			t.Cleanup(release)
 			if r.expire {
 				close(first.expire)

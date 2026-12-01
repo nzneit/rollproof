@@ -58,12 +58,32 @@ func startWatcher(t *testing.T, service *types.NamespacedName, objs ...runtime.O
 // change one of them.
 func startWatcherWith(t *testing.T, edit func(*Options), service *types.NamespacedName, objs ...runtime.Object) (*Watcher, *fake.Clientset, *fakeClock) {
 	t.Helper()
-	client := fake.NewClientset(objs...)
-	var watches atomic.Int32
+	return startWatcherOn(t, newWatcherClient(objs...), edit, service)
+}
+
+// watcherClient is the fake client of startWatcherOn, with the count of the watches it has
+// served, which startWatcherOn waits for.
+type watcherClient struct {
+	*fake.Clientset
+	watches atomic.Int32
+}
+
+// newWatcherClient makes a fake client that holds objs and counts the watches it serves, so that
+// a test can install its reactors before startWatcherOn starts a Watcher on it.
+func newWatcherClient(objs ...runtime.Object) *watcherClient {
+	client := &watcherClient{Clientset: fake.NewClientset(objs...)}
 	client.PrependWatchReactor("*", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
-		watches.Add(1)
+		client.watches.Add(1)
 		return false, nil, nil
 	})
+	return client
+}
+
+// startWatcherOn starts a Watcher on client, which newWatcherClient made, with the Options of
+// startWatcher and edit given them before Start; it stops the Watcher when the test ends and
+// returns once client serves all five watches.
+func startWatcherOn(t *testing.T, client *watcherClient, edit func(*Options), service *types.NamespacedName) (*Watcher, *fake.Clientset, *fakeClock) {
+	t.Helper()
 	clock := &fakeClock{now: t0}
 	o := Options{
 		Namespace: "orders", Settle: 15 * time.Second, Timeout: 300 * time.Second,
@@ -72,17 +92,17 @@ func startWatcherWith(t *testing.T, edit func(*Options), service *types.Namespac
 	if edit != nil {
 		edit(&o)
 	}
-	w, err := Start(t.Context(), client, o)
+	w, err := Start(t.Context(), client.Clientset, o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(w.Stop)
-	for deadline := time.Now().Add(5 * time.Second); watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); client.watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the informers did not start their watches")
 		}
 	}
-	return w, client, clock
+	return w, client.Clientset, clock
 }
 
 // drive moves the fake clock on by one second every 10 ms of real time until
@@ -652,9 +672,9 @@ func TestProbedFromEitherReading(t *testing.T) {
 			if !r.late {
 				objs = append(objs, slice)
 			}
-			w, client, clock := startWatcher(t, service, objs...)
 			var lists atomic.Int32
-			client.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
+			wc := newWatcherClient(objs...)
+			wc.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
 				n := int(lists.Add(1))
 				switch {
 				case slices.Contains(r.fail, n):
@@ -664,6 +684,7 @@ func TestProbedFromEitherReading(t *testing.T) {
 				}
 				return false, nil, nil
 			})
+			w, client, clock := startWatcherOn(t, wc, nil, service)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			exited := make(chan struct{})
@@ -890,11 +911,9 @@ func TestAListAgainIsMissed(t *testing.T) {
 // endpoint.
 func TestAHeldReadingHoldsNothing(t *testing.T) {
 	service := &types.NamespacedName{Namespace: "orders", Name: "orders"}
-	w, client, clock := startWatcher(t, service, base()...)
 	release := make(chan struct{})
 	var once sync.Once
 	free := func() { once.Do(func() { close(release) }) }
-	t.Cleanup(free)
 	behind := discoveryv1.EndpointSlice{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "orders-x7k2p", Namespace: "orders",
@@ -907,13 +926,16 @@ func TestAHeldReadingHoldsNothing(t *testing.T) {
 		}},
 	}
 	var lists atomic.Int32
-	client.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
+	wc := newWatcherClient(base()...)
+	wc.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
 		if lists.Add(1) == 1 {
 			<-release
 			return true, &discoveryv1.EndpointSliceList{Items: []discoveryv1.EndpointSlice{behind}}, nil
 		}
 		return true, &discoveryv1.EndpointSliceList{}, nil
 	})
+	w, _, clock := startWatcherOn(t, wc, nil, service)
+	t.Cleanup(free)
 	exited := make(chan struct{})
 	res := make(chan Transition, 1)
 	go func() { res <- w.Transition(t.Context(), verdict.Deploy, clock.Now(), exited) }()

@@ -114,9 +114,10 @@ func deletePod(t *testing.T, client *fake.Clientset, name string) {
 func watchLogs(t *testing.T, fail error) (*Watcher, *fake.Clientset, *evidenceFiles) {
 	t.Helper()
 	ev := newEvidence()
-	w, client, _ := startWatcherWith(t, func(o *Options) { o.Selector = "app=orders"; o.Evidence = ev.open }, nil)
-	serveLogs(client, fail)
-	return w, client, ev
+	client := newWatcherClient()
+	serveLogs(client.Clientset, fail)
+	w, _, _ := startWatcherOn(t, client, func(o *Options) { o.Selector = "app=orders"; o.Evidence = ev.open }, nil)
+	return w, client.Clientset, ev
 }
 
 // seen waits up to 5 s of real time until the Watcher has seen the pod name created.

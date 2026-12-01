@@ -1226,15 +1226,20 @@ func TestPodEvidenceWhenThePodCannotBeRead(t *testing.T) {
 	s.pod.o.Evidence = ev.open
 	s.endsWhenDeleted(t, logLine(logAt(400), `{"ok":true}`))
 	s.clock.Set(logAt(700))
-	if _, err := s.pod.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	// client-go's fake adds a reactor with no lock while a call reads the chain under one, so the
+	// reactor is installed before Start; the floor runs the tests with the race detector in a
+	// shuffled order (gofloor's spec, 5, rules 11 and 13).
+	var gate atomic.Bool
 	s.client.PrependReactor("get", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		if a.GetSubresource() == "log" {
+		if !gate.Load() || a.GetSubresource() == "log" {
 			return false, nil, nil
 		}
 		return true, nil, errors.New("the API server is not answering")
 	})
+	if _, err := s.pod.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	gate.Store(true)
 	if _, err := s.pod.Stop(context.Background()); err != nil {
 		t.Errorf("Stop = %v; a pod that cannot be read is no error of the stop", err)
 	}

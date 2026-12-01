@@ -106,8 +106,9 @@ func TestRestartChangesEveryWatchedWorkload(t *testing.T) {
 
 // Review Focus 5: one workload is refused after another was already changed.
 func TestRestartStopsAtTheFirstRefusal(t *testing.T) {
-	w, client, clock := startWatcherWith(t, func(o *Options) { o.Selector = "app!=batch" }, nil, restartObjects()...)
-	client.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
+	clock := &fakeClock{now: t0}
+	wc := newWatcherClient(restartObjects()...)
+	wc.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
 		if a.(k8stesting.PatchAction).GetName() != "orders" {
 			return false, nil, nil
 		}
@@ -115,6 +116,7 @@ func TestRestartStopsAtTheFirstRefusal(t *testing.T) {
 		return true, nil, apierrors.NewForbidden(schema.GroupResource{Group: "apps", Resource: "deployments"}, "orders",
 			errors.New(`admission webhook "policy.example" denied the request`))
 	})
+	w, client, _ := startWatcherOn(t, wc, func(o *Options) { o.Selector = "app!=batch"; o.Now = clock.Now }, nil)
 	got := w.Restart(t.Context())
 	if got.Accepted || got.Workload != "deployment/orders" || !got.Began.Equal(t0) || !got.Ended.Equal(at(2)) {
 		t.Errorf("Restart gave %+v; want refused by deployment/orders, begun at t0, ended at +2 s", got)
@@ -164,15 +166,16 @@ func TestRestartWhenCtxHasEndedWithNothingToRestart(t *testing.T) {
 
 // A cancellation during a patch is ctx's ending, not a refusal of that workload.
 func TestRestartWhenCtxEndsDuringAPatch(t *testing.T) {
-	w, client, _ := startWatcherWith(t, func(o *Options) { o.Selector = "app!=batch" }, nil, restartObjects()...)
 	ctx, cancel := context.WithCancel(t.Context())
-	client.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
+	wc := newWatcherClient(restartObjects()...)
+	wc.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
 		if a.(k8stesting.PatchAction).GetName() != "api" {
 			return false, nil, nil
 		}
 		cancel()
 		return true, nil, context.Canceled
 	})
+	w, client, _ := startWatcherOn(t, wc, func(o *Options) { o.Selector = "app!=batch" }, nil)
 	got := w.Restart(ctx)
 	if got.Accepted || got.Workload != "" || got.Text != context.Canceled.Error() {
 		t.Errorf("Restart with ctx ended during a patch gave %+v; want not accepted, no workload, ctx's error", got)
