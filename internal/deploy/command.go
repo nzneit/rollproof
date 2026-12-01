@@ -226,7 +226,8 @@ func (w stream) Write(p []byte) (int, error) {
 		s.put(rest[:lineMax])
 		rest = rest[lineMax:]
 	}
-	*w.partial = append(b[:0], rest...)
+	b = append(b[:0], rest...)
+	*w.partial = b
 	return len(p), nil
 }
 

@@ -199,12 +199,13 @@ func main() {
 	}
 	// Only modes that handle SIGTERM register for it. In exit mode no handler
 	// is registered, so the Go runtime ends the process on SIGTERM.
+	stop := func() {}
 	if handlesTerm(mode) {
-		var stop context.CancelFunc
 		ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
-		defer stop()
 	}
-	if err := serve(ctx, os.Getenv, nil); err != nil {
+	err := serve(ctx, os.Getenv, nil)
+	stop()
+	if err != nil {
 		log.Fatal(err)
 	}
 }

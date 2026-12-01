@@ -1132,7 +1132,8 @@ func TestTimelineHoldsTheChecksTheInstallCounts(t *testing.T) {
 	events = append(events, passes(-15, -15)...)
 	events = append(events, failureAt(-16600*time.Millisecond, -14600*time.Millisecond),
 		failureAt(-16200*time.Millisecond, -14200*time.Millisecond))
-	w.probe.events = append(events, passes(-14, 70)...)
+	events = append(events, passes(-14, 70)...)
+	w.probe.events = events
 	w.run(context.Background())
 	r := w.result()
 	if r.Install == nil || r.Install.Failed != 3 {

@@ -14,7 +14,7 @@ import (
 // named, new for each run so that no text from outside the tool can name it, as it
 // could name a fixed token or one from the environment. A test replaces it, and
 // puts it back with t.Cleanup.
-var newStopToken = func() string { return rand.Text() }
+var newStopToken = rand.Text
 
 // withWorkflowCommandsStopped runs command, and returns its exit code, between the
 // lines that stop and resume the workflow commands of GitHub's runner (design,

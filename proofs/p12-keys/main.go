@@ -313,11 +313,12 @@ func waitFor(ctx context.Context, l *lab.Lab, what string, done func(*appsv1.Dep
 	for {
 		d, err := l.Client().AppsV1().Deployments(namespace).Get(ctx, deployment, metav1.GetOptions{})
 		var last string
-		if err != nil {
+		switch {
+		case err != nil:
 			last = err.Error()
-		} else if done(d) {
+		case done(d):
 			return nil
-		} else {
+		default:
 			st := d.Status
 			last = fmt.Sprintf("generation %d, observedGeneration %d, replicas %d, updatedReplicas %d, readyReplicas %d, availableReplicas %d",
 				d.Generation, st.ObservedGeneration, st.Replicas, st.UpdatedReplicas, st.ReadyReplicas, st.AvailableReplicas)
