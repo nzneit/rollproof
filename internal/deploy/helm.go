@@ -219,8 +219,10 @@ func (d *HelmDriver) Install(ctx context.Context) Result {
 	if res.Ending != Succeeded {
 		return res
 	}
-	st := d.o.Runner.Run(ctx, Command{Name: "status-install", Timeout: d.o.Timeout, MaxStdout: statusStdoutCap,
-		Args: slices.Concat([]string{"helm", "status", d.o.Helm.Release}, d.cl(), []string{"-o", "json"})})
+	st := d.o.Runner.Run(ctx, Command{
+		Name: "status-install", Timeout: d.o.Timeout, MaxStdout: statusStdoutCap,
+		Args: slices.Concat([]string{"helm", "status", d.o.Helm.Release}, d.cl(), []string{"-o", "json"}),
+	})
 	if st.Ending != Succeeded {
 		return st
 	}

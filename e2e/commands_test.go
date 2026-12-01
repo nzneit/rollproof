@@ -62,6 +62,7 @@ func checkCommandsRecord(t *testing.T, rec record, roles ...string) {
 func TestSetupCommandFails(t *testing.T) {
 	f := fixture{name: "setup-command-fails", setup: [][]string{{"kubectl", "get", "configmap", "rollproof-fixture-absent"}}}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"setup-failed"}, decided: "setup-failed"})
 		checkSetupOutput(t, `configmaps "rollproof-fixture-absent" not found`)
 		const want = "setup[0] (kubectl) exited with code 1"
@@ -76,6 +77,7 @@ func TestSetupCommandFails(t *testing.T) {
 func TestCommandsDriverWithAllThreeCommands(t *testing.T) {
 	f := fixture{name: "commands-driver-with-all-three-commands", commands: []string{"install", "deploy", "rollback"}}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		rec := readRecord(t, outDir(t))
 		checkCommandsRecord(t, rec, "install", "deploy", "rollback")
@@ -91,6 +93,7 @@ func TestCommandsDriverWithAllThreeCommands(t *testing.T) {
 func TestCommandsDriverWithInstallAndDeployOnly(t *testing.T) {
 	f := fixture{name: "commands-driver-with-install-and-deploy-only", commands: []string{"install", "deploy"}}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: map[string]string{"steady": "pass", "deploy": "pass"}})
 		rec := readRecord(t, outDir(t))
 		checkCommandsRecord(t, rec, "install", "deploy")
@@ -108,6 +111,7 @@ func TestCommandsDriverWithInstallAndDeployOnly(t *testing.T) {
 func TestSetupMakesTheProbeNamespaceRestricted(t *testing.T) {
 	f := fixture{name: "setup-makes-the-probe-namespace-restricted", setup: restrictProbeNamespace}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		checkSetupOutput(t, "namespace/rollproof-probe labeled")
 		checkProbePodRestricted(t)

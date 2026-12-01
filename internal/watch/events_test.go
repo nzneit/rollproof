@@ -17,9 +17,11 @@ import (
 // event is a core/v1 Event about KIND/NAME in ns, counted once, with the given time fields
 // (a zero time leaves its field unset).
 func event(ns, name, kind, object, typ, reason, message string, last, eventTime, first time.Time) *corev1.Event {
-	e := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+	e := &corev1.Event{
+		Name: name, Namespace: ns,
 		InvolvedObject: corev1.ObjectReference{Kind: kind, Name: object, Namespace: ns},
-		Type:           typ, Reason: reason, Message: message, Count: 1}
+		Type:           typ, Reason: reason, Message: message, Count: 1,
+	}
 	if !last.IsZero() {
 		e.LastTimestamp = metav1.NewTime(last)
 	}
@@ -63,13 +65,14 @@ func TestWriteEvents(t *testing.T) {
 }
 
 func TestWriteEventsWhenAListFails(t *testing.T) {
-	w, client, _ := startWatcherWith(t, func(o *Options) { o.ProbeNamespace = "rollproof-probe" }, nil, eventObjects()...)
-	client.PrependReactor("list", "events", func(a k8stesting.Action) (bool, runtime.Object, error) {
+	wc := newWatcherClient(eventObjects()...)
+	wc.PrependReactor("list", "events", func(a k8stesting.Action) (bool, runtime.Object, error) {
 		if a.GetNamespace() == "rollproof-probe" {
 			return true, nil, errors.New("connection refused")
 		}
 		return false, nil, nil
 	})
+	w, _, _ := startWatcherOn(t, wc, func(o *Options) { o.ProbeNamespace = "rollproof-probe" }, nil)
 	var b strings.Builder
 	err := w.WriteEvents(t.Context(), &b)
 	if err == nil || !strings.Contains(err.Error(), "rollproof-probe") || !strings.Contains(err.Error(), "connection refused") {
@@ -158,10 +161,11 @@ func TestTransitionStallNamesAStoppingPodsLastEvent(t *testing.T) {
 
 // A stall whose events cannot be listed gives no last event and the same stall.
 func TestTransitionStallWithoutListableEvents(t *testing.T) {
-	w, client, clock := startWatcher(t, nil, base()...)
-	client.PrependReactor("list", "events", func(k8stesting.Action) (bool, runtime.Object, error) {
+	wc := newWatcherClient(base()...)
+	wc.PrependReactor("list", "events", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, errors.New("connection refused")
 	})
+	w, client, clock := startWatcherOn(t, wc, nil, nil)
 	ctx := t.Context()
 	exited := make(chan struct{})
 	res := make(chan Transition, 1)

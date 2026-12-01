@@ -43,7 +43,7 @@ func durEnv(env func(string) string, name string, def time.Duration) (time.Durat
 	}
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		return 0, fmt.Errorf("bad %s=%q: %v", name, v, err)
+		return 0, fmt.Errorf("bad %s=%q: %w", name, v, err)
 	}
 	return d, nil
 }
@@ -58,6 +58,100 @@ func nonNegative(name string, d time.Duration) error {
 
 func handlesTerm(mode string) bool {
 	return mode == "drain-now" || mode == "helper"
+}
+
+// settings are the variables of a service that listens, read and checked.
+type settings struct {
+	mode                                              string
+	startDelay, serveAfter, drain, failAfter, failFor time.Duration
+	addr                                              string
+	failWork                                          bool
+}
+
+// readSettings reads the variables of a service that listens, with their
+// defaults, and returns the first that is bad, in the order SHUTDOWN,
+// START_DELAY, SERVE_AFTER_TERM, DRAIN_DEADLINE, FAIL_AFTER, FAIL_FOR, as an
+// error that names it.
+func readSettings(env func(string) string) (settings, error) {
+	mode := env("SHUTDOWN")
+	if mode == "" {
+		mode = "exit"
+	}
+	if !handlesTerm(mode) && mode != "exit" {
+		return settings{}, fmt.Errorf("bad SHUTDOWN=%q", mode)
+	}
+	startDelay, err := durEnv(env, "START_DELAY", 0)
+	if err != nil {
+		return settings{}, err
+	}
+	serveAfter, err := durEnv(env, "SERVE_AFTER_TERM", 5*time.Second)
+	if err != nil {
+		return settings{}, err
+	}
+	drain, err := durEnv(env, "DRAIN_DEADLINE", 10*time.Second)
+	if err != nil {
+		return settings{}, err
+	}
+	failAfter, err := durEnv(env, "FAIL_AFTER", 0)
+	if err != nil {
+		return settings{}, err
+	}
+	if err := nonNegative("FAIL_AFTER", failAfter); err != nil {
+		return settings{}, err
+	}
+	failFor, err := durEnv(env, "FAIL_FOR", 0)
+	if err != nil {
+		return settings{}, err
+	}
+	if err := nonNegative("FAIL_FOR", failFor); err != nil {
+		return settings{}, err
+	}
+	if env("FAIL_AFTER") != "" && env("FAIL_FOR") == "" {
+		// No row asks for a window of no length: a set FAIL_AFTER needs FAIL_FOR.
+		return settings{}, fmt.Errorf("bad FAIL_FOR: empty while FAIL_AFTER is set")
+	}
+	addr := env("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	failWork := env("FAIL_WORK") == "true"
+	return settings{
+		mode:       mode,
+		startDelay: startDelay,
+		serveAfter: serveAfter,
+		drain:      drain,
+		failAfter:  failAfter,
+		failFor:    failFor,
+		addr:       addr,
+		failWork:   failWork,
+	}, nil
+}
+
+// newMux returns the service's three handlers. GET /work answers 500
+// "failing" while failing says so, and otherwise sleeps ms and answers the
+// pod and the version.
+func newMux(pod string, failing func() bool) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /work", func(w http.ResponseWriter, r *http.Request) {
+		if failing() {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, "failing") //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
+			return
+		}
+		ms, _ := strconv.Atoi(r.URL.Query().Get("ms"))
+		if ms > 0 {
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
+		w.Header().Set("X-Pod", pod)
+		fmt.Fprintf(w, "%s %s\n", pod, version) //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "ok") //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
+	})
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, version) //nolint:errcheck // the answer to the client; a failed write means the client has gone, and there is no one else to tell
+	})
+	return mux
 }
 
 func serve(ctx context.Context, env func(string) string, ready chan<- string) error {
@@ -76,86 +170,28 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 		time.Sleep(jobSleep)
 		return nil
 	}
-	mode := env("SHUTDOWN")
-	if mode == "" {
-		mode = "exit"
-	}
-	if !handlesTerm(mode) && mode != "exit" {
-		return fmt.Errorf("bad SHUTDOWN=%q", mode)
-	}
-	startDelay, err := durEnv(env, "START_DELAY", 0)
+	s, err := readSettings(env)
 	if err != nil {
 		return err
 	}
-	serveAfter, err := durEnv(env, "SERVE_AFTER_TERM", 5*time.Second)
-	if err != nil {
-		return err
-	}
-	drain, err := durEnv(env, "DRAIN_DEADLINE", 10*time.Second)
-	if err != nil {
-		return err
-	}
-	failAfter, err := durEnv(env, "FAIL_AFTER", 0)
-	if err != nil {
-		return err
-	}
-	if err := nonNegative("FAIL_AFTER", failAfter); err != nil {
-		return err
-	}
-	failFor, err := durEnv(env, "FAIL_FOR", 0)
-	if err != nil {
-		return err
-	}
-	if err := nonNegative("FAIL_FOR", failFor); err != nil {
-		return err
-	}
-	if env("FAIL_AFTER") != "" && env("FAIL_FOR") == "" {
-		// No row asks for a window of no length: a set FAIL_AFTER needs FAIL_FOR.
-		return fmt.Errorf("bad FAIL_FOR: empty while FAIL_AFTER is set")
-	}
-	addr := env("ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
-	failWork := env("FAIL_WORK") == "true"
 
 	log.Printf("pod=%s version=%s shutdown=%s start_delay=%s serve_after_term=%s drain_deadline=%s fail_work=%t fail_after=%s fail_for=%s",
-		pod, version, mode, startDelay, serveAfter, drain, failWork, failAfter, failFor)
+		pod, version, s.mode, s.startDelay, s.serveAfter, s.drain, s.failWork, s.failAfter, s.failFor)
 
 	// failFrom and failUntil are written once, after listening and before the
 	// server's goroutine starts, so the handlers read them without a race.
 	var failFrom, failUntil time.Time
 	failing := func() bool {
 		now := time.Now()
-		return failWork || (!failFrom.IsZero() && !now.Before(failFrom) && now.Before(failUntil))
+		return s.failWork || (!failFrom.IsZero() && !now.Before(failFrom) && now.Before(failUntil))
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /work", func(w http.ResponseWriter, r *http.Request) {
-		if failing() {
-			w.WriteHeader(http.StatusInternalServerError)
-			fmt.Fprint(w, "failing")
-			return
-		}
-		ms, _ := strconv.Atoi(r.URL.Query().Get("ms"))
-		if ms > 0 {
-			time.Sleep(time.Duration(ms) * time.Millisecond)
-		}
-		w.Header().Set("X-Pod", pod)
-		fmt.Fprintf(w, "%s %s\n", pod, version)
-	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, "ok")
-	})
-	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, version)
-	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: newMux(pod, failing), ReadHeaderTimeout: 5 * time.Second}
 
 	// Warm-up: nothing listens until START_DELAY has passed.
-	time.Sleep(startDelay)
+	time.Sleep(s.startDelay)
 
-	ln, err := net.Listen("tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.addr)
 	if err != nil {
 		return err
 	}
@@ -163,12 +199,12 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 		ready <- ln.Addr().String()
 	}
 	if env("FAIL_AFTER") != "" {
-		failFrom = time.Now().Add(failAfter)
-		failUntil = failFrom.Add(failFor)
+		failFrom = time.Now().Add(s.failAfter)
+		failUntil = failFrom.Add(s.failFor)
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	log.Printf("listening on %s", addr)
+	log.Printf("listening on %s", s.addr)
 
 	select {
 	case err := <-errc:
@@ -176,12 +212,12 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 	case <-ctx.Done():
 		log.Printf("stopping")
 	}
-	if mode == "helper" {
-		log.Printf("serving for %s after SIGTERM", serveAfter)
-		time.Sleep(serveAfter)
+	if s.mode == "helper" {
+		log.Printf("serving for %s after SIGTERM", s.serveAfter)
+		time.Sleep(s.serveAfter)
 	}
-	log.Printf("shutdown with deadline %s", drain)
-	sctx, cancel := context.WithTimeout(context.Background(), drain)
+	log.Printf("shutdown with deadline %s", s.drain)
+	sctx, cancel := context.WithTimeout(context.Background(), s.drain)
 	defer cancel()
 	if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -199,12 +235,13 @@ func main() {
 	}
 	// Only modes that handle SIGTERM register for it. In exit mode no handler
 	// is registered, so the Go runtime ends the process on SIGTERM.
+	stop := func() {}
 	if handlesTerm(mode) {
-		var stop context.CancelFunc
 		ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
-		defer stop()
 	}
-	if err := serve(ctx, os.Getenv, nil); err != nil {
+	err := serve(ctx, os.Getenv, nil)
+	stop()
+	if err != nil {
 		log.Fatal(err)
 	}
 }

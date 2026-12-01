@@ -15,12 +15,17 @@ import (
 // client opens a new connection for every request, as the built-in probe does.
 var client = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
 
-func get(addr, path string) (int, string, error) {
-	resp, err := client.Get("http://" + addr + path)
+func get(ctx context.Context, addr, path string) (int, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+path, nil)
 	if err != nil {
 		return 0, "", err
 	}
-	defer resp.Body.Close()
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	body, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(body), err
 }
@@ -50,10 +55,11 @@ func listening(t *testing.T, ready <-chan string, done <-chan error) string {
 	return ""
 }
 
-func refused(addr string) bool {
-	conn, err := net.DialTimeout("tcp", addr, time.Second)
+func refused(ctx context.Context, addr string) bool {
+	dialer := &net.Dialer{Timeout: time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err == nil {
-		conn.Close()
+		conn.Close() //nolint:errcheck // the dial alone is the check; a close error changes no result
 	}
 	return errors.Is(err, syscall.ECONNREFUSED)
 }
@@ -63,7 +69,7 @@ func TestWorkAndReadyz(t *testing.T) {
 	ready, _, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now"})
 	addr := listening(t, ready, done)
 	began := time.Now()
-	code, body, err := get(addr, "/work?ms=20")
+	code, body, err := get(t.Context(), addr, "/work?ms=20")
 	if err != nil || code != 200 {
 		t.Fatalf("/work?ms=20: %d, %v; want 200", code, err)
 	}
@@ -73,7 +79,7 @@ func TestWorkAndReadyz(t *testing.T) {
 	if !strings.Contains(body, "v-test") {
 		t.Errorf("the body %q does not hold the version", body)
 	}
-	if code, _, err := get(addr, "/readyz"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/readyz"); err != nil || code != 200 {
 		t.Errorf("/readyz: %d, %v; want 200", code, err)
 	}
 }
@@ -84,12 +90,18 @@ func TestWorkFailsWhenAsked(t *testing.T) {
 	ready, _, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now", "FAIL_WORK": "true"})
 	addr := listening(t, ready, done)
 	began := time.Now()
-	resp, err := client.Get("http://" + addr + "/work?ms=2000")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/work?ms=2000", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("/work?ms=2000: %v", err)
 	}
 	body, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	if cerr := resp.Body.Close(); cerr != nil {
+		t.Errorf("close the body of /work?ms=2000: %v", cerr)
+	}
 	if err != nil {
 		t.Fatalf("/work?ms=2000: %v", err)
 	}
@@ -102,7 +114,7 @@ func TestWorkFailsWhenAsked(t *testing.T) {
 	if h := resp.Header.Get("X-Pod"); h != "" {
 		t.Errorf("/work?ms=2000 has X-Pod %q, want none", h)
 	}
-	if code, _, err := get(addr, "/readyz"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/readyz"); err != nil || code != 200 {
 		t.Errorf("/readyz: %d, %v; want 200", code, err)
 	}
 }
@@ -112,7 +124,7 @@ func TestVersion(t *testing.T) {
 	version = "v-test"
 	ready, _, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now", "FAIL_WORK": "true"})
 	addr := listening(t, ready, done)
-	code, body, err := get(addr, "/version")
+	code, body, err := get(t.Context(), addr, "/version")
 	if err != nil || code != 200 || body != "v-test\n" {
 		t.Errorf("/version: %d %q, %v; want 200 %q", code, body, err, "v-test\n")
 	}
@@ -121,30 +133,32 @@ func TestVersion(t *testing.T) {
 // After it listens, the server fails /work for FAIL_FOR, counted from FAIL_AFTER, while /readyz
 // and /version answer as before, and the failures end on their own.
 func TestFailsForAWhileAfterItListens(t *testing.T) {
-	ready, _, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
-		"FAIL_AFTER": "300ms", "FAIL_FOR": "300ms"})
+	ready, _, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
+		"FAIL_AFTER": "300ms", "FAIL_FOR": "300ms",
+	})
 	addr := listening(t, ready, done)
 	began := time.Now()
 
 	time.Sleep(100*time.Millisecond - time.Since(began))
-	if code, _, err := get(addr, "/work?ms=0"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/work?ms=0"); err != nil || code != 200 {
 		t.Fatalf("/work 100 ms after it listened: %d, %v; want 200", code, err)
 	}
 
 	time.Sleep(400*time.Millisecond - time.Since(began))
-	code, body, err := get(addr, "/work?ms=0")
+	code, body, err := get(t.Context(), addr, "/work?ms=0")
 	if err != nil || code != 500 || body != "failing" {
 		t.Errorf("/work 400 ms after it listened: %d %q, %v; want 500 %q", code, body, err, "failing")
 	}
-	if code, _, err := get(addr, "/readyz"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/readyz"); err != nil || code != 200 {
 		t.Errorf("/readyz 400 ms after it listened: %d, %v; want 200", code, err)
 	}
-	if code, _, err := get(addr, "/version"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/version"); err != nil || code != 200 {
 		t.Errorf("/version 400 ms after it listened: %d, %v; want 200", code, err)
 	}
 
 	time.Sleep(800*time.Millisecond - time.Since(began))
-	if code, _, err := get(addr, "/work?ms=0"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/work?ms=0"); err != nil || code != 200 {
 		t.Errorf("/work 800 ms after it listened: %d, %v; want 200", code, err)
 	}
 }
@@ -240,39 +254,43 @@ func TestJobSleepZeroEndsWithoutListening(t *testing.T) {
 }
 
 func TestStartDelay(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	addr := ln.Addr().String()
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	began := time.Now()
 	ready, _, done := launch(t, map[string]string{"ADDR": addr, "START_DELAY": "300ms", "SHUTDOWN": "drain-now"})
 	time.Sleep(100 * time.Millisecond)
-	if !refused(addr) {
+	if !refused(t.Context(), addr) {
 		t.Error("a dial 100 ms after the start was not refused")
 	}
 	listening(t, ready, done)
 	if d := time.Since(began); d < 300*time.Millisecond {
 		t.Errorf("it listened after %v, want 300 ms or more", d)
 	}
-	if code, _, err := get(addr, "/readyz"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/readyz"); err != nil || code != 200 {
 		t.Errorf("/readyz: %d, %v; want 200", code, err)
 	}
 }
 
 func TestHelperServesOnThenDrains(t *testing.T) {
-	ready, stop, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "helper",
-		"SERVE_AFTER_TERM": "300ms", "DRAIN_DEADLINE": "2s"})
+	ready, stop, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "helper",
+		"SERVE_AFTER_TERM": "300ms", "DRAIN_DEADLINE": "2s",
+	})
 	addr := listening(t, ready, done)
 	stop()
 	time.Sleep(100 * time.Millisecond)
-	if code, _, err := get(addr, "/work?ms=0"); err != nil || code != 200 {
+	if code, _, err := get(t.Context(), addr, "/work?ms=0"); err != nil || code != 200 {
 		t.Fatalf("a new request 100 ms after the stop: %d, %v; want 200", code, err)
 	}
 	inFlight := make(chan int, 1)
 	go func() {
-		code, _, _ := get(addr, "/work?ms=200") // still running when the 300 ms are over
+		code, _, _ := get(t.Context(), addr, "/work?ms=200") // still running when the 300 ms are over
 		inFlight <- code
 	}()
 	select {
@@ -286,24 +304,26 @@ func TestHelperServesOnThenDrains(t *testing.T) {
 	if code := <-inFlight; code != 200 {
 		t.Errorf("the request in flight ended with %d, want 200", code)
 	}
-	if !refused(addr) {
+	if !refused(t.Context(), addr) {
 		t.Error("a dial after serve returned was not refused")
 	}
 }
 
 func TestDrainNow(t *testing.T) {
-	ready, stop, done := launch(t, map[string]string{"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
-		"DRAIN_DEADLINE": "2s"})
+	ready, stop, done := launch(t, map[string]string{
+		"ADDR": "127.0.0.1:0", "SHUTDOWN": "drain-now",
+		"DRAIN_DEADLINE": "2s",
+	})
 	addr := listening(t, ready, done)
 	inFlight := make(chan int, 1)
 	go func() {
-		code, _, _ := get(addr, "/work?ms=200")
+		code, _, _ := get(t.Context(), addr, "/work?ms=200")
 		inFlight <- code
 	}()
 	time.Sleep(50 * time.Millisecond)
 	stop()
 	time.Sleep(50 * time.Millisecond)
-	if !refused(addr) {
+	if !refused(t.Context(), addr) {
 		t.Error("a new connection right after the stop was not refused")
 	}
 	if code := <-inFlight; code != 200 {

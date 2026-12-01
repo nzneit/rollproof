@@ -22,10 +22,14 @@ func TestRemoveRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name, cluster, folder, text string
 	}{
-		{"a name without the prefix", "other", "other",
-			"refused to remove a cluster whose name does not start with rollproof-"},
-		{"a folder not named after the cluster", "rollproof-test-remove", "rollproof-test-other",
-			"refused to remove a run's folder that is not named after its cluster"},
+		{
+			"a name without the prefix", "other", "other",
+			"refused to remove a cluster whose name does not start with rollproof-",
+		},
+		{
+			"a folder not named after the cluster", "rollproof-test-remove", "rollproof-test-other",
+			"refused to remove a run's folder that is not named after its cluster",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := filepath.Join(t.TempDir(), "called")

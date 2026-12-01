@@ -80,9 +80,9 @@ func testEngine(t *testing.T) Engine {
 }
 
 // engine runs the engine's command line on the runner and returns its combined output, trimmed.
-func engine(t *testing.T, e Engine, args ...string) (string, error) {
+func engine(ctx context.Context, t *testing.T, e Engine, args ...string) (string, error) {
 	t.Helper()
-	out, err := exec.Command(e.Binary, args...).CombinedOutput()
+	out, err := exec.CommandContext(ctx, e.Binary, args...).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -149,7 +149,11 @@ func TestCreateAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	defer c.Delete(ctx)
+	defer func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	}()
 
 	nodes := c.Nodes()
 	if len(nodes) != 4 || nodes[0] != s.Name+"-control-plane" {
@@ -241,11 +245,11 @@ func TestCreateAndDelete(t *testing.T) {
 	if err := c.Delete(ctx); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	names, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+	names, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range strings.Fields(names) {
+	for n := range strings.FieldsSeq(names) {
 		if strings.HasPrefix(n, s.Name+"-") {
 			t.Errorf("container %s is left after Delete", n)
 		}
@@ -267,7 +271,7 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	if err := os.WriteFile(old, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := engine(t, e, "run", "-d", "--name", s.Name+"-registry", DefaultRegistryImage); err != nil {
+	if out, err := engine(t.Context(), t, e, "run", "-d", "--name", s.Name+"-registry", DefaultRegistryImage); err != nil {
 		t.Fatalf("start a leftover registry: %v\n%s", err, out)
 	}
 
@@ -275,7 +279,11 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create over leftovers: %v", err)
 	}
-	t.Cleanup(func() { c.Delete(ctx) })
+	t.Cleanup(func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	})
 	if _, err := os.Stat(old); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the old file is still there: %v", err)
 	}
@@ -283,7 +291,7 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	created := func() map[string]time.Time {
 		m := map[string]time.Time{}
 		for _, n := range c.Nodes() {
-			out, err := engine(t, e, "inspect", "--format", "{{.Created}}", n)
+			out, err := engine(t.Context(), t, e, "inspect", "--format", "{{.Created}}", n)
 			if err != nil {
 				t.Fatalf("inspect %s: %v\n%s", n, err, out)
 			}
@@ -311,10 +319,15 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 func TestRefusesANameWithoutThePrefix(t *testing.T) {
 	ctx := context.Background()
 	e := testEngine(t)
-	if out, err := engine(t, e, "run", "-d", "--name", "other-registry", DefaultRegistryImage); err != nil {
+	if out, err := engine(t.Context(), t, e, "run", "-d", "--name", "other-registry", DefaultRegistryImage); err != nil {
 		t.Fatalf("start other-registry: %v\n%s", err, out)
 	}
-	t.Cleanup(func() { engine(t, e, "rm", "-f", "-v", "other-registry") })
+	// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+	t.Cleanup(func() {
+		if out, err := engine(context.WithoutCancel(t.Context()), t, e, "rm", "-f", "-v", "other-registry"); err != nil {
+			t.Errorf("remove other-registry: %v\n%s", err, out)
+		}
+	})
 
 	_, err := Create(ctx, Spec{Name: "other", RunDir: RunDir("other"), Workers: 1, Namespace: "app", Timeout: time.Minute}, e)
 	if err == nil {
@@ -323,7 +336,7 @@ func TestRefusesANameWithoutThePrefix(t *testing.T) {
 	if c := verdict.AsCondition(err); c.Code != verdict.InternalError {
 		t.Fatalf("Create(other) = %v, want internal-error", err)
 	}
-	if out, err := engine(t, e, "inspect", "--format", "{{.State.Running}}", "other-registry"); err != nil || out != "true" {
+	if out, err := engine(t.Context(), t, e, "inspect", "--format", "{{.State.Running}}", "other-registry"); err != nil || out != "true" {
 		t.Errorf("other-registry: running %q, %v; want true", out, err)
 	}
 }
@@ -371,12 +384,12 @@ func TestKeepAfterFailure(t *testing.T) {
 	e := testEngine(t)
 	const missing = "rollproof.test/no-such-registry@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	containers := func(name string) []string {
-		out, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+		out, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 		if err != nil {
 			t.Fatal(err)
 		}
 		var left []string
-		for _, n := range strings.Fields(out) {
+		for n := range strings.FieldsSeq(out) {
 			if strings.HasPrefix(n, name+"-") {
 				left = append(left, n)
 			}
@@ -409,7 +422,11 @@ func TestKeepAfterFailure(t *testing.T) {
 	kept.Keep = true
 	keptEvidence := t.TempDir()
 	kept.Evidence = evidenceDir(keptEvidence)
-	t.Cleanup(func() { remove(ctx, e, kept.Name, kept.RunDir) })
+	t.Cleanup(func() {
+		if err := remove(ctx, e, kept.Name, kept.RunDir); err != nil {
+			t.Errorf("remove the kept cluster: %v", err)
+		}
+	})
 	_, err = Create(ctx, kept, e)
 	if err == nil {
 		t.Fatal("Create with Keep gave no error, want cluster-failed in start the registry")
@@ -473,8 +490,16 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	defer c.Delete(ctx)
+	defer func() {
+		if err := c.Delete(ctx); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+	}()
 
+	creds, err := Credentials(s.Registries)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{
 		"/etc/containerd/certs.d/registry.example/hosts.toml":      HostSettings(s.Registries[0], c.NodeRegistry),
 		"/etc/containerd/certs.d/registry.example/ca.pem":          string(caBytes),
@@ -482,7 +507,7 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 		"/etc/containerd/certs.d/docker.io/ca.pem":                 string(caBytes),
 		"/etc/containerd/certs.d/registry.example:5000/hosts.toml": HostsTOML(c.NodeRegistry),
 		"/etc/containerd/certs.d/rollproof.test/hosts.toml":        HostsTOML(c.NodeRegistry),
-		"/var/lib/kubelet/config.json":                             string(Credentials(s.Registries)),
+		"/var/lib/kubelet/config.json":                             string(creds),
 	}
 	paths := slices.Sorted(maps.Keys(want))
 	nodes := c.Nodes()
@@ -510,7 +535,11 @@ func TestCreateWritesRegistrySettings(t *testing.T) {
 func TestAnAbandonedCreateIsRemovedByTheNextRun(t *testing.T) {
 	e := testEngine(t)
 	s := testSpec("abandoned", 1)
-	t.Cleanup(func() { remove(context.Background(), e, s.Name, s.RunDir) })
+	t.Cleanup(func() {
+		if err := remove(context.Background(), e, s.Name, s.RunDir); err != nil {
+			t.Errorf("remove the abandoned cluster: %v", err)
+		}
+	})
 
 	// ended has room for every attempt that createKind makes, so that no send of the wrapper waits.
 	began, ended := make(chan struct{}), make(chan error, createAttempts)
@@ -569,12 +598,12 @@ func TestAnAbandonedCreateIsRemovedByTheNextRun(t *testing.T) {
 
 	abandoned := func() []string {
 		t.Helper()
-		out, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+		out, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 		if err != nil {
 			t.Fatalf("%s ps: %v\n%s", e.Binary, err, out)
 		}
 		var left []string
-		for _, n := range strings.Fields(out) {
+		for n := range strings.FieldsSeq(out) {
 			if strings.HasPrefix(n, s.Name+"-") {
 				left = append(left, n)
 			}

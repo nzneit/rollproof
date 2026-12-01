@@ -173,11 +173,9 @@ func RunHTTP(ctx context.Context, o HTTPOptions, out io.Writer) error {
 				continue // select picks among ready cases at random: start nothing once ctx ended
 			}
 			due := r.start.Add(time.Duration(i) * time.Second / time.Duration(o.Rate))
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				r.request(ctx, due)
-			}()
+			})
 			i++
 			timer.Reset(time.Until(r.start.Add(time.Duration(i) * time.Second / time.Duration(o.Rate))))
 		}
@@ -220,7 +218,8 @@ func (r *httpRun) get(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
 		return "", err
 	}
@@ -276,11 +275,11 @@ func (r *httpRun) flush(upTo int) {
 // write sends one line, the JSON and a line end in one Write, under a mutex.
 func (r *httpRun) write(l httpLine) {
 	l.OK = l.Class == ""
-	b, _ := json.Marshal(l) // a struct of these fields always marshals
+	b, _ := json.Marshal(l) //nolint:errchkjson // Ms and Lag are millis of a Duration or maxima of those, always finite; Marshal fails on this struct only for NaN or an infinity
 	b = append(b, '\n')
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
-	r.out.Write(b)
+	r.out.Write(b) //nolint:errcheck // the probe process's own output; a failed write has no reader to tell
 }
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

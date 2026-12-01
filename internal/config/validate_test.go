@@ -51,8 +51,10 @@ func TestValidateRejects(t *testing.T) {
 		{"silence longer than steady", "  steady: 10s\n", "  steady: 4s\n", "limits.silence"},
 		{"silence equal to settle", "  settle: 15s\n", "  settle: 5s\n", "limits.silence"},
 		{"silence longer than settle", "  settle: 15s\n", "  settle: 3s\n", "limits.silence"},
-		{"probe timeout plus one second equal to silence", "    timeout: 2s\n", "    timeout: 4s\n",
-			"probe.http.timeout (line 20): plus one second must be shorter than limits.silence"},
+		{
+			"probe timeout plus one second equal to silence", "    timeout: 2s\n", "    timeout: 4s\n",
+			"probe.http.timeout (line 20): plus one second must be shorter than limits.silence",
+		},
 		{"probe timeout longer than silence", "    timeout: 2s\n", "    timeout: 6s\n", "probe.http.timeout"},
 		{"one host twice", "deploy:\n", registries("  - host: registry.example\n  - host: registry.example\n    mirror: S3CRET-VALUE\n"), "registries[1].host"},
 		{"a registry with no host", "deploy:\n", registries("  - mirror: S3CRET-VALUE\n"), "registries[0].host"},
@@ -141,7 +143,7 @@ func TestValidateAccepts(t *testing.T) {
 
 // project makes a folder named "my project" under a new temporary folder,
 // with the given subfolders, and returns the folder and its real path.
-func project(t *testing.T, subfolders ...string) (dir, real string) {
+func project(t *testing.T, subfolders ...string) (dir, realValue string) {
 	t.Helper()
 	dir = filepath.Join(t.TempDir(), "my project")
 	for _, sub := range append([]string{"."}, subfolders...) {
@@ -159,14 +161,14 @@ func TestVersionBesideAChartPath(t *testing.T) {
 }
 
 func TestChartPaths(t *testing.T) {
-	dir, real := project(t, "chart")
+	dir, realValue := project(t, "chart")
 	t.Chdir(t.TempDir())
 	for _, chart := range []string{"./chart", "chart", "chart/", filepath.Join(dir, "chart")} {
 		c, err := loadWith(t, dir, variant(t, base, candidateBlock, "    candidate:\n      chart: "+chart+"\n"), noEnv)
 		if err != nil {
 			t.Fatalf("chart %q: %v", chart, err)
 		}
-		want := &Release{Chart: filepath.Join(real, "chart"), IsPath: true}
+		want := &Release{Chart: filepath.Join(realValue, "chart"), IsPath: true}
 		if d := cmp.Diff(want, c.Deploy.Helm.Candidate); d != "" {
 			t.Errorf("chart %q (-want +got):\n%s", chart, d)
 		}
@@ -184,7 +186,7 @@ func TestChartPaths(t *testing.T) {
 }
 
 func TestPathsAreRelativeToTheFile(t *testing.T) {
-	dir, real := project(t, "chart", "images", "certs")
+	dir, realValue := project(t, "chart", "images", "certs")
 	t.Chdir(t.TempDir())
 	writeArchive(t, filepath.Join(dir, "images", "orders.tar"), 1)
 	writeCA(t, filepath.Join(dir, "certs", "corp-ca.pem"))
@@ -195,14 +197,14 @@ func TestPathsAreRelativeToTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantValues := []Value{{File: filepath.Join(real, "test", "values-kind.yaml")}, {Inline: map[string]any{"replicas": 2}}}
+	wantValues := []Value{{File: filepath.Join(realValue, "test", "values-kind.yaml")}, {Inline: map[string]any{"replicas": 2}}}
 	if d := cmp.Diff(wantValues, c.Deploy.Helm.Candidate.Values); d != "" {
 		t.Errorf("values (-want +got):\n%s", d)
 	}
-	if got, want := c.Registries[0].CA, filepath.Join(real, "certs", "corp-ca.pem"); got != want {
+	if got, want := c.Registries[0].CA, filepath.Join(realValue, "certs", "corp-ca.pem"); got != want {
 		t.Errorf("ca %q, want %q", got, want)
 	}
-	if got, want := c.Images["orders"].Archive, filepath.Join(real, "images", "orders.tar"); got != want {
+	if got, want := c.Images["orders"].Archive, filepath.Join(realValue, "images", "orders.tar"); got != want {
 		t.Errorf("archive %q, want %q", got, want)
 	}
 	if d := cmp.Diff([][]string{{"kubectl", "apply", "-f", "test/prerequisites.yaml"}}, c.Setup); d != "" {
@@ -220,7 +222,7 @@ func TestPathsAreRelativeToTheFile(t *testing.T) {
 }
 
 func TestPathsThroughALink(t *testing.T) {
-	dir, real := project(t, "chart")
+	dir, realValue := project(t, "chart")
 	target := filepath.Join(dir, "rollproof.yaml")
 	if err := os.WriteFile(target, []byte(variant(t, base, candidateBlock, "    candidate:\n      chart: ./chart\n")), 0o644); err != nil {
 		t.Fatal(err)
@@ -233,7 +235,7 @@ func TestPathsThroughALink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := c.Deploy.Helm.Candidate.Chart, filepath.Join(real, "chart"); got != want {
+	if got, want := c.Deploy.Helm.Candidate.Chart, filepath.Join(realValue, "chart"); got != want {
 		t.Errorf("chart %q, want %q", got, want)
 	}
 }
@@ -293,6 +295,7 @@ func mkdir(t *testing.T, path string) {
 
 // archiveConfig is base with one image entry whose archive is the file S3CRET-VALUE.tar.
 func archiveConfig(t *testing.T) string {
+	t.Helper()
 	return variant(t, base, "deploy:\n", "images:\n  orders:\n    archive: S3CRET-VALUE.tar\ndeploy:\n")
 }
 
@@ -303,21 +306,34 @@ func TestArchiveThatIsNotAnImage(t *testing.T) {
 		name string
 		make func(t *testing.T, path string)
 	}{
-		{"a folder", func(t *testing.T, p string) { mkdir(t, p) }},
+		{"a folder", func(t *testing.T, p string) {
+			t.Helper()
+			mkdir(t, p)
+		}},
 		{"a FIFO", func(t *testing.T, p string) {
+			t.Helper()
 			if err := syscall.Mkfifo(p, 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"an empty file", func(t *testing.T, p string) { writeFile(t, p, "") }},
-		{"not a tar", func(t *testing.T, p string) { writeFile(t, p, "not a tar S3CRET-VALUE\n") }},
+		{"an empty file", func(t *testing.T, p string) {
+			t.Helper()
+			writeFile(t, p, "")
+		}},
+		{"not a tar", func(t *testing.T, p string) {
+			t.Helper()
+			writeFile(t, p, "not a tar S3CRET-VALUE\n")
+		}},
 		{"an OCI layout with no manifest.json", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"oci-layout": `{"imageLayoutVersion":"1.0.0"}`, "index.json": `{"schemaVersion":2,"manifests":[]}`})
 		}},
 		{"a manifest.json that lists no image", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"manifest.json": "[]"})
 		}},
 		{"a manifest.json whose config is not in the tar", func(t *testing.T, p string) {
+			t.Helper()
 			writeTar(t, p, map[string]string{"manifest.json": `[{"Config":"blobs/sha256/absent","RepoTags":[],"Layers":[]}]`})
 		}},
 	} {
@@ -360,13 +376,13 @@ func TestArchiveThatDoesNotExist(t *testing.T) {
 }
 
 func TestArchiveWithOneImage(t *testing.T) {
-	dir, real := project(t)
+	dir, realValue := project(t)
 	writeArchive(t, filepath.Join(dir, "S3CRET-VALUE.tar"), 1)
 	c, err := loadWith(t, dir, archiveConfig(t), noEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := c.Images["orders"].Archive, filepath.Join(real, "S3CRET-VALUE.tar"); got != want {
+	if got, want := c.Images["orders"].Archive, filepath.Join(realValue, "S3CRET-VALUE.tar"); got != want {
 		t.Errorf("archive %q, want %q", got, want)
 	}
 }
@@ -378,14 +394,18 @@ func TestCustomImageForms(t *testing.T) {
 	custom := func(image string) string {
 		return variant(t, withImages, httpProbe, "probe:\n  custom:\n    image: \""+image+"\"\n    command: [sh]\n")
 	}
-	for _, image := range []string{"${images.probe.ref}", "registry.example/tools/busybox@${images.probe.digest}",
-		"${images.probe.repository}@${images.probe.digest}"} {
+	for _, image := range []string{
+		"${images.probe.ref}", "registry.example/tools/busybox@${images.probe.digest}",
+		"${images.probe.repository}@${images.probe.digest}",
+	} {
 		if _, err := loadText(t, custom(image)); err != nil {
 			t.Errorf("image %q: %v", image, err)
 		}
 	}
-	for _, image := range []string{"${images.probe.repository}", "x${images.probe.ref}", "a@b@${images.probe.digest}",
-		"not a repo@${images.probe.digest}"} {
+	for _, image := range []string{
+		"${images.probe.repository}", "x${images.probe.ref}", "a@b@${images.probe.digest}",
+		"not a repo@${images.probe.digest}",
+	} {
 		_, err := loadText(t, custom(image))
 		rejected(t, err, "probe.custom.image")
 		rejected(t, err, "must name a digest: REPOSITORY@sha256:…, ${images.NAME.ref}, or a reference that ends in @${images.NAME.digest}")

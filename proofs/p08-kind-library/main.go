@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strings"
 	"syscall"
@@ -31,8 +32,6 @@ import (
 	"sigs.k8s.io/kind/pkg/apis/config/defaults"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
 	"sigs.k8s.io/kind/pkg/cmd/kind/version"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -103,7 +102,7 @@ func run() int {
 		c.fail("a temporary folder for config.json: %v", err)
 		return summary(c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	configJSON := filepath.Join(dir, "config.json")
 	if err := os.WriteFile(configJSON, []byte(authsJSON), 0o600); err != nil {
 		c.fail("writing config.json: %v", err)
@@ -180,7 +179,9 @@ func run() int {
 
 	// Action 6: facts and the plan's versions.
 	out, err := exec.CommandContext(ctx, engine, "info", "--format", "{{json .}}").Output()
-	var engineInfo struct{ SecurityOptions []string }
+	var engineInfo struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err == nil {
 		err = json.Unmarshal(out, &engineInfo)
 	}
@@ -202,8 +203,10 @@ func run() int {
 		c.fail("defaults.Image is %q, want kindest/node:v1.37.0@sha256:…", defaults.Image)
 	}
 	var containers []struct {
-		Image  string
-		Config struct{ Image string }
+		Image  string `json:"Image"`
+		Config struct {
+			Image string `json:"Image"`
+		} `json:"Config"`
 	}
 	if err := json.Unmarshal(inspected, &containers); err != nil {
 		info("the image of %s could not be read from %s inspect: %v", controlPlane, engine, err)
@@ -235,7 +238,7 @@ func run() int {
 		c.fail("%s ps -a: %v\n%s", engine, err, out)
 	} else {
 		var left []string
-		for _, n := range strings.Fields(string(out)) {
+		for n := range strings.FieldsSeq(string(out)) {
 			if strings.HasPrefix(n, clusterName) {
 				left = append(left, n)
 			}

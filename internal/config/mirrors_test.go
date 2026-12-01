@@ -59,13 +59,19 @@ func TestMirrorNoteComparesHostsAsWritten(t *testing.T) {
 	}{
 		{"an image with :443, an entry without", "registry.example", "registry.example:443/team/orders", ""},
 		{"an entry with :443, an image without", "registry.example:443", "registry.example/team/orders", ""},
-		{"an entry with :443, an image with it", "registry.example:443", "registry.example:443/team/orders",
-			note("registry.example:443", "mirror.corp.example/r")},
-		{"index.docker.io, a docker.io entry", "docker.io", "index.docker.io/library/orders",
-			note("docker.io", "mirror.corp.example/r")},
+		{
+			"an entry with :443, an image with it", "registry.example:443", "registry.example:443/team/orders",
+			note("registry.example:443", "mirror.corp.example/r"),
+		},
+		{
+			"index.docker.io, a docker.io entry", "docker.io", "index.docker.io/library/orders",
+			note("docker.io", "mirror.corp.example/r"),
+		},
 		{"index.docker.io:443, a docker.io entry", "docker.io", "index.docker.io:443/library/orders", ""},
-		{"index.docker.io:443, its own entry", "index.docker.io:443", "index.docker.io:443/library/orders",
-			note("index.docker.io:443", "mirror.corp.example/r")},
+		{
+			"index.docker.io:443, its own entry", "index.docker.io:443", "index.docker.io:443/library/orders",
+			note("index.docker.io:443", "mirror.corp.example/r"),
+		},
 		{"an IPv6 address with no port", "[fd00::5]", "[fd00::5]/team/orders", note("[fd00::5]", "mirror.corp.example/r")},
 	} {
 		t.Run(r.name, func(t *testing.T) {

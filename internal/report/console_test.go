@@ -23,8 +23,10 @@ func failRun() Run {
 	r.Verdict = "fail"
 	r.Windows = []Window{
 		{Name: "steady", Start: at(0), End: at(10_000), Result: "pass", Checks: 2000, SlowestMs: new(39.0), LagMs: new(5.0)},
-		{Name: "deploy", Start: at(10_000), End: at(39_100), Result: "fail", Checks: 5820, Failed: 243, FailedAfterFinish: 31,
-			FailedByClass: map[string]int{"refused": 198, "timeout": 45}, FirstFailure: at(15_310), SlowestMs: new(198.0), LagMs: new(12.0)},
+		{
+			Name: "deploy", Start: at(10_000), End: at(39_100), Result: "fail", Checks: 5820, Failed: 243, FailedAfterFinish: 31,
+			FailedByClass: map[string]int{"refused": 198, "timeout": 45}, FirstFailure: at(15_310), SlowestMs: new(198.0), LagMs: new(12.0),
+		},
 		{Name: "rollback", Result: "not-run"},
 	}
 	r.Transitions = []Transition{{Name: "deploy", Command: new("ok"), Workloads: []Workload{ordersReplaced(800)}}}
@@ -67,16 +69,20 @@ func beforeFirstRun() Run {
 	r.Transitions = nil
 	r.Images[0].RunBy = nil
 	r.Install = &Install{Ready: *at(-21_000)}
-	r.Reasons = []Reason{{Code: "probe-not-started", Verdict: "not-verified", Decided: true,
-		Text: "no observation within limits.timeout; the pod is Pending; container probe is waiting: ImagePullBackOff"}}
+	r.Reasons = []Reason{{
+		Code: "probe-not-started", Verdict: "not-verified", Decided: true,
+		Text: "no observation within limits.timeout; the pod is Pending; container probe is waiting: ImagePullBackOff",
+	}}
 	return r
 }
 
 // inInstallRun is a run that a signal ended in the install window.
 func inInstallRun() Run {
 	r := beforeFirstRun()
-	r.Install = &Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
-		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0)}
+	r.Install = &Install{
+		Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
+		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0),
+	}
 	r.Reasons = []Reason{{Code: "interrupted", Verdict: "not-verified", Window: "install", Text: "a signal stopped the run", Decided: true}}
 	return r
 }
@@ -85,8 +91,10 @@ func inInstallRun() Run {
 func installDecidedRun() Run {
 	r := beforeFirstRun()
 	r.Install = &Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Settled: at(0), Checks: 1800, SlowestMs: new(44.0), LagMs: new(9.0)}
-	r.Reasons = []Reason{{Code: "probe-silent", Verdict: "not-verified", Window: "install", Decided: true,
-		Text: "no observation for 6.0 s, from 09:59:42.00"}}
+	r.Reasons = []Reason{{
+		Code: "probe-silent", Verdict: "not-verified", Window: "install", Decided: true,
+		Text: "no observation for 6.0 s, from 09:59:42.00",
+	}}
 	return r
 }
 
@@ -103,8 +111,10 @@ func stallRun() Run {
 		{Name: "deploy", Start: at(10_000), End: at(310_000), Result: "fail", Checks: 60000, SlowestMs: new(35.0), LagMs: new(4.0)},
 		{Name: "rollback", Result: "not-run"},
 	}
-	r.Transitions = []Transition{{Name: "deploy", Stalled: true, Command: new("ok"),
-		Workloads: []Workload{{Workload: "deployment/orders", PodsAtStart: 3, PodsCreated: 1, Probed: "yes"}}}}
+	r.Transitions = []Transition{{
+		Name: "deploy", Stalled: true, Command: new("ok"),
+		Workloads: []Workload{{Workload: "deployment/orders", PodsAtStart: 3, PodsCreated: 1, Probed: "yes"}},
+	}}
 	r.Images[0].RunBy = nil
 	r.Reasons = []Reason{
 		{
@@ -183,8 +193,10 @@ func commandsRun() Run {
 // customRun is a pass judged by a custom probe, whose reach the tool does not know.
 func customRun() Run {
 	r := passRun()
-	r.Probes = []Probe{{Kind: "custom", Target: "registry.example/tools/busybox@sha256:" + strings.Repeat("0", 64),
-		EnvNames: []string{"TOKEN", "TARGET"}, CommandCount: 3, Lines: 86, StoppedWhenAsked: new(true)}}
+	r.Probes = []Probe{{
+		Kind: "custom", Target: "registry.example/tools/busybox@sha256:" + strings.Repeat("0", 64),
+		EnvNames: []string{"TOKEN", "TARGET"}, CommandCount: 3, Lines: 86, StoppedWhenAsked: new(true),
+	}}
 	for i := range r.Transitions {
 		for j := range r.Transitions[i].Workloads {
 			r.Transitions[i].Workloads[j].Probed = "not known"
@@ -233,27 +245,45 @@ func TestConsoleLines(t *testing.T) {
 		change func(r *Run)
 		want   string
 	}{
-		{"failures crossed a start", failRun, func(r *Run) { r.Windows[1].CrossedStart = 3 },
-			"   not run\n3 failed checks began before the deploy started and ended in it\n\ntransition"},
-		{"one failure crossed a start", failRun, func(r *Run) { r.Windows[1].CrossedStart = 1 },
-			"\n1 failed check began before the deploy started and ended in it\n"},
-		{"JSON lines with no ok", passRun, func(r *Run) { r.Probes[0].JSONLinesWithoutOK = 12 },
-			"status 200-299\n            12 lines were JSON objects with no ok field\n"},
-		{"one JSON line with no ok", passRun, func(r *Run) { r.Probes[0].JSONLinesWithoutOK = 1 },
-			"status 200-299\n            1 line was a JSON object with no ok field\n"},
-		{"https", passRun, func(r *Run) { r.Probes[0].CertificateChecked = new(false) },
-			"status 200-299\n            the server's certificate was not verified\n"},
+		{
+			"failures crossed a start", failRun, func(r *Run) { r.Windows[1].CrossedStart = 3 },
+			"   not run\n3 failed checks began before the deploy started and ended in it\n\ntransition",
+		},
+		{
+			"one failure crossed a start", failRun, func(r *Run) { r.Windows[1].CrossedStart = 1 },
+			"\n1 failed check began before the deploy started and ended in it\n",
+		},
+		{
+			"JSON lines with no ok", passRun, func(r *Run) { r.Probes[0].JSONLinesWithoutOK = 12 },
+			"status 200-299\n            12 lines were JSON objects with no ok field\n",
+		},
+		{
+			"one JSON line with no ok", passRun, func(r *Run) { r.Probes[0].JSONLinesWithoutOK = 1 },
+			"status 200-299\n            1 line was a JSON object with no ok field\n",
+		},
+		{
+			"https", passRun, func(r *Run) { r.Probes[0].CertificateChecked = new(false) },
+			"status 200-299\n            the server's certificate was not verified\n",
+		},
 		{"a custom probe with one item and no env", customRun, func(r *Run) {
 			r.Probes[0].CommandCount, r.Probes[0].ArgsCount, r.Probes[0].EnvNames = 1, 1, nil
 		}, "            command: 1 item; args: 1 item; env: none\n"},
-		{"an env name with a control character", customRun, func(r *Run) { r.Probes[0].EnvNames = []string{"TO\x1bKEN", "TARGET"} },
-			"; env: TO KEN, TARGET\n"},
-		{"a note of the target", passRun, func(r *Run) { r.Probes[0].Notes = []string{affinity} },
-			"status 200-299\n            " + affinity + "\n"},
-		{"a probe that did not stop", passRun, func(r *Run) { r.Probes[0].StoppedWhenAsked = new(false) },
-			"status 200-299\n            the probe did not stop when asked; checks still in flight were not reported\n"},
-		{"variables taken out", passRun, func(r *Run) { r.RemovedVariables = []string{"HELM_DRIVER", "HELM_NAMESPACE"} },
-			"slowest 44 ms, behind 9 ms\ntaken out of the commands' environment: HELM_DRIVER, HELM_NAMESPACE\n\nwindow"},
+		{
+			"an env name with a control character", customRun, func(r *Run) { r.Probes[0].EnvNames = []string{"TO\x1bKEN", "TARGET"} },
+			"; env: TO KEN, TARGET\n",
+		},
+		{
+			"a note of the target", passRun, func(r *Run) { r.Probes[0].Notes = []string{affinity} },
+			"status 200-299\n            " + affinity + "\n",
+		},
+		{
+			"a probe that did not stop", passRun, func(r *Run) { r.Probes[0].StoppedWhenAsked = new(false) },
+			"status 200-299\n            the probe did not stop when asked; checks still in flight were not reported\n",
+		},
+		{
+			"variables taken out", passRun, func(r *Run) { r.RemovedVariables = []string{"HELM_DRIVER", "HELM_NAMESPACE"} },
+			"slowest 44 ms, behind 9 ms\ntaken out of the commands' environment: HELM_DRIVER, HELM_NAMESPACE\n\nwindow",
+		},
 		{"the settle time started again", passRun, func(r *Run) {
 			r.Install.SettleRestartedBy = []string{"no workload was watched 8.0 s after the install was ready"}
 		}, "            slowest 44 ms, behind 9 ms\n            the settle time started again: no workload was watched"},
@@ -275,8 +305,10 @@ func TestConsoleLines(t *testing.T) {
 		{"a reason with no window decided, and the install window did not", installDecidedRun, func(r *Run) {
 			r.Reasons = []Reason{{Code: "workload-unsupported", Verdict: "not-verified", Text: "daemonset/agent updates with OnDelete", Decided: true}}
 		}, "install     settled after 15.0 s under the probe; failures not judged\n"},
-		{"no ms or lag", passRun, func(r *Run) { r.Windows[1].SlowestMs, r.Windows[1].LagMs = nil, nil },
-			"deploy     33.4 s    6,680        0              0         -        -   pass\n"},
+		{
+			"no ms or lag", passRun, func(r *Run) { r.Windows[1].SlowestMs, r.Windows[1].LagMs = nil, nil },
+			"deploy     33.4 s    6,680        0              0         -        -   pass\n",
+		},
 		{"no check in the install window", inInstallRun, func(r *Run) {
 			r.Install.Checks, r.Install.Failed, r.Install.FailedByClass, r.Install.LastFailure = 0, 0, nil, nil
 			r.Install.SlowestMs, r.Install.LagMs = nil, nil
@@ -288,15 +320,23 @@ func TestConsoleLines(t *testing.T) {
 			r.Install.Failed, r.Install.FailedByClass, r.Install.LastFailure = 3000, map[string]int{"503": 3000}, at(-100)
 			r.Install.SlowestMs = nil
 		}, "            3,000 checks, 3,000 failed (503 3,000), the last 0.1 s before the steady window\n            slowest -, behind 9 ms\n"},
-		{"a warning after a pass", passRun, func(r *Run) { r.Warnings = []string{warning} },
-			"  a node drain\n\nwarning: " + warning + "\nresults: /tmp/rollproof-results-7f3a\n"},
-		{"a warning after a fail", failRun, func(r *Run) { r.Warnings = []string{warning} },
-			"  starting then   none\nwarning: " + warning + "\nresults: /tmp/rollproof-results-7f3a\n"},
-		{"no probed workload replaced", passRun, func(r *Run) { r.Transitions[1].Workloads[0].Probed = "no" },
+		{
+			"a warning after a pass", passRun, func(r *Run) { r.Warnings = []string{warning} },
+			"  a node drain\n\nwarning: " + warning + "\nresults: /tmp/rollproof-results-7f3a\n",
+		},
+		{
+			"a warning after a fail", failRun, func(r *Run) { r.Warnings = []string{warning} },
+			"  starting then   none\nwarning: " + warning + "\nresults: /tmp/rollproof-results-7f3a\n",
+		},
+		{
+			"no probed workload replaced", passRun, func(r *Run) { r.Transitions[1].Workloads[0].Probed = "no" },
 			"  deploy      the candidate's start-up and the previous release's shutdown\n" +
-				"  rollback    no probed workload had a pod replaced: the probe watched a rollout that it did not reach\n"},
-		{"whether the probe reached a workload is not known", passRun, func(r *Run) { r.Transitions[1].Workloads[0].Probed = "not known" },
-			"  rollback    the previous release's start-up and the candidate's shutdown\n"},
+				"  rollback    no probed workload had a pod replaced: the probe watched a rollout that it did not reach\n",
+		},
+		{
+			"whether the probe reached a workload is not known", passRun, func(r *Run) { r.Transitions[1].Workloads[0].Probed = "not known" },
+			"  rollback    the previous release's start-up and the candidate's shutdown\n",
+		},
 		{"values files and inline keys", passRun, func(r *Run) {
 			r.Releases[1].ValuesFiles = []string{"values-test.yaml"}
 			r.Releases[1].InlineKeys = []string{"image", "replicas"}
@@ -315,8 +355,10 @@ func TestConsoleLines(t *testing.T) {
 			}
 		}, "deploy      deployment/orders      yes      removed         5.3 s\n" +
 			"            deployment/orders-v2   yes      added           -\n"},
-		{"no cluster yet", notVerifiedRun, func(r *Run) { r.Cluster = nil },
-			"rollproof: NOT VERIFIED   orders (Helm)\n\nreleases"},
+		{
+			"no cluster yet", notVerifiedRun, func(r *Run) { r.Cluster = nil },
+			"rollproof: NOT VERIFIED   orders (Helm)\n\nreleases",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := c.base()
@@ -443,7 +485,7 @@ func TestConsolePrintsEveryReason(t *testing.T) {
 			r := base.run()
 			r.Reasons = nil
 			for i, code := range allCodes {
-				for n := 0; n < 3; n++ {
+				for n := range 3 {
 					window := ""
 					if i%2 == 0 {
 						window = []string{"steady", "deploy", "rollback"}[n]
@@ -522,7 +564,7 @@ func TestConsoleWrapsDetail(t *testing.T) {
 	if !strings.Contains(got, want) {
 		t.Errorf("Console has no\n%s\nin\n%s", want, got)
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "  ") && len(line) > 92 && !strings.Contains(line, long) {
 			t.Errorf("line of %d characters: %s", len(line), line)
 		}
@@ -625,8 +667,8 @@ func TestClean(t *testing.T) {
 		{"C1 high", "a\u009fb", "a b"},
 		{"line separator", "a b", "a b"},
 		{"paragraph separator", "a b", "a b"},
-		{"bidi embedding", "a‪b‮b", "a b b"},
-		{"bidi isolate", "a⁦b⁩b", "a b b"},
+		{"bidi embedding", "a\u202ab\u202eb", "a b b"},
+		{"bidi isolate", "a\u2066b\u2069b", "a b b"},
 		{"empty", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -705,7 +747,7 @@ func TestClassCountsTieBreakByName(t *testing.T) {
 // Text from the cluster, the commands and the configuration cannot redraw or
 // split the verdict line or any other line.
 func TestConsoleCleansEveryField(t *testing.T) {
-	const bad = "\x1b[2J\a\v\f\u0085 ‮\t"
+	const bad = "\x1b[2J\a\v\f\u0085 \u202e\t"
 	r := passRun()
 	r.Name = "or" + bad + "ders"
 	r.Releases[1].Source = "./ch" + bad + "art"
@@ -716,15 +758,17 @@ func TestConsoleCleansEveryField(t *testing.T) {
 	r.Transitions[0].Workloads[0].Workload = "deployment/or" + bad + "ders"
 	r.Warnings = []string{"war" + bad + "ning"}
 	r.Verdict = "fail"
-	r.Reasons = []Reason{{Code: "probe-failures", Verdict: "fail", Window: "deploy", Text: "te" + bad + "xt",
-		Detail: []string{"de" + bad + "tail"}, Decided: true}}
+	r.Reasons = []Reason{{
+		Code: "probe-failures", Verdict: "fail", Window: "deploy", Text: "te" + bad + "xt",
+		Detail: []string{"de" + bad + "tail"}, Decided: true,
+	}}
 	got := Console(r)
 	for _, c := range strings.TrimPrefix(bad, "\x1b[2J") {
 		if strings.ContainsRune(got, c) {
 			t.Errorf("Console holds %U", c)
 		}
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(got, "\n"), "\n") {
 		if strings.ContainsAny(line, "\r\v\f\x1b") {
 			t.Errorf("line %q holds a control character", line)
 		}

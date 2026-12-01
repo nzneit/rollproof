@@ -198,11 +198,16 @@ func logInstallFailures(t *testing.T, rec record) {
 // Row 6. A custom probe stops writing when it first reads the candidate's version from the Service,
 // and never writes again: not verified, probe-silent in the deploy's window.
 func TestCustomProbeGoesSilentOnTheCandidate(t *testing.T) {
-	f := fixture{name: "custom-probe-goes-silent-on-the-candidate",
-		custom: fixtureProbe(map[string]string{"VERSION": "candidate", "ON_VERSION": "silent"})}
+	f := fixture{
+		name:   "custom-probe-goes-silent-on-the-candidate",
+		custom: fixtureProbe(map[string]string{"VERSION": "candidate", "ON_VERSION": "silent"}),
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"probe-silent"}, decided: "probe-silent",
-			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"}})
+		t.Helper()
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"probe-silent"}, decided: "probe-silent",
+			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"},
+		})
 		rec := readRecord(t, outDir(t))
 		checkReasonWindow(t, rec, "probe-silent", "deploy")
 		checkCustomProbeRecord(t, rec, "deploy")
@@ -212,11 +217,16 @@ func TestCustomProbeGoesSilentOnTheCandidate(t *testing.T) {
 // Row 7. A custom probe exits when it first reads the candidate's version from the Service: not
 // verified, probe-exited in the deploy's window.
 func TestCustomProbeExitsOnTheCandidate(t *testing.T) {
-	f := fixture{name: "custom-probe-exits-on-the-candidate",
-		custom: fixtureProbe(map[string]string{"VERSION": "candidate", "ON_VERSION": "exit"})}
+	f := fixture{
+		name:   "custom-probe-exits-on-the-candidate",
+		custom: fixtureProbe(map[string]string{"VERSION": "candidate", "ON_VERSION": "exit"}),
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"probe-exited"}, decided: "probe-exited",
-			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"}})
+		t.Helper()
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"probe-exited"}, decided: "probe-exited",
+			windows: map[string]string{"steady": "pass", "deploy": "not-verified", "rollback": "not-run"},
+		})
 		rec := readRecord(t, outDir(t))
 		checkReasonWindow(t, rec, "probe-exited", "deploy")
 		checkCustomProbeRecord(t, rec, "deploy")
@@ -229,6 +239,7 @@ func TestCustomProbeExitsOnTheCandidate(t *testing.T) {
 func TestTCPLoopJudgesTheFirstFixture(t *testing.T) {
 	f := fixture{name: "tcp-loop-judges-the-first-fixture", custom: tcpProbe}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		rec := readRecord(t, outDir(t))
 		checkCustomProbeRecord(t, rec, "deploy", "rollback")
@@ -245,6 +256,7 @@ func TestTCPLoopJudgesTheFirstFixture(t *testing.T) {
 func TestProbeFailsItsFirstFiveSeconds(t *testing.T) {
 	f := fixture{name: "probe-fails-its-first-five-seconds", custom: fixtureProbe(map[string]string{"FAIL_FIRST": "5s"})}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		rec := readRecord(t, outDir(t))
 		in := rec.Install
 		if in == nil || len(in.SettleRestartedBy) != 0 {
@@ -270,13 +282,16 @@ func TestProbeFailsItsFirstFiveSeconds(t *testing.T) {
 func TestProbeFailsItsFirstTwentySeconds(t *testing.T) {
 	f := fixture{name: "probe-fails-its-first-twenty-seconds", custom: fixtureProbe(map[string]string{"FAIL_FIRST": "20s"})}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		rec := readRecord(t, outDir(t))
 		in := rec.Install
 		if in == nil || len(in.SettleRestartedBy) != 0 {
 			t.Fatalf("install %+v; want a record whose settle time did not start again", in)
 		}
-		expect(t, r, result{exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
-			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"}})
+		expect(t, r, result{
+			exit: 2, verdict: "not-verified", codes: []string{"steady-not-clean"}, decided: "steady-not-clean",
+			windows: map[string]string{"steady": "not-verified", "deploy": "not-run", "rollback": "not-run"},
+		})
 		first, start := steadyStart(t, rec)
 		s := rec.window(t, "steady")
 		if in.Failed == 0 || s.Failed == 0 {
@@ -299,9 +314,12 @@ func TestProbeFailsItsFirstTwentySeconds(t *testing.T) {
 // Row 18. The TCP loop, as a custom probe, judges a candidate with no readiness probe: fail, in the
 // deploy window.
 func TestTCPLoopJudgesACandidateWithoutReadiness(t *testing.T) {
-	f := fixture{name: "tcp-loop-judges-a-candidate-without-readiness", custom: tcpProbe,
-		candidate: map[string]any{"readiness": false, "startDelay": "5s"}}
+	f := fixture{
+		name: "tcp-loop-judges-a-candidate-without-readiness", custom: tcpProbe,
+		candidate: map[string]any{"readiness": false, "startDelay": "5s"},
+	}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"probe-failures"}, decided: "probe-failures", windows: failedDeploy})
 		rec := readRecord(t, outDir(t))
 		checkCustomProbeRecord(t, rec, "deploy")
@@ -316,6 +334,7 @@ func TestTCPLoopJudgesACandidateWithoutReadiness(t *testing.T) {
 func TestCustomProbeIgnoresSIGTERM(t *testing.T) {
 	f := fixture{name: "custom-probe-ignores-sigterm", custom: fixtureProbe(map[string]string{"IGNORE_TERM": "true"})}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		rec := readRecord(t, outDir(t))
 		checkCustomProbeRecord(t, rec, "deploy", "rollback")
@@ -334,6 +353,7 @@ func TestCustomProbeIgnoresSIGTERM(t *testing.T) {
 func TestTCPLoopInARestrictedProbeNamespace(t *testing.T) {
 	f := fixture{name: "tcp-loop-in-a-restricted-probe-namespace", custom: tcpProbe, setup: restrictProbeNamespace}
 	underEachHelm(t, f, func(t *testing.T, r result) {
+		t.Helper()
 		expect(t, r, result{exit: 0, verdict: "pass", windows: allPass})
 		checkSetupOutput(t, "namespace/rollproof-probe labeled")
 		checkCustomProbeRecord(t, readRecord(t, outDir(t)), "deploy", "rollback")

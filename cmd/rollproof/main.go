@@ -73,7 +73,11 @@ func runContext() (ctx context.Context, release func()) {
 				return
 			}
 		}
-		keptSignal.Store(first.(syscall.Signal))
+		// endProcess reads a kept value that is not a syscall.Signal as no
+		// signal, so a signal of another type is not kept.
+		if sig, ok := first.(syscall.Signal); ok {
+			keptSignal.Store(sig)
+		}
 		// Stop returns once no signal is on its way to ch. From then on SIGINT
 		// and SIGTERM take their default action (a SIGINT that was ignored as
 		// the process started is ignored again: see raise), and one that came
@@ -81,7 +85,11 @@ func runContext() (ctx context.Context, release func()) {
 		signal.Stop(ch)
 		select {
 		case second := <-ch:
-			raise(second.(syscall.Signal))
+			// One of another type cannot be raised; the run is cancelled as
+			// when no second signal came.
+			if sig, ok := second.(syscall.Signal); ok {
+				raise(sig)
+			}
 		default:
 		}
 		cancel()
@@ -126,7 +134,7 @@ func raise(sig syscall.Signal) {
 // the command.
 func realMain(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
 	switch args[0] {
@@ -141,7 +149,7 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	case "version":
 		return versionCommand(args[1:], stdout, stderr)
 	}
-	fmt.Fprint(stderr, usageText)
+	fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	return 2
 }
 
@@ -151,7 +159,7 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 func runCommand(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, usageText) }
+	fs.Usage = func() { fmt.Fprint(stderr, usageText) } //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	file := fs.String("f", "rollproof.yaml", "the configuration file")
 	out := fs.String("out", "", "the folder for the results")
 	name := fs.String("name", "", "the cluster's name after the rollproof- prefix")
@@ -165,22 +173,24 @@ func runCommand(args []string, stdout, stderr io.Writer, getenv func(string) str
 	}
 	ctx, release := runContext()
 	defer release()
-	return runOf(ctx, run.Options{ConfigPath: *file, Out: *out, Name: *name, KeepCluster: *keepCluster,
-		Stdout: stdout, Stderr: stderr, Version: version, Getenv: getenv}, realUnits(*keepCluster))
+	return runOf(ctx, run.Options{
+		ConfigPath: *file, Out: *out, Name: *name, KeepCluster: *keepCluster,
+		Stdout: stdout, Stderr: stderr, Version: version, Getenv: getenv,
+	}, realUnits(*keepCluster))
 }
 
 // probeCommand runs the built-in probe as its pod runs it.
 func probeCommand(args []string, stdout, stderr io.Writer) int {
 	o, err := probe.ParseHTTPArgs(args)
 	if err != nil {
-		fmt.Fprintln(stderr, "rollproof: "+err.Error())
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprintln(stderr, "rollproof: "+err.Error()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
+		fmt.Fprint(stderr, usageText)                   //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
 	ctx, stop := probeContext()
 	defer stop()
 	if err := probe.RunHTTP(ctx, o, stdout); err != nil {
-		fmt.Fprintln(stderr, "rollproof: "+err.Error())
+		fmt.Fprintln(stderr, "rollproof: "+err.Error()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 1
 	}
 	return 0
@@ -190,12 +200,12 @@ func probeCommand(args []string, stdout, stderr io.Writer) int {
 // default, one a line.
 func versionCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
-		fmt.Fprint(stderr, usageText)
+		fmt.Fprint(stderr, usageText) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		return 2
 	}
-	fmt.Fprintln(stdout, "rollproof "+version)
-	fmt.Fprintln(stdout, "kind "+cluster.KindVersion())
-	fmt.Fprintln(stdout, "node image "+cluster.DefaultNodeImage())
-	fmt.Fprintln(stdout, "registry image "+cluster.DefaultRegistryImage)
+	fmt.Fprintln(stdout, "rollproof "+version)                           //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "kind "+cluster.KindVersion())                  //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "node image "+cluster.DefaultNodeImage())       //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stdout, "registry image "+cluster.DefaultRegistryImage) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	return 0
 }

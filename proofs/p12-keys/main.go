@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,8 +29,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -67,7 +66,7 @@ func readKeys() (reading, error) {
 	if err != nil {
 		return reading{}, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the file is only read; a close error changes no result
 	uid := strconv.Itoa(os.Getuid()) + ":"
 	for sc := bufio.NewScanner(f); sc.Scan(); {
 		fields := strings.Fields(sc.Text())
@@ -177,7 +176,7 @@ func (r *round) measure(parent context.Context) (notRootless bool) {
 	// result. Every return below calls down and reports its error, so the
 	// deferred call is there for a panic.
 	down := sync.OnceValue(l.Down)
-	defer down()
+	defer down() //nolint:errcheck // every return below calls down and reports its error; this deferred call is for a panic
 	r.read("after Up")
 
 	if r.n == 1 {
@@ -220,7 +219,9 @@ func isRootless(ctx context.Context, engine string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%s info --format {{json .}}: %w", engine, err)
 	}
-	var engineInfo struct{ SecurityOptions []string }
+	var engineInfo struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err := json.Unmarshal(out, &engineInfo); err != nil {
 		return false, fmt.Errorf("reading %s info: %w", engine, err)
 	}
@@ -238,12 +239,12 @@ func (r *round) load(ctx context.Context, l *lab.Lab) error {
 	info("pause image %s", image)
 
 	if _, err := l.Client().CoreV1().Namespaces().Create(ctx,
-		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+		&corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		return fmt.Errorf("creating the namespace %s: %w", namespace, err)
 	}
 	labels := map[string]string{"app": "load"}
 	d := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: namespace, Labels: labels},
+		Name: deployment, Namespace: namespace, Labels: labels,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(int32(replicas)),
 			Selector: &metav1.LabelSelector{MatchLabels: labels},
@@ -312,11 +313,12 @@ func waitFor(ctx context.Context, l *lab.Lab, what string, done func(*appsv1.Dep
 	for {
 		d, err := l.Client().AppsV1().Deployments(namespace).Get(ctx, deployment, metav1.GetOptions{})
 		var last string
-		if err != nil {
+		switch {
+		case err != nil:
 			last = err.Error()
-		} else if done(d) {
+		case done(d):
 			return nil
-		} else {
+		default:
 			st := d.Status
 			last = fmt.Sprintf("generation %d, observedGeneration %d, replicas %d, updatedReplicas %d, readyReplicas %d, availableReplicas %d",
 				d.Generation, st.ObservedGeneration, st.Replicas, st.UpdatedReplicas, st.ReadyReplicas, st.AvailableReplicas)

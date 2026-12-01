@@ -64,6 +64,7 @@ func (h harness) read(t *testing.T, name string) string {
 
 // setKillAfter shortens the wait between SIGTERM and SIGKILL for one test.
 func setKillAfter(t *testing.T, d time.Duration) {
+	t.Helper()
 	old := killAfter
 	killAfter = d
 	t.Cleanup(func() { killAfter = old })
@@ -71,6 +72,7 @@ func setKillAfter(t *testing.T, d time.Duration) {
 
 // setWaitDelay shortens how long Run waits for the output to close after the child exited.
 func setWaitDelay(t *testing.T, d time.Duration) {
+	t.Helper()
 	old := waitDelay
 	waitDelay = d
 	t.Cleanup(func() { waitDelay = old })
@@ -153,7 +155,7 @@ func TestRunEnvironment(t *testing.T) {
 	h := newHarness(t, environ)
 	r := h.runner.Run(context.Background(), Command{Name: "env", Args: []string{"env"}})
 	got := map[string]string{}
-	for _, line := range strings.Split(r.Stdout, "\n") {
+	for line := range strings.SplitSeq(r.Stdout, "\n") {
 		if name, value, ok := strings.Cut(line, "="); ok {
 			got[name] = value
 		}
@@ -285,7 +287,11 @@ func TestRunDoesNotWaitForABackgroundProcess(t *testing.T) {
 	r := h.runner.Run(context.Background(), Command{Name: "c", Args: []string{"sh", "-c", `echo $$ > "$0"; sleep 30 & exit 0`, pidFile}, Timeout: 5 * time.Second})
 	took := time.Since(start)
 	pgid := groupOf(t, pidFile)
-	t.Cleanup(func() { syscall.Kill(-pgid, syscall.SIGKILL) })
+	t.Cleanup(func() {
+		if err := syscall.Kill(-pgid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("kill the background process's group: %v", err)
+		}
+	})
 	if r.Ending != Succeeded || r.ExitCode != 0 || took > 2*time.Second {
 		t.Errorf("got %s with code %d after %v, want ok with code 0 soon after the wait delay", r.Ending, r.ExitCode, took)
 	}
@@ -322,14 +328,16 @@ func TestRunEvidenceKeepsEachStreamsLinesWhole(t *testing.T) {
 	m := mask.New([]mask.Credential{{Username: "ci", Password: "hunter2secret"}})
 	evidence := t.TempDir()
 	environ := append(os.Environ(), "ROLLPROOF_TEST_HEAD=user hunter2", "ROLLPROOF_TEST_TAIL=secret ok")
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: environ,
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: environ,
 		Evidence: func(name string) (io.WriteCloser, error) {
 			f, err := os.Create(filepath.Join(evidence, name))
 			if err != nil {
 				return nil, err
 			}
 			return m.Writer(f), nil
-		}})
+		},
+	})
 	script := `printf %s "$ROLLPROOF_TEST_HEAD"; sleep 0.2; echo warn >&2; sleep 0.2; printf '%s\n' "$ROLLPROOF_TEST_TAIL"`
 	if res := r.Run(context.Background(), Command{Name: "split", Args: []string{"sh", "-c", script}}); res.Ending != Succeeded {
 		t.Fatalf("ending %s", res.Ending)
@@ -489,6 +497,7 @@ func (c *closeRecorder) Close() error {
 	c.closed = true
 	return nil
 }
+
 func (c *closeRecorder) isClosed() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -539,8 +548,10 @@ func TestRunReturnsAtOnceWhenCtxEndsDuringTheGrace(t *testing.T) {
 func TestCloseKillsPendingStops(t *testing.T) {
 	setKillAfter(t, 5*time.Second)
 	rec := &closeRecorder{}
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
-		Evidence: func(string) (io.WriteCloser, error) { return rec, nil }})
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
+		Evidence: func(string) (io.WriteCloser, error) { return rec, nil },
+	})
 	t.Cleanup(r.Close)
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -577,7 +588,7 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 		r := h.runner.Run(context.Background(), Command{Name: "c", Args: []string{"env"}})
 		// env, not sh: sh corrects a PWD that is not its folder, and a Makefile does not.
 		var got []string
-		for _, line := range strings.Split(r.Stdout, "\n") {
+		for line := range strings.SplitSeq(r.Stdout, "\n") {
 			if strings.HasPrefix(line, "PWD=") {
 				got = append(got, line)
 			}
@@ -592,8 +603,10 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			evidence := t.TempDir()
-			r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: tc.kubeconfig, Environ: os.Environ(),
-				Evidence: func(name string) (io.WriteCloser, error) { return os.Create(filepath.Join(evidence, name)) }})
+			r := NewRunner(RunnerOptions{
+				Dir: t.TempDir(), Kubeconfig: tc.kubeconfig, Environ: os.Environ(),
+				Evidence: func(name string) (io.WriteCloser, error) { return os.Create(filepath.Join(evidence, name)) },
+			})
 			res := r.Run(context.Background(), Command{Name: "c", Args: []string{"true"}})
 			if res.Ending != NotStarted || res.ExitCode != -1 {
 				t.Errorf("got %s with code %d, want not-started with code -1", res.Ending, res.ExitCode)
@@ -638,7 +651,7 @@ func TestRunRefusesAndAdapts(t *testing.T) {
 		}
 		res := r.Run(context.Background(), Command{Name: "c", Args: []string{"env"}})
 		var got []string
-		for _, line := range strings.Split(res.Stdout, "\n") {
+		for line := range strings.SplitSeq(res.Stdout, "\n") {
 			if strings.HasPrefix(line, "PWD=") {
 				got = append(got, line)
 			}
@@ -701,8 +714,10 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 	setKillAfter(t, 5*time.Second)
 	setWaitDelay(t, 300*time.Millisecond)
 	rec := &closeRecorder{}
-	r := NewRunner(RunnerOptions{Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
-		Evidence: func(string) (io.WriteCloser, error) { return rec, nil }})
+	r := NewRunner(RunnerOptions{
+		Dir: t.TempDir(), Kubeconfig: testKubeconfig, Environ: os.Environ(),
+		Evidence: func(string) (io.WriteCloser, error) { return rec, nil },
+	})
 	t.Cleanup(r.Close)
 	dir := t.TempDir()
 	pidFile, holderFile := filepath.Join(dir, "pid"), filepath.Join(dir, "holder")
@@ -721,7 +736,11 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 	})
 	res := r.Run(ctx, Command{Name: "c", Args: []string{"sh", "-c", script, pidFile, holderFile}})
 	holder := groupOf(t, holderFile)
-	t.Cleanup(func() { syscall.Kill(holder, syscall.SIGKILL) })
+	t.Cleanup(func() {
+		if err := syscall.Kill(holder, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("kill the holder: %v", err)
+		}
+	})
 	if res.Ending != StoppedBySignal {
 		t.Fatalf("ending %s, want stopped-by-signal", res.Ending)
 	}
@@ -736,8 +755,10 @@ func TestCloseWaitsForEvidenceHeldOutsideTheGroup(t *testing.T) {
 
 func TestRunMaxStdout(t *testing.T) {
 	h := newHarness(t, os.Environ())
-	r := h.runner.Run(context.Background(), Command{Name: "max", MaxStdout: 2 << 20,
-		Args: []string{"sh", "-c", "head -c 3145728 /dev/zero"}})
+	r := h.runner.Run(context.Background(), Command{
+		Name: "max", MaxStdout: 2 << 20,
+		Args: []string{"sh", "-c", "head -c 3145728 /dev/zero"},
+	})
 	if r.Ending != Succeeded {
 		t.Fatalf("ending %s", r.Ending)
 	}

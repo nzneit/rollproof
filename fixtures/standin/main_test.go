@@ -4,14 +4,17 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +30,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 	var reached []string
 	reg := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = append(reached, r.URL.Path)
-		fmt.Fprint(w, r.URL.Path)
+		fmt.Fprint(w, r.URL.Path) //nolint:errcheck // a test's fake registry; a failed write has no reader to tell
 	})
 	h := newHandler(reg, []string{"/docker-io", "/real"}, "u", "p", io.Discard)
 
@@ -42,7 +45,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 		{"/v2/", "", 404},
 	} {
 		reached = nil
-		req := httptest.NewRequest("GET", c.path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), "GET", c.path, nil)
 		req.SetBasicAuth("u", "p")
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -68,7 +71,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 
 	reached = nil
 	plain := newHandler(reg, nil, "u", "p", io.Discard)
-	req := httptest.NewRequest("GET", "/v2/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), "GET", "/v2/", nil)
 	req.SetBasicAuth("u", "p")
 	rec := httptest.NewRecorder()
 	plain.ServeHTTP(rec, req)
@@ -93,7 +96,7 @@ func TestHandlerAsksForALogin(t *testing.T) {
 	}
 	h := newHandler(reg, []string{"/docker-io"}, "u", "p", io.Discard)
 	for _, c := range cases {
-		req := httptest.NewRequest("GET", "/docker-io/v2/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), "GET", "/docker-io/v2/", nil)
 		c.auth(req)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -114,10 +117,10 @@ func TestHandlerLogsEachRequest(t *testing.T) {
 	var log bytes.Buffer
 	h := newHandler(reg, []string{"/docker-io"}, "u", "p", &log)
 
-	first := httptest.NewRequest("HEAD", "/docker-io/v2/x/manifests/d?ns=docker.io", nil)
+	first := httptest.NewRequestWithContext(t.Context(), "HEAD", "/docker-io/v2/x/manifests/d?ns=docker.io", nil)
 	first.SetBasicAuth("u", "p")
 	h.ServeHTTP(httptest.NewRecorder(), first)
-	second := httptest.NewRequest("GET", "/real/v2/", nil)
+	second := httptest.NewRequestWithContext(t.Context(), "GET", "/real/v2/", nil)
 	h.ServeHTTP(httptest.NewRecorder(), second)
 
 	want := "REQ HEAD /docker-io/v2/x/manifests/d user=u status=200\n" +
@@ -128,7 +131,7 @@ func TestHandlerLogsEachRequest(t *testing.T) {
 }
 
 func TestLogConnections(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,28 +148,29 @@ func TestLogConnections(t *testing.T) {
 		}
 	}()
 
-	first, err := net.Dial("tcp", ln.Addr().String())
+	var dialer net.Dialer
+	first, err := dialer.DialContext(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	serverFirst := <-accepted
-	second, err := net.Dial("tcp", ln.Addr().String())
+	second, err := dialer.DialContext(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	serverSecond := <-accepted
-	ln.Close()
-	first.Close()
-	second.Close()
-	serverFirst.Close()
-	serverSecond.Close()
+	for _, c := range []io.Closer{ln, first, second, serverFirst, serverSecond} {
+		if err := c.Close(); err != nil {
+			t.Errorf("close %T: %v", c, err)
+		}
+	}
 
 	want := "CONN " + first.LocalAddr().String() + "\n" +
 		"CONN " + second.LocalAddr().String() + "\n"
 	if got := log.String(); got != want {
 		t.Errorf("log = %q, want %q", got, want)
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(log.String(), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(log.String(), "\n"), "\n") {
 		if !strings.HasPrefix(line, "CONN 127.0.0.1:") {
 			t.Errorf("a line %q, want one that begins CONN 127.0.0.1:", line)
 		}
@@ -201,11 +205,19 @@ func TestLoadImages(t *testing.T) {
 		t.Errorf("standard output = %q, want %q", out, want)
 	}
 
-	resp, err := http.Get(reg.URL + "/v2/" + repository + "/manifests/" + digest.String())
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, reg.URL+"/v2/"+repository+"/manifests/"+digest.String(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the manifest's body: %v", err)
+		}
+	}()
 	if resp.StatusCode != 200 {
 		t.Errorf("GET the manifest by digest: status %d, want 200", resp.StatusCode)
 	}
@@ -254,15 +266,109 @@ func TestCheck(t *testing.T) {
 		t.Errorf("check of a TLS server that answers 401 = %v, want nil", err)
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	address := ln.Addr().String()
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err := check(context.Background(), "http://"+address+"/", 500*time.Millisecond); err == nil {
 		t.Error("check of a closed port = nil, want an error")
 	}
+}
+
+func TestLoads(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "fixture.tar")
+	got, err := loads([]string{"rollproof/fixture=" + archive, "library/orders=b=c.tar"})
+	if err != nil {
+		t.Fatalf("loads = %v, want nil", err)
+	}
+	want := []load{
+		{repository: "rollproof/fixture", archive: archive},
+		{repository: "library/orders", archive: "b=c.tar"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("loads = %+v, want %+v", got, want)
+	}
+
+	none, err := loads(nil)
+	if len(none) != 0 || err != nil {
+		t.Errorf("loads(nil) = %+v, %v, want no loads and nil", none, err)
+	}
+
+	for _, value := range []string{"fixture.tar", "=fixture.tar", "rollproof/fixture="} {
+		_, err := loads([]string{"a=b.tar", value})
+		want := `bad -load "` + value + `": want REPOSITORY=ARCHIVE`
+		if err == nil || err.Error() != want {
+			t.Errorf("loads with %q = %v, want %s", value, err, want)
+		}
+	}
+}
+
+func TestRunWithCheck(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	t.Setenv("STANDIN_PASSWORD", "")
+	if err := run(t.Context(), []string{"-check", srv.URL}); err != nil {
+		t.Errorf("run with -check of a TLS server that answers 401 = %v, want nil", err)
+	}
+}
+
+func TestRunRefusesBeforeServing(t *testing.T) {
+	t.Run("no password", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "")
+		err := run(t.Context(), []string{"-load", "x=y.tar"})
+		if want := "STANDIN_PASSWORD is empty"; err == nil || err.Error() != want {
+			t.Errorf("run = %v, want %s", err, want)
+		}
+	})
+
+	t.Run("a bad -load", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "p")
+		err := run(t.Context(), []string{"-load", "a=b.tar", "-load", "fixture.tar"})
+		if want := `bad -load "fixture.tar": want REPOSITORY=ARCHIVE`; err == nil || err.Error() != want {
+			t.Errorf("run = %v, want %s", err, want)
+		}
+	})
+
+	t.Run("a certificate that cannot be read", func(t *testing.T) {
+		t.Setenv("STANDIN_PASSWORD", "p")
+		dir := t.TempDir()
+		img, err := random.Image(256, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest, err := img.Digest()
+		if err != nil {
+			t.Fatal(err)
+		}
+		archive := filepath.Join(dir, "fixture.tar")
+		if err := tarball.WriteToFile(archive, name.MustParseReference("example.com/rollproof/fixture:latest"), img); err != nil {
+			t.Fatal(err)
+		}
+		certFile := filepath.Join(dir, "cert.pem")
+		keyFile := filepath.Join(dir, "key.pem")
+
+		var runErr error
+		out := captureStdout(t, func() error {
+			runErr = run(t.Context(), []string{
+				"-listen", "127.0.0.1:0", "-cert", certFile, "-key", keyFile,
+				"-load", "rollproof/fixture=" + archive,
+			})
+			return nil
+		})
+		// The archive was pushed before the certificate was read.
+		if want := "LOAD rollproof/fixture@" + digest.String() + "\n"; out != want {
+			t.Errorf("standard output = %q, want %q", out, want)
+		}
+		if !errors.Is(runErr, fs.ErrNotExist) || !strings.Contains(runErr.Error(), certFile) {
+			t.Errorf("run = %v, want an error that wraps fs.ErrNotExist and names %s", runErr, certFile)
+		}
+	})
 }
 
 // captureStdout runs fn with standard output replaced and returns what fn wrote, so that a test's
@@ -291,12 +397,16 @@ func captureStdout(t *testing.T, fn func() error) string {
 }
 
 // writeEmptyManifest writes an archive whose manifest.json holds no image.
-func writeEmptyManifest(path string) error {
+func writeEmptyManifest(path string) (err error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 	tw := tar.NewWriter(f)
 	body := []byte("[]")
 	if err := tw.WriteHeader(&tar.Header{Name: "manifest.json", Mode: 0o644, Size: int64(len(body))}); err != nil {

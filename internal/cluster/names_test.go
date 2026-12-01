@@ -36,11 +36,11 @@ func TestNameFromPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := writeConfig(t, dir)
-	real, err := filepath.EvalSymlinks(file)
+	realValue, err := filepath.EvalSymlinks(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256([]byte(real))
+	sum := sha256.Sum256([]byte(realValue))
 	want := "rollproof-" + hex.EncodeToString(sum[:])[:10]
 
 	link := filepath.Join(t.TempDir(), "link.yaml")

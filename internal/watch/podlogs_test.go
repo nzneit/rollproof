@@ -32,8 +32,10 @@ func logPod(name, uid, ownerKind, ownerName string, restarts int32, containers .
 	p := pod(name, uid, ownerKind, ownerName, true, false)
 	for _, c := range containers {
 		p.Spec.Containers = append(p.Spec.Containers, corev1.Container{Name: c})
-		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{Name: c, RestartCount: restarts,
-			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}}})
+		p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, corev1.ContainerStatus{
+			Name: c, RestartCount: restarts,
+			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}},
+		})
 	}
 	return p
 }
@@ -57,7 +59,14 @@ func serveLogs(client *fake.Clientset, fail error) {
 		if fail != nil {
 			return true, nil, fail
 		}
-		o := a.(k8stesting.GenericAction).GetValue().(*corev1.PodLogOptions)
+		g, ok := a.(k8stesting.GenericAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.GenericAction", a)
+		}
+		o, ok := g.GetValue().(*corev1.PodLogOptions)
+		if !ok {
+			return true, nil, fmt.Errorf("the action's value is a %T, want a *corev1.PodLogOptions", g.GetValue())
+		}
 		text := "log of " + o.Container + "\n"
 		if o.Previous {
 			text = "previous run of " + o.Container + "\n"
@@ -100,9 +109,10 @@ func create(t *testing.T, client *fake.Clientset, objs ...runtime.Object) {
 	}
 }
 
-func deletePod(t *testing.T, client *fake.Clientset, name string) {
+// deletePod deletes the pod orders-a-1 of namespace orders through client.
+func deletePod(t *testing.T, client *fake.Clientset) {
 	t.Helper()
-	if err := client.CoreV1().Pods("orders").Delete(t.Context(), name, metav1.DeleteOptions{}); err != nil {
+	if err := client.CoreV1().Pods("orders").Delete(t.Context(), "orders-a-1", metav1.DeleteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -112,9 +122,10 @@ func deletePod(t *testing.T, client *fake.Clientset, name string) {
 func watchLogs(t *testing.T, fail error) (*Watcher, *fake.Clientset, *evidenceFiles) {
 	t.Helper()
 	ev := newEvidence()
-	w, client, _ := startWatcherWith(t, func(o *Options) { o.Selector = "app=orders"; o.Evidence = ev.open }, nil)
-	serveLogs(client, fail)
-	return w, client, ev
+	client := newWatcherClient()
+	serveLogs(client.Clientset, fail)
+	w, _, _ := startWatcherOn(t, client, func(o *Options) { o.Selector = "app=orders"; o.Evidence = ev.open }, nil)
+	return w, client.Clientset, ev
 }
 
 // seen waits up to 5 s of real time until the Watcher has seen the pod name created.
@@ -154,7 +165,7 @@ func TestPodLogsOfWatchedPods(t *testing.T) {
 				logPod("batch-a-1", "k1", "ReplicaSet", "batch-a", 0, "app"))
 			ev.holds(t, "pods/orders-a-1/app.log", "log of app\n")
 			ev.holds(t, "pods/orders-a-1/sidecar.log", "log of sidecar\n")
-			deletePod(t, client, "orders-a-1")
+			deletePod(t, client)
 			if got := ev.text(t, "pods/orders-a-1/app.log"); got != "log of app\n" {
 				t.Errorf("app.log %q", got)
 			}
@@ -178,7 +189,7 @@ func TestPodLogsKeepThePreviousRun(t *testing.T) {
 		t.Errorf("app.previous.log %q", got)
 	}
 	ev.holds(t, "pods/orders-a-1/app.log", "log of app\n")
-	deletePod(t, client, "orders-a-1")
+	deletePod(t, client)
 	if got := ev.text(t, "pods/orders-a-1/app.log"); got != "log of app\n" {
 		t.Errorf("app.log %q", got)
 	}
@@ -194,7 +205,7 @@ func TestPodLogsWaitForTheContainerToStart(t *testing.T) {
 	}
 	update(t, client, logPod("orders-a-1", "a1", "ReplicaSet", "orders-a", 0, "app"))
 	ev.holds(t, "pods/orders-a-1/app.log", "log of app\n")
-	deletePod(t, client, "orders-a-1")
+	deletePod(t, client)
 	if got := ev.text(t, "pods/orders-a-1/app.log"); got != "log of app\n" {
 		t.Errorf("app.log %q", got)
 	}
@@ -210,7 +221,7 @@ func TestPodLogsOfAPodGoneBeforeItsLogWasRead(t *testing.T) {
 		create(t, client, deployment("orders", 1, 1, 1, 1, 1, 1), replicaSet("orders-a", "orders"),
 			waiting(logPod("orders-a-1", "a1", "ReplicaSet", "orders-a", 0, "app")))
 		time.Sleep(500 * time.Millisecond)
-		deletePod(t, client, "orders-a-1")
+		deletePod(t, client)
 		if got, want := ev.text(t, "pods/orders-a-1/app.log"), prefix+"the pod was gone before the container started\n"; got != want {
 			t.Errorf("app.log %q, want %q", got, want)
 		}
@@ -222,7 +233,7 @@ func TestPodLogsOfAPodGoneBeforeItsLogWasRead(t *testing.T) {
 			create(t, client, deployment("orders", 1, 1, 1, 1, 1, 1), replicaSet("orders-a", "orders"),
 				logPod("orders-a-1", "a1", "ReplicaSet", "orders-a", restarts, "app"))
 			time.Sleep(500 * time.Millisecond)
-			deletePod(t, client, "orders-a-1")
+			deletePod(t, client)
 			files := map[string]string{"pods/orders-a-1/app.log": prefix}
 			if restarts > 0 {
 				files["pods/orders-a-1/app.previous.log"] = "rollproof: the previous run of container app could not be read: "
@@ -246,7 +257,7 @@ func TestStopClosesThePodLogs(t *testing.T) {
 	ev.holds(t, "pods/orders-a-1/sidecar.log", "log of sidecar\n")
 	w.Stop()
 	for _, n := range ev.names() {
-		if text, _, closed := ev.state(n); !closed {
+		if text, closed := ev.state(n); !closed {
 			t.Errorf("%s is open when Stop has returned (it holds %q)", n, text)
 		}
 	}
@@ -258,16 +269,22 @@ func TestPodEvents(t *testing.T) {
 	close(exited)
 	drive(t, clock, res)
 	end := clock.Now()
-	loose := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "loose-1", Namespace: "orders", UID: "l1"}}
+	loose := &corev1.Pod{Name: "loose-1", Namespace: "orders", UID: "l1"}
 	create(t, client, loose)
 	wl := "deployment/orders"
 	want := []PodEvent{
-		{t0, "orders-a-1", wl, "created"}, {t0, "orders-a-1", wl, "ready"},
-		{t0, "orders-a-2", wl, "created"}, {t0, "orders-a-2", wl, "ready"},
-		{at(1), "orders-a-1", wl, "deleted"}, {at(1), "orders-a-1", wl, "gone"},
-		{at(1), "orders-a-2", wl, "deleted"}, {at(1), "orders-a-2", wl, "gone"},
-		{at(1), "orders-b-1", wl, "created"}, {at(1), "orders-b-1", wl, "ready"},
-		{at(1), "orders-b-2", wl, "created"}, {at(1), "orders-b-2", wl, "ready"},
+		{t0, "orders-a-1", wl, "created"},
+		{t0, "orders-a-1", wl, "ready"},
+		{t0, "orders-a-2", wl, "created"},
+		{t0, "orders-a-2", wl, "ready"},
+		{at(1), "orders-a-1", wl, "deleted"},
+		{at(1), "orders-a-1", wl, "gone"},
+		{at(1), "orders-a-2", wl, "deleted"},
+		{at(1), "orders-a-2", wl, "gone"},
+		{at(1), "orders-b-1", wl, "created"},
+		{at(1), "orders-b-1", wl, "ready"},
+		{at(1), "orders-b-2", wl, "created"},
+		{at(1), "orders-b-2", wl, "ready"},
 		{end, "loose-1", "", "created"}, // no owner, so no workload; no Ready condition, so no ready
 	}
 	var got []PodEvent
@@ -421,8 +438,10 @@ func watchScripted(t *testing.T, script ...logStream) (*Watcher, *scriptedLogs, 
 	})
 	ev := newEvidence()
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), s, Options{Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now, Evidence: ev.open})
+	w, err := Start(t.Context(), s, Options{
+		Namespace: "orders", Selector: "app=orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now, Evidence: ev.open,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +457,7 @@ func TestPodLogsOfAStreamCutWhileRead(t *testing.T) {
 	create(t, client.Clientset, deployment("orders", 1, 1, 1, 1, 1, 1), replicaSet("orders-a", "orders"),
 		logPod("orders-a-1", "a1", "ReplicaSet", "orders-a", 0, "app"))
 	ev.holds(t, "pods/orders-a-1/app.log", "one\n")
-	deletePod(t, client.Clientset, "orders-a-1")
+	deletePod(t, client.Clientset)
 	got := ev.text(t, "pods/orders-a-1/app.log")
 	const start = "one\nrollproof: the log of container app could not be read: "
 	if !strings.HasPrefix(got, start) || !strings.HasSuffix(got, cut.Error()+"\n") || strings.Count(got, "\n") != 2 {

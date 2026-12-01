@@ -39,17 +39,23 @@ func (tr Transition) Conditions(commandSucceeded bool) []verdict.Condition {
 		}
 		cs = append(cs, verdict.Condition{Code: verdict.TransitionStalled, Text: text})
 		if len(tr.Unschedulable) > 0 {
-			cs = append(cs, verdict.Condition{Code: verdict.PodUnschedulable,
-				Text: strings.Join(tr.Unschedulable, "; ") + "; a rolling update needs room for one more pod"})
+			cs = append(cs, verdict.Condition{
+				Code: verdict.PodUnschedulable,
+				Text: strings.Join(tr.Unschedulable, "; ") + "; a rolling update needs room for one more pod",
+			})
 		}
 	case !tr.Stalled && !finished:
-		cs = append(cs, verdict.Condition{Code: verdict.InternalError,
-			Text: "the transition was judged before its window ended"})
+		cs = append(cs, verdict.Condition{
+			Code: verdict.InternalError,
+			Text: "the transition was judged before its window ended",
+		})
 	}
 	if missed {
-		cs = append(cs, verdict.Condition{Code: verdict.InternalError,
+		cs = append(cs, verdict.Condition{
+			Code: verdict.InternalError,
 			Text: fmt.Sprintf("the watch of the cluster missed changes %.1f s after the transition began",
-				tr.Missed.Sub(tr.Began).Seconds())})
+				tr.Missed.Sub(tr.Began).Seconds()),
+		})
 	}
 	if len(tr.Unsupported) > 0 {
 		// A Transition holds no object. The API server admits only RollingUpdate and OnDelete as a
@@ -60,8 +66,10 @@ func (tr Transition) Conditions(commandSucceeded bool) []verdict.Condition {
 		}))
 	}
 	if finished && commandSucceeded && !tr.Replaced {
-		cs = append(cs, verdict.Condition{Code: verdict.NoPodReplaced,
-			Text: "the transition finished and replaced no pod: it changed nothing the test can judge"})
+		cs = append(cs, verdict.Condition{
+			Code: verdict.NoPodReplaced,
+			Text: "the transition finished and replaced no pod: it changed nothing the test can judge",
+		})
 	}
 	return cs
 }
@@ -73,8 +81,10 @@ func unsupported(ws []Workload, updateType func(Workload) string) verdict.Condit
 	for i, w := range ws {
 		parts[i] = w.String() + " updates with " + updateType(w)
 	}
-	return verdict.Condition{Code: verdict.WorkloadUnsupported,
-		Text: strings.Join(parts, "; ") + "; the tool judges only a workload that updates by rolling"}
+	return verdict.Condition{
+		Code: verdict.WorkloadUnsupported,
+		Text: strings.Join(parts, "; ") + "; the tool judges only a workload that updates by rolling",
+	}
 }
 
 // copied returns tr with every list copied, so that a caller that changes one changes nothing in
@@ -120,8 +130,10 @@ func (t *Tracker) counts(tr *transition, b time.Time) []Count {
 	for i, w := range ws {
 		index[w] = i
 		rec := t.workloads[w]
-		cs[i] = Count{Workload: w, Added: !tr.existed[w],
-			Removed: tr.existed[w] && !rec.gone.IsZero() && !rec.gone.After(b)}
+		cs[i] = Count{
+			Workload: w, Added: !tr.existed[w],
+			Removed: tr.existed[w] && !rec.gone.IsZero() && !rec.gone.After(b),
+		}
 	}
 	began := tr.t.Began
 	digests := make([]map[string]bool, len(ws))
@@ -366,12 +378,13 @@ func (t *Tracker) InstallState(began, exited, now time.Time) (Install, bool, err
 	case t.install == nil && !exited.IsZero() && len(watched) == 0 && !now.Before(exited.Add(t.o.Settle)):
 		return Install{}, false, t.nothingWatched()
 	case !now.Before(began.Add(t.o.Timeout)):
-		text := "the install was not ready within limits.timeout"
+		var text strings.Builder
+		text.WriteString("the install was not ready within limits.timeout")
 		lines, _ := t.incomplete(part, now)
 		for _, s := range lines {
-			text += "\n" + s
+			text.WriteString("\n" + s)
 		}
-		return Install{}, false, verdict.Condition{Code: verdict.InstallFailed, Text: text}
+		return Install{}, false, verdict.Condition{Code: verdict.InstallFailed, Text: text.String()}
 	}
 	return Install{}, false, nil
 }

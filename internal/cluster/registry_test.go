@@ -104,6 +104,7 @@ func TestWaitForRegistryReportsTheLastAnswer(t *testing.T) {
 	// hangs returns a server that answers its first `answered` requests with 503 and holds every
 	// later one until the client gives up.
 	hangs := func(t *testing.T, answered int32) string {
+		t.Helper()
 		done := make(chan struct{})
 		var n atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +122,7 @@ func TestWaitForRegistryReportsTheLastAnswer(t *testing.T) {
 		return srv.URL + "/v2/"
 	}
 	refused := func(t *testing.T) string {
+		t.Helper()
 		srv := httptest.NewServer(http.NotFoundHandler())
 		url := srv.URL + "/v2/"
 		srv.Close()
@@ -131,10 +133,18 @@ func TestWaitForRegistryReportsTheLastAnswer(t *testing.T) {
 		url  func(t *testing.T) string
 		want string // in the error's text
 	}{
-		{"a 503, then requests that hang past the deadline", func(t *testing.T) string { return hangs(t, 1) },
-			"with 200 in time; the last answer: 503 Service Unavailable"},
+		{
+			"a 503, then requests that hang past the deadline", func(t *testing.T) string {
+				t.Helper()
+				return hangs(t, 1)
+			},
+			"with 200 in time; the last answer: 503 Service Unavailable",
+		},
 		{"connections refused", refused, "connection refused"},
-		{"no answer at all", func(t *testing.T) string { return hangs(t, 0) }, "before the deadline"},
+		{"no answer at all", func(t *testing.T) string {
+			t.Helper()
+			return hangs(t, 0)
+		}, "before the deadline"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			url := tc.url(t)

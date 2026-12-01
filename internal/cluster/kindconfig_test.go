@@ -83,8 +83,10 @@ func readsBack(t *testing.T, c *v1alpha4.Cluster, out []byte) {
 }
 
 func TestKindConfigMountsTheCredentials(t *testing.T) {
-	s := Spec{Name: "rollproof-x", RunDir: "/tmp/rollproof-x", Workers: 3,
-		Registries: []config.Registry{{Host: "registry.example", Username: "ci", Password: "pw"}}}
+	s := Spec{
+		Name: "rollproof-x", RunDir: "/tmp/rollproof-x", Workers: 3,
+		Registries: []config.Registry{{Host: "registry.example", Username: "ci", Password: "pw"}},
+	}
 	c := KindConfig(s, true)
 	out := encodeKind(t, c)
 	golden(t, "kind-credentials.golden.yaml", out)

@@ -62,7 +62,8 @@ type PodOptions struct {
 	Args                []string
 	Drain, StartTimeout time.Duration
 	// Raw receives every line of the probe's pod log, as read, with the runtime's timestamp. It
-	// must not be nil: NewPod panics when it is.
+	// must not be nil: NewPod panics when it is. The probe ignores Raw's errors, so a writer that
+	// must report a failed write does so itself.
 	Raw io.Writer
 	Now func() time.Time
 
@@ -79,7 +80,8 @@ type PodOptions struct {
 	// API last gave it, and probe-pod/<container>.log for each container other than probe.
 	// Written once, just before the probe's pod is deleted, after a start without a first
 	// observation or at the stop. A part that cannot be read holds the reason in its place;
-	// a file that cannot be opened is skipped. Nil writes nothing.
+	// a file that cannot be opened is skipped. Nil writes nothing. The probe ignores the errors
+	// of Evidence's writers, so a writer that must report a failed write or close does so itself.
 	Evidence func(name string) (io.WriteCloser, error)
 	// MirrorNote names the mirror of an image's host for the text of a probe that never
 	// started: when the probe's container waits with ErrImagePull or ImagePullBackOff, the
@@ -210,8 +212,10 @@ func (x exit) fault(now func() time.Time) *verdict.Condition {
 	if at.IsZero() {
 		at = now()
 	}
-	return &verdict.Condition{Code: verdict.ProbeExited, At: at,
-		Text: fmt.Sprintf("the probe exited with exit code %d (%s)", x.code, x.reason)}
+	return &verdict.Condition{
+		Code: verdict.ProbeExited, At: at,
+		Text: fmt.Sprintf("the probe exited with exit code %d (%s)", x.code, x.reason),
+	}
 }
 
 // beforeStart is the error of Start for an exit before the first observation.
@@ -219,8 +223,10 @@ func (x exit) beforeStart() verdict.Condition {
 	if x.gone {
 		return verdict.Condition{Code: verdict.ProbeExited, Text: "the probe's pod is gone"}
 	}
-	return verdict.Condition{Code: verdict.ProbeExited,
-		Text: fmt.Sprintf("the probe exited before its first observation, with exit code %d (%s)", x.code, x.reason)}
+	return verdict.Condition{
+		Code: verdict.ProbeExited,
+		Text: fmt.Sprintf("the probe exited before its first observation, with exit code %d (%s)", x.code, x.reason),
+	}
 }
 
 // podStateText is the pod's state for the text of ProbeNotStarted. A pod that was never read is
@@ -231,19 +237,20 @@ func podStateText(pod *corev1.Pod, note func(string) string) string {
 	if pod == nil {
 		return "the pod is " + string(corev1.PodUnknown)
 	}
-	s := "the pod is " + string(pod.Status.Phase)
+	var s strings.Builder
+	s.WriteString("the pod is " + string(pod.Status.Phase))
 	for _, c := range pod.Status.Conditions {
 		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse {
-			s += "; not scheduled: " + c.Message
+			s.WriteString("; not scheduled: " + c.Message)
 		}
 	}
 	for _, c := range pod.Status.ContainerStatuses {
 		if c.Name != "probe" || c.State.Waiting == nil {
 			continue
 		}
-		s += "; container probe is waiting: " + c.State.Waiting.Reason
+		s.WriteString("; container probe is waiting: " + c.State.Waiting.Reason)
 		if c.State.Waiting.Message != "" {
-			s += ": " + c.State.Waiting.Message
+			s.WriteString(": " + c.State.Waiting.Message)
 		}
 		if note == nil {
 			continue
@@ -258,12 +265,12 @@ func podStateText(pod *corev1.Pod, note func(string) string) string {
 				continue
 			}
 			if sentence := note(spec.Image); sentence != "" {
-				s += "; " + sentence
+				s.WriteString("; " + sentence)
 			}
 			break
 		}
 	}
-	return s
+	return s.String()
 }
 
 // probeRun is the two goroutines of a started probe, the follower and the watcher, and what
@@ -404,7 +411,7 @@ func (p *Pod) Start(ctx context.Context) (Started, error) {
 		return Started{}, err
 	}
 	if err := p.judgeStart(r); err != nil {
-		p.halt(ctx, r)
+		p.halt(ctx, r) //nolint:errcheck // halt keeps its Facts and error, and Stop gives them back; Start returns the start's own error
 		return Started{}, err
 	}
 	r.mu.Lock()
@@ -442,8 +449,10 @@ func (p *Pod) replace(ctx context.Context, timeout <-chan time.Time) (time.Time,
 	asked := p.o.Now()
 	_, err = p.pods().Create(ctx, podSpec(p.o), metav1.CreateOptions{})
 	if apierrors.IsInvalid(err) || apierrors.IsForbidden(err) || apierrors.IsBadRequest(err) {
-		return asked, verdict.Condition{Code: verdict.ProbeNotStarted,
-			Text: "the API server refused the probe's pod: " + err.Error()}
+		return asked, verdict.Condition{
+			Code: verdict.ProbeNotStarted,
+			Text: "the API server refused the probe's pod: " + err.Error(),
+		}
 	}
 	return asked, err
 }
@@ -457,13 +466,17 @@ func (p *Pod) judgeStart(r *probeRun) error {
 	case r.exitFirst != nil:
 		return r.exitFirst.beforeStart()
 	case !r.firstNoted:
-		return verdict.Condition{Code: verdict.ProbeNotStarted,
-			Text: "no observation within limits.timeout; " + podStateText(r.lastPod, p.o.MirrorNote)}
+		return verdict.Condition{
+			Code: verdict.ProbeNotStarted,
+			Text: "no observation within limits.timeout; " + podStateText(r.lastPod, p.o.MirrorNote),
+		}
 	}
 	r.clock = r.firstRead.Sub(r.first)
 	if r.clock.Abs() > ClockBound {
-		return verdict.Condition{Code: verdict.RunnerUnsupported,
-			Text: fmt.Sprintf("the nodes' clock differs from the runner's by %v", r.clock.Abs())}
+		return verdict.Condition{
+			Code: verdict.RunnerUnsupported,
+			Text: fmt.Sprintf("the nodes' clock differs from the runner's by %v", r.clock.Abs()),
+		}
 	}
 	return nil
 }
@@ -672,16 +685,16 @@ func (p *Pod) writeEvidence(ctx context.Context) {
 	pod, err := p.pods().Get(readCtx, "probe", metav1.GetOptions{})
 	if err != nil {
 		if w, openErr := open("probe-pod.json"); openErr == nil {
-			io.WriteString(w, "rollproof: the pod could not be read: "+err.Error())
-			w.Close()
+			io.WriteString(w, "rollproof: the pod could not be read: "+err.Error()) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+			w.Close()                                                               //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		}
 		return
 	}
 	// A Pod cannot fail to marshal, so no reason is written for that case; the file is skipped.
 	if b, err := json.MarshalIndent(pod, "", "  "); err == nil {
 		if w, openErr := open("probe-pod.json"); openErr == nil {
-			w.Write(b)
-			w.Close()
+			w.Write(b) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+			w.Close()  //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		}
 	}
 	for _, containers := range [][]corev1.Container{pod.Spec.InitContainers, pod.Spec.Containers} {
@@ -704,21 +717,21 @@ func (p *Pod) writeContainerLog(ctx context.Context, open func(string) (io.Write
 	}
 	rc, err := p.pods().GetLogs("probe", &corev1.PodLogOptions{Container: container}).Stream(ctx)
 	if err != nil {
-		io.WriteString(w, "rollproof: the log could not be read: "+err.Error())
-		w.Close()
+		io.WriteString(w, "rollproof: the log could not be read: "+err.Error()) //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
+		w.Close()                                                               //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 		return
 	}
 	tail := &lastByteWriter{w: w, last: '\n'}
 	_, copyErr := io.Copy(tail, rc)
-	rc.Close()
+	rc.Close() //nolint:errcheck // the log has been read; a close error changes no result
 	if copyErr != nil {
 		if tail.last != '\n' {
-			io.WriteString(w, "\n")
+			io.WriteString(w, "\n") //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
 		}
-		io.WriteString(w, "rollproof: the log could not be read: "+
+		io.WriteString(w, "rollproof: the log could not be read: "+ //nolint:errcheck // the evidence writer warns of its own failed write, as internal/run's does; the probe has no warning of its own
 			strings.ReplaceAll(copyErr.Error(), "\n", " ")+"\n")
 	}
-	w.Close()
+	w.Close() //nolint:errcheck // the evidence writer warns of its own failed close, as internal/run's does; the probe has no warning of its own
 }
 
 // lastByteWriter passes what it is given to w and remembers the last byte that went in.
@@ -767,12 +780,10 @@ func podSpec(o PodOptions) *corev1.Pod {
 	grace := wholeSeconds(o.Drain)
 	token := o.ServiceAccountToken
 	return &corev1.Pod{
-		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "probe",
-			Namespace: cluster.ProbeNamespace,
-			Labels:    map[string]string{"app.kubernetes.io/name": "rollproof-probe"},
-		},
+		APIVersion: "v1", Kind: "Pod",
+		Name:      "probe",
+		Namespace: cluster.ProbeNamespace,
+		Labels:    map[string]string{"app.kubernetes.io/name": "rollproof-probe"},
 		Spec: corev1.PodSpec{
 			AutomountServiceAccountToken: &token,
 			Containers: []corev1.Container{{

@@ -29,7 +29,7 @@ func storeLocal(ctx context.Context, c *cluster.Cluster, entry string, at place,
 	}
 	file := filepath.Join(dir, entry+".tar")
 	// A file that cannot be removed stays in the run's folder, which Delete removes.
-	defer os.Remove(file)
+	defer os.Remove(file) //nolint:errcheck // a file left behind stays in the run's folder, which Delete removes
 	// After --, a value of local that begins with - is an image's name, not an option.
 	out, err := exec.CommandContext(ctx, c.Engine.Binary, "save", "-o", file, "--", local).CombinedOutput()
 	if err != nil {

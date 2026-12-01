@@ -118,7 +118,7 @@ func pickEngine(ctx context.Context) string {
 // is true (the form of Podman). An error when the text is not JSON.
 func rootlessFromInfo(info []byte) (bool, error) {
 	var v struct {
-		SecurityOptions []string
+		SecurityOptions []string `json:"SecurityOptions"`
 		Host            struct {
 			Security struct {
 				Rootless bool `json:"rootless"`
@@ -143,7 +143,7 @@ func isStatic(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the ELF file is only read; a close error changes no result
 	for _, p := range f.Progs {
 		if p.Type == elf.PT_INTERP {
 			return false, nil

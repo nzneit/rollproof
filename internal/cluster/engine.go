@@ -38,8 +38,8 @@ func (e Engine) run(ctx context.Context, args ...string) (string, error) {
 	out := strings.TrimSpace(string(b))
 	if err != nil {
 		last := out
-		if i := strings.LastIndexByte(out, '\n'); i >= 0 {
-			last = out[i+1:]
+		if _, after, ok := strings.CutLast(out, "\n"); ok {
+			last = after
 		}
 		return out, fmt.Errorf("%s %s: %w: %s", e.Binary, strings.Join(args, " "), err, last)
 	}
@@ -98,8 +98,10 @@ func (e Engine) address(ctx context.Context, container, network string) (string,
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil {
 		return "", fmt.Errorf("%s inspect %s: %w", e.Binary, container, err)

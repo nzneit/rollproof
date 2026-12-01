@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"rollproof-proofs/internal/lab"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,8 +28,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -120,7 +119,7 @@ func run() int {
 		c.fail("a temporary folder for liner: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 
 	prove(ctx, c, dir)
 	return summary(ctx, c)
@@ -203,7 +202,7 @@ func prove(ctx context.Context, c *checks, dir string) {
 	info("crictl pull %s in the worker succeeded", p.image)
 
 	// Step 4: the namespace.
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -290,7 +289,7 @@ func (p *proof) waitServiceAccount() error {
 		return getErr == nil
 	})
 	if err != nil && getErr != nil {
-		return fmt.Errorf("%w (last: %v)", err, getErr)
+		return fmt.Errorf("%w (last: %w)", err, getErr)
 	}
 	return err
 }
@@ -366,11 +365,11 @@ func (p *proof) startPod(args ...string) (*corev1.Pod, error) {
 		_, getErr = pods.Get(p.ctx, podName, metav1.GetOptions{})
 		return apierrors.IsNotFound(getErr)
 	}); err != nil {
-		return nil, fmt.Errorf("waiting until the pod %s that was left is gone: %w (last: %v)", podName, err, getErr)
+		return nil, fmt.Errorf("waiting until the pod %s that was left is gone: %w (last: %v)", podName, err, getErr) //nolint:errorlint // getErr can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: namespace},
+		Name: podName, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,
@@ -552,7 +551,7 @@ func (p *proof) read(ctx context.Context, r *rule, opened func(), take func(line
 	if err != nil {
 		return end{}, nil, fmt.Errorf("opening stream %d: %w", r.streams+1, err)
 	}
-	defer body.Close()
+	defer body.Close() //nolint:errcheck // the log stream is only read; a close error changes no result
 	r.streams++
 	if opened != nil {
 		opened()

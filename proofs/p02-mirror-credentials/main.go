@@ -30,6 +30,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,8 +44,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -345,7 +344,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, work)
 	return summary(ctx, c)
 }
@@ -475,8 +474,12 @@ func prove(ctx context.Context, c *checks, work string) {
 		u         cred
 		want      int
 	}{
-		{"M", mregPort, aCred, 200}, {"M", mregPort, mCred, 200}, {"M", mregPort, hCred, 401},
-		{"R", rregPort, aCred, 200}, {"R", rregPort, hCred, 200}, {"R", rregPort, mCred, 401},
+		{"M", mregPort, aCred, 200},
+		{"M", mregPort, mCred, 200},
+		{"M", mregPort, hCred, 401},
+		{"R", rregPort, aCred, 200},
+		{"R", rregPort, hCred, 200},
+		{"R", rregPort, mCred, 401},
 	} {
 		got, err := status(ctx, http.DefaultClient, "http://127.0.0.1:"+chk.port+"/v2/", &chk.u)
 		if err != nil || got != chk.want {
@@ -487,12 +490,12 @@ func prove(ctx context.Context, c *checks, work string) {
 	}
 
 	// The two logging proxies: M over TLS under its prefix; R over HTTP on 5000 and TLS on 443.
-	mproxyPort, err := freePort()
+	mproxyPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port: %v", err)
 		return
 	}
-	rproxyPort, err := freePort()
+	rproxyPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port: %v", err)
 		return
@@ -509,7 +512,12 @@ func prove(ctx context.Context, c *checks, work string) {
 		c.fail("l.Container(ctx, \"rproxy\", …): %v", err)
 		return
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dt, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		c.fail("http.DefaultTransport is a %T, want an *http.Transport", http.DefaultTransport)
+		return
+	}
+	tr := dt.Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
 	tlsClient := &http.Client{Transport: tr, Timeout: 5 * time.Second}
 	for _, w := range []struct {
@@ -581,7 +589,7 @@ func prove(ctx context.Context, c *checks, work string) {
 	info("in every node: %s %s and %s %s in /etc/hosts; the CA at %s/HOST/ca.pem for each of %s", p.mproxy.Address, mirrorHost, p.rproxy.Address, realTLSName, certsRoot, strings.Join(hosts, ", "))
 
 	// The namespace for the pods.
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -720,7 +728,7 @@ func (p *proof) showPullMode() {
 // dir/file and realm, plain HTTP on 5000, published on a loopback port, and
 // waits until GET /v2/ answers 401. It returns the port.
 func (p *proof) authRegistry(name, dir, file, realm string) (string, lab.Container, error) {
-	port, err := freePort()
+	port, err := freePort(p.ctx)
 	if err != nil {
 		return "", lab.Container{}, err
 	}
@@ -755,7 +763,7 @@ func status(ctx context.Context, client *http.Client, url string, u *cred) (int,
 	if err != nil {
 		return 0, err
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	return resp.StatusCode, nil
 }
 
@@ -773,7 +781,7 @@ func waitStatus(ctx context.Context, client *http.Client, url string, want int) 
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %v", url, want, err)
+			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %w", url, want, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
@@ -864,14 +872,19 @@ func serial() (*big.Int, error) {
 }
 
 // freePort returns a port of 127.0.0.1 that was free a moment ago.
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+func freePort(ctx context.Context) (string, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-	ln.Close()
-	return port, nil
+	addr := ln.Addr()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	return strconv.Itoa(tcp.Port), nil
 }
 
 // copyImage reads the image src, a digest reference in stage, and writes it
@@ -908,7 +921,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1018,7 +1031,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 	ws := p.watched()
 	before := make([]int, len(ws))
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1030,7 +1043,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 
 	o.reqs = map[string][]request{}
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1091,7 +1104,7 @@ func (r pullResult) String() string {
 func (p *proof) podPull(name, ref string) pullResult {
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,
@@ -1437,7 +1450,7 @@ func (p *proof) enableConfigAuth() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("crictl info did not succeed within 2 minutes of the restart: %v", err)
+			return fmt.Errorf("crictl info did not succeed within 2 minutes of the restart: %w", err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1450,7 +1463,7 @@ func (p *proof) enableConfigAuth() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker was not Ready within 2 minutes of the restart (last: %v)", err)
+			return fmt.Errorf("the worker was not Ready within 2 minutes of the restart (last: %v)", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1495,14 +1508,14 @@ func oneLine(s string) string {
 // settledLogs returns the container's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds: a line may reach the log a moment after
 // the request it records was answered.
-func settledLogs(c lab.Container) (string, error) {
-	prev, err := c.Logs()
+func settledLogs(ctx context.Context, c lab.Container) (string, error) {
+	prev, err := c.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := c.Logs()
+		cur, err := c.Logs(ctx)
 		if err != nil {
 			return "", err
 		}

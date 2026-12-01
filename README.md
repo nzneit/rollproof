@@ -125,7 +125,7 @@ The tool runs on Linux only in the first release of the tool. Systems other than
 
 To make the first run below you need:
 
-- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`).
+- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`). The module names `go1.27.4` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-11-29).
 - **A container engine**, Docker or nerdctl. The design calls Docker the supported engine, and nerdctl expected to work and not promised ([design, section 9](docs/specs/2026-11-13-rollproof-design.md#9-cluster-images-and-enterprise-settings)). The status above says where each has run, and that Podman is not promised. On a machine with Podman alone, the tool finds Podman.
 - **No `kind` of your own.** `kind` runs a Kubernetes cluster as containers on one machine ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose); `docs/how-it-works.md`, section 3). The tool carries kind as a library. So the `kind` program is not needed ([design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design)).
 - **One of the two drivers.** A driver is what performs the install, the deploy and the rollback. The Helm driver runs `helm`. The commands driver runs three commands of yours, named `install`, `deploy` and `rollback` ([design, section 7](docs/specs/2026-11-13-rollproof-design.md#7-the-deploy-contract)).
@@ -342,7 +342,7 @@ Each of `docs/probe-contract.md`, `docs/github-actions.md`, `docs/registries.md`
 | The action, its outputs, cancels, the job summary and workflow commands | [`docs/github-actions.md`](docs/github-actions.md) |
 | Registries, credentials, mirrors and what is masked | [`docs/registries.md`](docs/registries.md) |
 | What a run writes, with the reason codes: the report, `result.json`, the evidence | [The design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report) |
-| The suite, the mirror job, the workflows, the unit tests, the proofs and the plans | [`docs/testing.md`](docs/testing.md) |
+| The suite, the mirror job, the workflows, the quality floor, the unit tests, the proofs and the plans | [`docs/testing.md`](docs/testing.md) |
 | Security: what runs with the job's power, and what leaves the runner | [The design, section 11](docs/specs/2026-11-13-rollproof-design.md#11-security) |
 | Why each choice was made, and what it rules out | [The design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design) |
 | Everything else | [The design](docs/specs/2026-11-13-rollproof-design.md) |

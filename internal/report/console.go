@@ -390,8 +390,10 @@ func probeLines(p Probe) []string {
 		if len(p.EnvNames) > 0 {
 			env = strings.Join(p.EnvNames, ", ")
 		}
-		lines = []string{indent + "a custom probe judged this run; the tool does not know what it checks",
-			indent + "command: " + items(p.CommandCount) + "; args: " + items(p.ArgsCount) + "; env: " + env}
+		lines = []string{
+			indent + "a custom probe judged this run; the tool does not know what it checks",
+			indent + "command: " + items(p.CommandCount) + "; args: " + items(p.ArgsCount) + "; env: " + env,
+		}
 	} else {
 		lines = []string{indent + httpSettingsLine(p)}
 	}

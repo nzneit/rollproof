@@ -27,7 +27,7 @@ const (
 func at(ms int) *time.Time { t := t0.Add(time.Duration(ms) * time.Millisecond); return &t }
 
 // stopMs is a quickest stop as the record holds it.
-func stopMs(ms int64) *int64 { return &ms }
+func stopMs(ms int64) *int64 { return new(ms) }
 
 func noEnv(string) string { return "" }
 
@@ -80,7 +80,7 @@ func names(t *testing.T, dir string) []string {
 }
 
 func ordersReplaced(quickest int64) Workload {
-	return Workload{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Probed: "yes", QuickestStopMs: stopMs(quickest)}
+	return Workload{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Probed: "yes", QuickestStopMs: new(quickest)}
 }
 
 // defaultSettings is what the configuration's Settings gives for the
@@ -106,9 +106,11 @@ func passRun() Run {
 			{Name: "deploy", Start: at(10_000), End: at(43_400), Result: "pass", Checks: 6680, SlowestMs: new(212.0), LagMs: new(38.0)},
 			{Name: "rollback", Start: at(43_400), End: at(77_300), Result: "pass", Checks: 6780, SlowestMs: new(187.0), LagMs: new(35.0)},
 		},
-		Install: &Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Settled: at(0),
+		Install: &Install{
+			Ready: *at(-21_000), FirstObservation: at(-15_000), Settled: at(0),
 			Checks: 3000, Failed: 6, FailedByClass: map[string]int{"refused": 5, "timeout": 1},
-			LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0)},
+			LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0),
+		},
 		Transitions: []Transition{
 			{Name: "deploy", Command: new("ok"), Workloads: []Workload{ordersReplaced(5300)}},
 			{Name: "rollback", Command: new("ok"), Workloads: []Workload{ordersReplaced(5200)}},
@@ -238,7 +240,11 @@ func TestOpenFails(t *testing.T) {
 	if err := os.Mkdir(locked, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, c := range []struct {
 		name, out string
 		notAsRoot bool
@@ -353,8 +359,19 @@ func TestNoNulls(t *testing.T) {
 		if err := json.Unmarshal(b, &v); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range v.(map[string]any)["probes"].([]any) {
-			p := p.(map[string]any)
+		top, ok := v.(map[string]any)
+		if !ok {
+			t.Fatalf("the record is a %T, want an object, in\n%s", v, b)
+		}
+		probes, ok := top["probes"].([]any)
+		if !ok {
+			t.Fatalf("probes is a %T, want a list, in\n%s", top["probes"], b)
+		}
+		for _, e := range probes {
+			p, ok := e.(map[string]any)
+			if !ok {
+				t.Fatalf("a probe is a %T, want an object, in\n%s", e, b)
+			}
 			if p["kind"] != "custom" {
 				continue
 			}
@@ -382,20 +399,26 @@ func TestNoNulls(t *testing.T) {
 // The install record at each ending of a run (section 12): no record before the install was
 // ready; no time of the first observation and no counts before it; no time of settling before it.
 func TestInstallRecordAtEachEnding(t *testing.T) {
-	counts := Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
-		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0)}
+	counts := Install{
+		Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 1200, Failed: 6,
+		FailedByClass: map[string]int{"refused": 5, "timeout": 1}, LastFailure: at(-14_900), SlowestMs: new(44.0), LagMs: new(9.0),
+	}
 	for _, c := range []struct {
 		name    string
 		install *Install
 		want    string // the install's value in result.json, with no white space
 	}{
 		{"before the install was ready", nil, `null`},
-		{"before the probe's first observation", &Install{Ready: *at(-21_000)},
+		{
+			"before the probe's first observation", &Install{Ready: *at(-21_000)},
 			`{"ready":"2026-11-13T09:59:31.000Z","first_observation":null,"settled":null,"settle_restarted_by":[],` +
-				`"checks":0,"failed":0,"failed_by_class":{},"last_failure":null,"slowest_ms":null,"lag_ms":null}`},
-		{"before the install had settled", &counts,
+				`"checks":0,"failed":0,"failed_by_class":{},"last_failure":null,"slowest_ms":null,"lag_ms":null}`,
+		},
+		{
+			"before the install had settled", &counts,
 			`{"ready":"2026-11-13T09:59:31.000Z","first_observation":"2026-11-13T09:59:37.000Z","settled":null,"settle_restarted_by":[],` +
-				`"checks":1200,"failed":6,"failed_by_class":{"refused":5,"timeout":1},"last_failure":"2026-11-13T09:59:37.100Z","slowest_ms":44,"lag_ms":9}`},
+				`"checks":1200,"failed":6,"failed_by_class":{"refused":5,"timeout":1},"last_failure":"2026-11-13T09:59:37.100Z","slowest_ms":44,"lag_ms":9}`,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, err := encode(Run{Verdict: "not-verified", Install: c.install})
@@ -468,14 +491,18 @@ func TestEvidenceNames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
 		if _, err := os.Stat(filepath.Join(w.Dir(), "evidence", want)); err != nil {
 			t.Errorf("no file %s: %v", want, err)
 		}
 	}
 	for _, bad := range []string{"", "../escape", "commands/../../escape", "/etc/escape"} {
 		if f, err := w.Evidence(bad); err == nil {
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Errorf("close: %v", err)
+			}
 			t.Errorf("Evidence(%q) was allowed", bad)
 		}
 	}
@@ -553,7 +580,9 @@ func TestEvidenceNameRefused(t *testing.T) {
 	for _, bad := range []string{"../x", "a/../../x", "/etc/x", "x\x00y", "evidence/../../x", "a/..", ".."} {
 		f, err := w.Evidence(bad)
 		if err == nil {
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Errorf("close: %v", err)
+			}
 			t.Errorf("Evidence(%q) was allowed", bad)
 		}
 	}
@@ -592,7 +621,9 @@ func TestEvidenceNameMayHoldFolders(t *testing.T) {
 	if _, err := f.Write([]byte("x")); err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Errorf("close: %v", err)
+	}
 	if b, err := os.ReadFile(filepath.Join(w.Dir(), "evidence", "probe", "pod", "log.txt")); err != nil || string(b) != "x" {
 		t.Errorf("file = %q, %v", b, err)
 	}
@@ -620,19 +651,23 @@ func TestOpenRefusesWhatIsNotOurs(t *testing.T) {
 		setup func(t *testing.T, out, elsewhere string)
 	}{
 		{"evidence is a link", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			if err := os.Symlink(elsewhere, filepath.Join(out, "evidence")); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"evidence is a file", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			write(t, filepath.Join(out, "evidence"), "x")
 		}},
 		{"result.json is an empty folder", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			if err := os.Mkdir(filepath.Join(out, "result.json"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"result.json is a folder", func(t *testing.T, out, elsewhere string) {
+			t.Helper()
 			write(t, filepath.Join(out, "result.json", "inside"), "x")
 		}},
 	}
@@ -718,7 +753,11 @@ func TestFinalFailsWhole(t *testing.T) {
 		if err := os.Chmod(out, 0o500); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { os.Chmod(out, 0o700) })
+		t.Cleanup(func() {
+			if err := os.Chmod(out, 0o700); err != nil {
+				t.Error(err)
+			}
+		})
 		if err := w.Final(passRun()); err == nil {
 			t.Error("Final succeeded in a folder that cannot be written")
 		}
@@ -739,17 +778,19 @@ func TestModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Errorf("close: %v", err)
+	}
 	// The brief gives folders 0755 and evidence files 0644; the process umask
 	// may remove bits, never add them. result.json is written through a
 	// temporary file and keeps its 0600.
-	for p, max := range map[string]os.FileMode{"evidence": 0o755, "evidence/a": 0o755, "evidence/a/log": 0o644} {
+	for p, maxValue := range map[string]os.FileMode{"evidence": 0o755, "evidence/a": 0o755, "evidence/a/log": 0o644} {
 		fi, err := os.Stat(filepath.Join(w.Dir(), p))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fi.Mode().Perm()&^max != 0 {
-			t.Errorf("%s has mode %v, more than %v", p, fi.Mode().Perm(), max)
+		if fi.Mode().Perm()&^maxValue != 0 {
+			t.Errorf("%s has mode %v, more than %v", p, fi.Mode().Perm(), maxValue)
 		}
 	}
 	if fi, err := os.Stat(filepath.Join(w.Dir(), "result.json")); err != nil || fi.Mode().Perm() != 0o600 {
@@ -809,15 +850,22 @@ func TestEvidenceRefusesALinkOut(t *testing.T) {
 		link func(t *testing.T, evidence, outside string) string // returns the link's target text
 		use  string
 	}{
-		{"absolute link", func(t *testing.T, evidence, outside string) string { return outside }, "link/x"},
+		{"absolute link", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
+			return outside
+		}, "link/x"},
 		{"relative link", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
 			rel, err := filepath.Rel(evidence, outside)
 			if err != nil {
 				t.Fatal(err)
 			}
 			return rel
 		}, "link/x"},
-		{"link in a folder part", func(t *testing.T, evidence, outside string) string { return outside }, "link/new/deeper/x"},
+		{"link in a folder part", func(t *testing.T, evidence, outside string) string {
+			t.Helper()
+			return outside
+		}, "link/new/deeper/x"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w, err := Open(t.TempDir(), noEnv)
@@ -830,7 +878,9 @@ func TestEvidenceRefusesALinkOut(t *testing.T) {
 			}
 			f, err := w.Evidence(c.use)
 			if err == nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Errorf("close: %v", err)
+				}
 				t.Errorf("Evidence(%q) followed a link out", c.use)
 			}
 			if n := names(t, outside); len(n) != 0 {
@@ -865,9 +915,9 @@ func TestFinalReplacesTheFileNotItsContent(t *testing.T) {
 
 func TestWindowKeysAreTheRecordTags(t *testing.T) {
 	var want []string
-	typ := reflect.TypeOf(Window{})
-	for i := 0; i < typ.NumField(); i++ {
-		want = append(want, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
+	typ := reflect.TypeFor[Window]()
+	for f := range typ.Fields() {
+		want = append(want, strings.Split(f.Tag.Get("json"), ",")[0])
 	}
 	b, err := json.Marshal(Window{})
 	if err != nil {
@@ -883,7 +933,11 @@ func TestWindowKeysAreTheRecordTags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, k.(string))
+		key, ok := k.(string)
+		if !ok {
+			t.Fatalf("a key is a %T, want a string", k)
+		}
+		got = append(got, key)
 		var skip json.RawMessage
 		if err := dec.Decode(&skip); err != nil {
 			t.Fatal(err)
@@ -978,7 +1032,9 @@ func TestEvidenceRefusesALinkToTheResultsFolder(t *testing.T) {
 			for _, use := range []string{"link/x", "link/new/x"} {
 				f, err := w.Evidence(use)
 				if err == nil {
-					f.Close()
+					if err := f.Close(); err != nil {
+						t.Errorf("close: %v", err)
+					}
 					t.Errorf("Evidence(%q) followed the link to %s", use, target)
 				}
 			}
@@ -1032,7 +1088,9 @@ func TestEvidenceRefusesASwappedEvidenceFolder(t *testing.T) {
 			}
 			f, err := w.Evidence("x")
 			if err == nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Errorf("close: %v", err)
+				}
 				t.Error("Evidence followed the swapped folder")
 			}
 			if n := names(t, target); len(n) != 0 {

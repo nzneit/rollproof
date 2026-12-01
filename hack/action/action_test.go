@@ -147,14 +147,14 @@ pwd > "$FAKE_TOOL_DIR"
 exit 7
 `)
 
-// toolTar is a tar of one file, name, with mode and content; fakeTool is a /bin/sh script that
+// toolTar is a tar of one file, name, with mode 0755 and content; fakeTool is a /bin/sh script that
 // writes its arguments to FAKE_ARGS, its environment to FAKE_TOOL_ENV and its working folder to
 // FAKE_TOOL_DIR, and exits 7.
-func toolTar(t *testing.T, name string, mode int64, content []byte) []byte {
+func toolTar(t *testing.T, name string, content []byte) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tw.Write(content); err != nil {
@@ -178,7 +178,7 @@ func (r *scriptRun) environ() []string {
 // start runs bash with args in the run's working folder and environment.
 func (r *scriptRun) start(args ...string) (stdout string, code int, stderr string) {
 	r.t.Helper()
-	cmd := exec.Command(r.bash, args...)
+	cmd := exec.CommandContext(r.t.Context(), r.bash, args...)
 	cmd.Dir = r.work
 	cmd.Env = r.environ()
 	var out, errOut bytes.Buffer
@@ -257,14 +257,14 @@ var ref = "127.0.0.1:5000/rollproof@sha256:" + strings.Repeat("a", 64)
 var scriptStopLine = regexp.MustCompile(`^::stop-commands::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // toolStopLine is the line by which the tool stops them: 26 characters of crypto/rand.Text.
-var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`)
+var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`) //nolint:unused // read by action_cluster_test.go, which builds only under the cluster tag
 
 // startingRun is a run in which the script starts the fake tool: a fake docker whose export gives
-// toolTar("rollproof", 0o755, fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
+// toolTar("rollproof", fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
 func startingRun(t *testing.T) *scriptRun {
 	t.Helper()
 	r := newScriptRun(t)
-	r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+	r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", fakeTool)})
 	r.env["ROLLPROOF_ACTION_IMAGE"] = ref
 	return r
 }
@@ -298,8 +298,10 @@ func TestTheScriptStartsTheToolInItsPlace(t *testing.T) {
 	if code != 7 {
 		t.Fatalf("exit code %d, want 7, the fake tool's; stderr:\n%s", code, stderr)
 	}
-	wantArgs := []string{"run", "-f", "hack/action/testdata/pass.yaml",
-		"--out", "/tmp/rollproof-action-test/results"}
+	wantArgs := []string{
+		"run", "-f", "hack/action/testdata/pass.yaml",
+		"--out", "/tmp/rollproof-action-test/results",
+	}
 	if diff := cmp.Diff(wantArgs, r.lines(r.args)); diff != "" {
 		t.Errorf("the tool's arguments (-want +got):\n%s", diff)
 	}
@@ -320,8 +322,10 @@ func TestTheScriptStartsTheToolInItsPlace(t *testing.T) {
 		t.Errorf("the tool's working folder (-want +got):\n%s", diff)
 	}
 	folder := r.binaryFolder()
-	wantLog := []string{"docker -v", "docker pull " + ref, createLine(folder),
-		"docker export fake-id", "docker rm fake-id"}
+	wantLog := []string{
+		"docker -v", "docker pull " + ref, createLine(folder),
+		"docker export fake-id", "docker rm fake-id",
+	}
 	if diff := cmp.Diff(wantLog, r.lines(r.log)); diff != "" {
 		t.Errorf("the engine's log (-want +got):\n%s", diff)
 	}
@@ -361,30 +365,46 @@ func TestTheScriptsEngineRule(t *testing.T) {
 		code     int
 		noLog    bool
 	}{
-		{name: "the variable names nerdctl", provider: "nerdctl",
+		{
+			name: "the variable names nerdctl", provider: "nerdctl",
 			engines: map[string]engineBehaviour{"docker": {banner: dockerBanner}, "nerdctl": nerdctl},
-			want:    "nerdctl\n", noLog: true},
+			want:    "nerdctl\n", noLog: true,
+		},
 		{name: "the variable names finch", provider: "finch", want: "finch\n"},
 		{name: "the variable names nerdctl.lima", provider: "nerdctl.lima", want: "nerdctl.lima\n"},
-		{name: "the variable names no engine kind takes", provider: "kind",
-			engines: map[string]engineBehaviour{"docker": {banner: dockerBanner}}, want: "docker\n"},
-		{name: "docker's -v fails",
+		{
+			name: "the variable names no engine kind takes", provider: "kind",
+			engines: map[string]engineBehaviour{"docker": {banner: dockerBanner}}, want: "docker\n",
+		},
+		{
+			name:    "docker's -v fails",
 			engines: map[string]engineBehaviour{"docker": {banner: "Docker version 28.0.4", version: 1}, "nerdctl": nerdctl},
-			want:    "nerdctl\n"},
-		{name: "docker's banner is another",
+			want:    "nerdctl\n",
+		},
+		{
+			name:    "docker's banner is another",
 			engines: map[string]engineBehaviour{"docker": {banner: "Docker Desktop 4.40"}, "nerdctl": nerdctl},
-			want:    "nerdctl\n"},
-		{name: "docker's -v prints a second line",
+			want:    "nerdctl\n",
+		},
+		{
+			name:    "docker's -v prints a second line",
 			engines: map[string]engineBehaviour{"docker": {banner: "Docker version 28.0.4\nanother line"}},
-			want:    "docker\n"},
-		{name: "docker comes before nerdctl",
+			want:    "docker\n",
+		},
+		{
+			name:    "docker comes before nerdctl",
 			engines: map[string]engineBehaviour{"docker": {banner: dockerBanner}, "nerdctl": nerdctl},
-			want:    "docker\n"},
-		{name: "docker's banner is later in its first line",
+			want:    "docker\n",
+		},
+		{
+			name:    "docker's banner is later in its first line",
 			engines: map[string]engineBehaviour{"docker": {banner: "Client: Docker version 28.0.4"}, "nerdctl": nerdctl},
-			want:    "nerdctl\n"},
-		{name: "only podman",
-			engines: map[string]engineBehaviour{"podman": {banner: "podman version 4.9.3"}}, want: "podman\n"},
+			want:    "nerdctl\n",
+		},
+		{
+			name:    "only podman",
+			engines: map[string]engineBehaviour{"podman": {banner: "podman version 4.9.3"}}, want: "podman\n",
+		},
 		{name: "no engine", want: "", code: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -415,18 +435,30 @@ func TestTheScriptsImageReference(t *testing.T) {
 		stdout, stderr            string
 		code                      int
 	}{
-		{name: "an image with a digest", image: "r.example/rollproof@sha256:aaa",
-			stdout: "r.example/rollproof@sha256:aaa\n"},
-		{name: "an image and the release's digest", image: "r.example/rollproof", digest: "sha256:bbb",
-			stdout: "r.example/rollproof@sha256:bbb\n"},
-		{name: "an image with a tag and the release's digest", image: "r.example/rollproof:v1", digest: "sha256:bbb",
-			stdout: "r.example/rollproof:v1@sha256:bbb\n"},
-		{name: "the release's repository and digest", repository: "ghcr.io/o/rollproof", digest: "sha256:bbb",
-			stdout: "ghcr.io/o/rollproof@sha256:bbb\n"},
-		{name: "nothing set", code: 2,
-			stderr: "rollproof: no image to pull: before its first release this action carries no repository and no digest, so give the input image a reference with @sha256:\n"},
-		{name: "an image and no digest", image: "r.example/rollproof", code: 2,
-			stderr: "rollproof: the image r.example/rollproof carries no digest, and before its first release this action carries none: give the input image a reference with @sha256:\n"},
+		{
+			name: "an image with a digest", image: "r.example/rollproof@sha256:aaa",
+			stdout: "r.example/rollproof@sha256:aaa\n",
+		},
+		{
+			name: "an image and the release's digest", image: "r.example/rollproof", digest: "sha256:bbb",
+			stdout: "r.example/rollproof@sha256:bbb\n",
+		},
+		{
+			name: "an image with a tag and the release's digest", image: "r.example/rollproof:v1", digest: "sha256:bbb",
+			stdout: "r.example/rollproof:v1@sha256:bbb\n",
+		},
+		{
+			name: "the release's repository and digest", repository: "ghcr.io/o/rollproof", digest: "sha256:bbb",
+			stdout: "ghcr.io/o/rollproof@sha256:bbb\n",
+		},
+		{
+			name: "nothing set", code: 2,
+			stderr: "rollproof: no image to pull: before its first release this action carries no repository and no digest, so give the input image a reference with @sha256:\n",
+		},
+		{
+			name: "an image and no digest", image: "r.example/rollproof", code: 2,
+			stderr: "rollproof: the image r.example/rollproof carries no digest, and before its first release this action carries none: give the input image a reference with @sha256:\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newScriptRun(t)
@@ -460,29 +492,44 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 		// both streams.
 		beforeStop bool
 	}{
-		{name: "not Linux",
-			change: func(t *testing.T, r *scriptRun) { r.command("uname", "printf '%s\\n' Darwin\n") },
+		{
+			name: "not Linux",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("uname", "printf '%s\\n' Darwin\n")
+			},
 			text: func(*scriptRun) string {
 				return "rollproof: the runner is not Linux; the action runs only on Linux"
 			},
-			exact: true, beforeStop: true},
-		{name: "a uname that fails",
-			change: func(t *testing.T, r *scriptRun) { r.command("uname", "exit 1\n") },
+			exact: true, beforeStop: true,
+		},
+		{
+			name: "a uname that fails",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("uname", "exit 1\n")
+			},
 			text: func(*scriptRun) string {
 				return "rollproof: uname -s failed, so the runner's system is not known; the action runs only on Linux"
 			},
-			exact: true, beforeStop: true},
-		{name: "no engine",
+			exact: true, beforeStop: true,
+		},
+		{
+			name: "no engine",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				if err := os.Remove(filepath.Join(r.path, "docker")); err != nil {
 					t.Fatal(err)
 				}
 			},
 			text: func(*scriptRun) string {
 				return "rollproof: no container engine that kind supports: KIND_EXPERIMENTAL_PROVIDER names none, and none of docker, nerdctl and podman answers -v"
-			}},
-		{name: "no image",
+			},
+		},
+		{
+			name: "no image",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["ROLLPROOF_ACTION_IMAGE"] = ""
 				r.env["ROLLPROOF_ACTION_REPOSITORY"] = ""
 				r.env["ROLLPROOF_ACTION_DIGEST"] = ""
@@ -490,62 +537,89 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			text: func(*scriptRun) string {
 				return "rollproof: no image to pull: before its first release this action carries no repository and no digest, so give the input image a reference with @sha256:"
 			},
-			log: []string{"docker -v"}, exact: true},
-		{name: "no digest",
+			log: []string{"docker -v"}, exact: true,
+		},
+		{
+			name: "no digest",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["ROLLPROOF_ACTION_IMAGE"] = "r.example/rollproof"
 				r.env["ROLLPROOF_ACTION_DIGEST"] = ""
 			},
 			text: func(*scriptRun) string {
 				return "rollproof: the image r.example/rollproof carries no digest, and before its first release this action carries none: give the input image a reference with @sha256:"
-			}},
-		{name: "a pull that fails",
-			change: func(t *testing.T, r *scriptRun) {
-				r.engine("docker", engineBehaviour{banner: dockerBanner, pull: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
 			},
-			text: func(*scriptRun) string { return "rollproof: docker could not pull " + ref }},
-		{name: "no folder for the binary",
-			change:  func(t *testing.T, r *scriptRun) { r.command("mktemp", "exit 1\n") },
-			text:    func(r *scriptRun) string { return "rollproof: no folder for the binary under " + r.temp },
-			logEnds: "docker pull " + ref},
-		{name: "a create that fails",
+		},
+		{
+			name: "a pull that fails",
 			change: func(t *testing.T, r *scriptRun) {
-				r.engine("docker", engineBehaviour{banner: dockerBanner, create: 125, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+				t.Helper()
+				r.engine("docker", engineBehaviour{banner: dockerBanner, pull: 1, tar: toolTar(t, "rollproof", fakeTool)})
+			},
+			text: func(*scriptRun) string { return "rollproof: docker could not pull " + ref },
+		},
+		{
+			name: "no folder for the binary",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.command("mktemp", "exit 1\n")
+			},
+			text:    func(r *scriptRun) string { return "rollproof: no folder for the binary under " + r.temp },
+			logEnds: "docker pull " + ref,
+		},
+		{
+			name: "a create that fails",
+			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
+				r.engine("docker", engineBehaviour{banner: dockerBanner, create: 125, tar: toolTar(t, "rollproof", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: docker could not create a container from " + ref },
-			creates: true},
-		{name: "an export that fails",
+			creates: true,
+		},
+		{
+			name: "an export that fails",
 			change: func(t *testing.T, r *scriptRun) {
-				r.engine("docker", engineBehaviour{banner: dockerBanner, export: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+				t.Helper()
+				r.engine("docker", engineBehaviour{banner: dockerBanner, export: 1, tar: toolTar(t, "rollproof", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
-			logEnds: "docker rm fake-id", creates: true},
-		{name: "an image without the binary",
+			logEnds: "docker rm fake-id", creates: true,
+		},
+		{
+			name: "an image without the binary",
 			change: func(t *testing.T, r *scriptRun) {
-				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "other", 0o755, fakeTool)})
+				t.Helper()
+				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "other", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
-			logEnds: "docker rm fake-id", creates: true},
-		{name: "a workspace that cannot be entered",
+			logEnds: "docker rm fake-id", creates: true,
+		},
+		{
+			name: "a workspace that cannot be entered",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				r.env["GITHUB_WORKSPACE"] = filepath.Join(r.root, "no-such-workspace")
 			},
 			text: func(r *scriptRun) string {
 				return "rollproof: the workspace " + r.env["GITHUB_WORKSPACE"] + " cannot be entered"
 			},
-			logEnds: "docker rm fake-id", creates: true},
+			logEnds: "docker rm fake-id", creates: true,
+		},
 		// A file that is missing or not executable never reaches the exec: take_binary stops it. A
 		// file of the wrong format does, and execve refuses it. Under execfail and the script's
 		// "set +e" the line after the exec then fails as the other failures do; without "set +e",
 		// bash 5.3.20 ends the script itself at the failed exec with its own code 126 (tried on
 		// 2026-11-22), so this row fails too when the line is taken out (decision 17).
-		{name: "a binary that cannot start",
+		{
+			name: "a binary that cannot start",
 			change: func(t *testing.T, r *scriptRun) {
+				t.Helper()
 				content := append([]byte("\x7fELF\x02\x01\x01"), make([]byte, 57)...)
-				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", 0o755, content)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", content)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary taken out of " + ref + " could not be started" },
-			creates: true},
+			creates: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := startingRun(t)
@@ -636,13 +710,17 @@ func TestTheScriptPrintsNothingOfUnameBeforeItsStopLine(t *testing.T) {
 		// line.
 		stderr string
 	}{
-		{name: "uname reports Linux and prints a command on standard error",
+		{
+			name:  "uname reports Linux and prints a command on standard error",
 			uname: "printf '%s\\n' Linux\nprintf '%s\\n' '::add-mask::REVIEWSECRET' >&2\n",
-			code:  7},
-		{name: "uname reports another system, with a command on each stream",
+			code:  7,
+		},
+		{
+			name:   "uname reports another system, with a command on each stream",
 			uname:  "printf 'Darwin\\n::add-mask::REVIEWSECRET\\n'\nprintf '%s\\n' '##[add-mask]REVIEWSECRET' >&2\n",
 			code:   2,
-			stderr: "rollproof: the runner is not Linux; the action runs only on Linux\n"},
+			stderr: "rollproof: the runner is not Linux; the action runs only on Linux\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := startingRun(t)
@@ -730,8 +808,10 @@ func TestTheScriptsStopLine(t *testing.T) {
 		{name: "no line end", path: noLineEnd, stdout: "::stop-commands::tok-1\n", stderr: "::stop-commands::tok-1\n"},
 		{name: "a path that does not exist", path: missing, stderr: noToken(missing), code: 2},
 		{name: "an empty file", path: empty, stderr: noToken(empty), code: 2},
-		{name: "standard output is closed", path: uuid, code: 2, redirect: " >&-",
-			stderrLast: "rollproof: the line that stops the runner's workflow commands could not be written to standard output"},
+		{
+			name: "standard output is closed", path: uuid, code: 2, redirect: " >&-",
+			stderrLast: "rollproof: the line that stops the runner's workflow commands could not be written to standard output",
+		},
 		{name: "standard error is closed", path: uuid, stdout: uuidLine, code: 2, redirect: " 2>&-", anyStderr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -841,7 +921,7 @@ func TestTheDockerfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, l := range strings.Split(string(b), "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}

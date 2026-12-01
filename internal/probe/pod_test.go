@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -87,7 +88,8 @@ func customOptions() PodOptions {
 		Env: []corev1.EnvVar{
 			{Name: "TARGET", Value: "orders-db.orders"},
 			{Name: "TOKEN", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: "probe-token"}, Key: "token"}}},
+				Name: "probe-token", Key: "token",
+			}}},
 		},
 		ServiceAccountToken: true,
 		Drain:               10 * time.Second,
@@ -171,11 +173,11 @@ func runningStatus() corev1.PodStatus {
 	}}
 }
 
-// terminatedStatus is the status of a probe pod whose container has ended.
-func terminatedStatus(code int32, reason string, finished time.Time) corev1.PodStatus {
+// terminatedStatus is the status of a probe pod whose container has ended with the reason Error.
+func terminatedStatus(code int32, finished time.Time) corev1.PodStatus {
 	return corev1.PodStatus{Phase: corev1.PodFailed, ContainerStatuses: []corev1.ContainerStatus{
 		{Name: "probe", State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
-			ExitCode: code, Reason: reason, FinishedAt: metav1.NewTime(finished),
+			ExitCode: code, Reason: "Error", FinishedAt: metav1.NewTime(finished),
 		}}},
 	}}
 }
@@ -198,7 +200,15 @@ func newProbe(t *testing.T, l *fakeLog, status corev1.PodStatus, drain, startTim
 	t.Cleanup(func() { stopMargin = oldMargin })
 	client := fake.NewClientset(objects...)
 	client.PrependReactor("create", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		a.(k8stesting.CreateAction).GetObject().(*corev1.Pod).Status = status
+		c, ok := a.(k8stesting.CreateAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.CreateAction", a)
+		}
+		p, ok := c.GetObject().(*corev1.Pod)
+		if !ok {
+			return true, nil, fmt.Errorf("the created object is a %T, want a *corev1.Pod", c.GetObject())
+		}
+		p.Status = status
 		return false, nil, nil
 	})
 	s := probeSetup{client: client, clock: &fakeClock{t: logAt(0)}, raw: &bytes.Buffer{}}
@@ -207,7 +217,7 @@ func newProbe(t *testing.T, l *fakeLog, status corev1.PodStatus, drain, startTim
 		Drain: drain, StartTimeout: startTimeout, Raw: s.raw, Now: s.clock.Now,
 	})
 	s.pod.open = l.open
-	t.Cleanup(func() { s.pod.Stop(context.Background()) }) // a test that fails leaves no probe running
+	t.Cleanup(func() { s.pod.Stop(context.Background()) }) //nolint:errcheck // a test that fails leaves no probe running; a test that expects Stop to fail checks that error itself
 	return s
 }
 
@@ -334,15 +344,17 @@ func (s probeSetup) endsWhenDeleted(t *testing.T, text string) {
 	pr, pw := io.Pipe()
 	t.Cleanup(func() {
 		close(testEnded)
-		pw.Close()
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
 	})
 	go func() {
-		io.WriteString(pw, text)
+		io.WriteString(pw, text) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 		select {
 		case <-deleted:
 		case <-testEnded:
 		}
-		pw.Close()
+		pw.Close() //nolint:errcheck // ends the fake log's stream in a goroutine that can outlive the test; a pipe's writer closes with no error
 	}()
 	s.pod.open = (&fakeLog{streams: []io.Reader{pr}}).open
 }
@@ -352,18 +364,26 @@ func (s probeSetup) endsWhenDeleted(t *testing.T, text string) {
 func openStream(t *testing.T, line string) io.Reader {
 	t.Helper()
 	pr, pw := io.Pipe()
-	t.Cleanup(func() { pw.Close() })
-	go io.WriteString(pw, line)
+	t.Cleanup(func() {
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
+	})
+	go io.WriteString(pw, line) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 	return pr
 }
 
 func TestStartReplacesALeftoverPod(t *testing.T) {
-	leftover := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "probe", Namespace: cluster.ProbeNamespace, Labels: map[string]string{"left": "over"}}}
+	leftover := &corev1.Pod{Name: "probe", Namespace: cluster.ProbeNamespace, Labels: map[string]string{"left": "over"}}
 	s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), runningStatus(), 100*time.Millisecond, 5*time.Second, leftover)
 	if _, err := s.pod.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	defer s.pod.Stop(context.Background())
+	defer func() {
+		if _, err := s.pod.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v", err)
+		}
+	}()
 	var verbs []string
 	for _, a := range s.client.Actions() {
 		if a.GetResource().Resource == "pods" && (a.GetVerb() == "delete" || a.GetVerb() == "create") {
@@ -469,7 +489,7 @@ func TestClockCheck(t *testing.T) {
 }
 
 func TestStartWhenTheProbeExitsFirst(t *testing.T) {
-	s := newProbe(t, &fakeLog{}, terminatedStatus(2, "Error", logAt(300)), 100*time.Millisecond, 10*time.Second)
+	s := newProbe(t, &fakeLog{}, terminatedStatus(2, logAt(300)), 100*time.Millisecond, 10*time.Second)
 	began := time.Now()
 	_, err := s.pod.Start(context.Background())
 	got := condition(err)
@@ -486,9 +506,13 @@ func TestStartWhenTheProbeExitsFirst(t *testing.T) {
 func TestPodStateTextNamesTheMirror(t *testing.T) {
 	img := "registry.example/tools/busybox@sha256:" + strings.Repeat("b", 64)
 	waiting := func(reason, message string) *corev1.Pod {
-		return &corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: img}}},
-			Status: corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{Name: "probe",
-				State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason, Message: message}}}}}}
+		return &corev1.Pod{
+			Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: img}}},
+			Status: corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{
+				Name:  "probe",
+				State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason, Message: message}},
+			}}},
+		}
 	}
 	noteOf := func(image string) string {
 		if image == img {
@@ -589,8 +613,12 @@ func TestProbeExitsAfterStart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer s.pod.Stop(context.Background())
-			s.setStatus(t, terminatedStatus(1, "Error", c.finished))
+			defer func() {
+				if _, err := s.pod.Stop(context.Background()); err != nil {
+					t.Errorf("Stop = %v", err)
+				}
+			}()
+			s.setStatus(t, terminatedStatus(1, c.finished))
 			timeout := time.After(2 * time.Second)
 			for {
 				select {
@@ -623,7 +651,7 @@ func TestStopDrains(t *testing.T) {
 			pr, pw := io.Pipe()
 			s := newProbe(t, &fakeLog{streams: []io.Reader{pr}}, runningStatus(), 2500*time.Millisecond, 5*time.Second)
 			s.clock.Set(logAt(700))
-			go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`))
+			go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`)) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 			_, err := s.pod.Start(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -635,8 +663,12 @@ func TestStopDrains(t *testing.T) {
 			}()
 			s.waitGone(t)
 			s.clock.Set(logAt(700).Add(c.clockRan))
-			io.WriteString(pw, logLine(logAt(9000), `{"ok":true}`))
-			pw.Close()
+			if _, err := io.WriteString(pw, logLine(logAt(9000), `{"ok":true}`)); err != nil {
+				t.Errorf("write the fake log: %v", err)
+			}
+			if err := pw.Close(); err != nil {
+				t.Errorf("close the fake log: %v", err)
+			}
 			facts := <-done
 			if facts.StoppedWhenAsked != c.stopped {
 				t.Errorf("StoppedWhenAsked = %v, want %v", facts.StoppedWhenAsked, c.stopped)
@@ -766,7 +798,7 @@ func TestStopReportsAnExitOnce(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			s.setStatus(t, terminatedStatus(1, "Error", logAt(5000)))
+			s.setStatus(t, terminatedStatus(1, logAt(5000)))
 			var events []Event
 			if c.watcherSaw {
 				events = untilFault(t, s.pod.Events())
@@ -806,7 +838,7 @@ func TestStartWhenThePodIsGone(t *testing.T) {
 func TestExitAroundTheFirstObservation(t *testing.T) {
 	byStart, inEvents := 0, 0
 	for i := range 20 {
-		s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), terminatedStatus(1, "Error", logAt(500)), 100*time.Millisecond, 5*time.Second)
+		s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), terminatedStatus(1, logAt(500)), 100*time.Millisecond, 5*time.Second)
 		s.clock.Set(logAt(700))
 		_, err := s.pod.Start(context.Background())
 		if err != nil {
@@ -847,7 +879,7 @@ func TestStopWhenNobodyReadsEvents(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	s.setStatus(t, terminatedStatus(1, "Error", logAt(5000)))
+	s.setStatus(t, terminatedStatus(1, logAt(5000)))
 	time.Sleep(100 * time.Millisecond) // the watcher reads the pod and waits on its send
 	done := make(chan Facts)
 	go func() {
@@ -900,7 +932,9 @@ func TestAnAPIErrorIsNoExit(t *testing.T) {
 			case c.want != "" && condition(err) != verdict.Condition{Code: verdict.ProbeNotStarted, Text: c.want}:
 				t.Errorf("Start = %v, want probe-not-started with %q", err, c.want)
 			}
-			s.pod.Stop(context.Background())
+			if _, err := s.pod.Stop(context.Background()); err != nil {
+				t.Errorf("Stop = %v", err)
+			}
 		})
 	}
 }
@@ -987,7 +1021,7 @@ func TestAFailedStartStopsTheProbe(t *testing.T) {
 	}{
 		{"no observation in time", newFakeLog(logLine(logAt(100), "starting")), runningStatus(), logAt(700), background, false, verdict.ProbeNotStarted, 1},
 		{"the clock check fails", newFakeLog(logLine(logAt(400), `{"ok":true}`)), runningStatus(), logAt(2900), background, false, verdict.RunnerUnsupported, 1},
-		{"the probe exits first", &fakeLog{}, terminatedStatus(2, "Error", logAt(300)), logAt(700), background, false, verdict.ProbeExited, 1},
+		{"the probe exits first", &fakeLog{}, terminatedStatus(2, logAt(300)), logAt(700), background, false, verdict.ProbeExited, 1},
 		{"the delete fails", newFakeLog(logLine(logAt(100), "starting")), runningStatus(), logAt(700), background, true, verdict.ProbeNotStarted, 1},
 		{"the context ends", &fakeLog{}, runningStatus(), logAt(700), soon, false, "", 0},
 	} {
@@ -1056,13 +1090,18 @@ func TestStartRefusedPod(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"Pod Security", apierrors.NewForbidden(gr, "probe",
-			errors.New(`violates PodSecurity "restricted:latest": runAsNonRoot != true`)),
-			`violates PodSecurity "restricted:latest": runAsNonRoot != true`},
-		{"validation", apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, "probe", field.ErrorList{
-			field.Invalid(field.NewPath("spec", "containers").Index(0).Child("env").Index(0).Child("valueFrom"), "",
-				"may not have more than one field specified at a time")}),
-			"may not have more than one field specified at a time"},
+		{
+			"Pod Security", apierrors.NewForbidden(gr, "probe",
+				errors.New(`violates PodSecurity "restricted:latest": runAsNonRoot != true`)),
+			`violates PodSecurity "restricted:latest": runAsNonRoot != true`,
+		},
+		{
+			"validation", apierrors.NewInvalid(schema.GroupKind{Kind: "Pod"}, "probe", field.ErrorList{
+				field.Invalid(field.NewPath("spec", "containers").Index(0).Child("env").Index(0).Child("valueFrom"), "",
+					"may not have more than one field specified at a time"),
+			}),
+			"may not have more than one field specified at a time",
+		},
 		{"a bad request", apierrors.NewBadRequest("the pod is not one the server reads"), "the pod is not one the server reads"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1101,7 +1140,8 @@ func TestStartCreateFailsOtherwise(t *testing.T) {
 func TestStartNamesAMissingSecret(t *testing.T) {
 	status := corev1.PodStatus{Phase: corev1.PodPending, ContainerStatuses: []corev1.ContainerStatus{{
 		Name: "probe", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
-			Reason: "CreateContainerConfigError", Message: `secret "probe-token" not found`}},
+			Reason: "CreateContainerConfigError", Message: `secret "probe-token" not found`,
+		}},
 	}}}
 	s := newProbe(t, &fakeLog{}, status, 100*time.Millisecond, 300*time.Millisecond)
 	_, err := s.pod.Start(context.Background())
@@ -1116,7 +1156,14 @@ func TestStartNamesAMissingSecret(t *testing.T) {
 // injector would add them.
 func withSidecars(s probeSetup) {
 	s.client.PrependReactor("create", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		p := a.(k8stesting.CreateAction).GetObject().(*corev1.Pod)
+		c, ok := a.(k8stesting.CreateAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.CreateAction", a)
+		}
+		p, ok := c.GetObject().(*corev1.Pod)
+		if !ok {
+			return true, nil, fmt.Errorf("the created object is a %T, want a *corev1.Pod", c.GetObject())
+		}
 		p.Spec.InitContainers = append(p.Spec.InitContainers, corev1.Container{Name: "istio-init"})
 		p.Spec.Containers = append(p.Spec.Containers, corev1.Container{Name: "istio-proxy"})
 		return false, nil, nil
@@ -1200,8 +1247,12 @@ func TestRefusedPodWritesNoEvidence(t *testing.T) {
 	refusedBy(s, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "probe", errors.New("denied")))
 	var ev evidenceFiles
 	s.pod.o.Evidence = ev.open
-	s.pod.Start(context.Background())
-	s.pod.Stop(context.Background())
+	if _, err := s.pod.Start(context.Background()); err == nil {
+		t.Error("Start gave no error, want the API server's refusal")
+	}
+	if _, err := s.pod.Stop(context.Background()); err != nil {
+		t.Errorf("Stop = %v", err)
+	}
 	if len(ev.files) != 0 {
 		t.Errorf("evidence %v, want none for a pod that never existed", ev.files)
 	}
@@ -1215,15 +1266,20 @@ func TestPodEvidenceWhenThePodCannotBeRead(t *testing.T) {
 	s.pod.o.Evidence = ev.open
 	s.endsWhenDeleted(t, logLine(logAt(400), `{"ok":true}`))
 	s.clock.Set(logAt(700))
-	if _, err := s.pod.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	// client-go's fake adds a reactor with no lock while a call reads the chain under one, so the
+	// reactor is installed before Start; the floor runs the tests with the race detector in a
+	// shuffled order (gofloor's spec, 5, rules 11 and 13).
+	var gate atomic.Bool
 	s.client.PrependReactor("get", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		if a.GetSubresource() == "log" {
+		if !gate.Load() || a.GetSubresource() == "log" {
 			return false, nil, nil
 		}
 		return true, nil, errors.New("the API server is not answering")
 	})
+	if _, err := s.pod.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	gate.Store(true)
 	if _, err := s.pod.Stop(context.Background()); err != nil {
 		t.Errorf("Stop = %v; a pod that cannot be read is no error of the stop", err)
 	}
@@ -1247,10 +1303,14 @@ func TestContainerLogCutWhileCopied(t *testing.T) {
 		err        error
 		want       string
 	}{
-		{"no line break yet", "some text", errors.New("the stream broke"),
-			"some text\nrollproof: the log could not be read: the stream broke\n"},
-		{"after a line break", "some text\n", errors.New("the stream\nbroke"),
-			"some text\nrollproof: the log could not be read: the stream broke\n"},
+		{
+			"no line break yet", "some text", errors.New("the stream broke"),
+			"some text\nrollproof: the log could not be read: the stream broke\n",
+		},
+		{
+			"after a line break", "some text\n", errors.New("the stream\nbroke"),
+			"some text\nrollproof: the log could not be read: the stream broke\n",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newProbe(t, &fakeLog{}, runningStatus(), 100*time.Millisecond, 5*time.Second)
@@ -1387,10 +1447,14 @@ func TestStopAfterAStartThatPanicked(t *testing.T) {
 				t.Fatal("Start did not panic")
 			}
 		}()
-		s.pod.Start(context.Background())
+		if _, err := s.pod.Start(context.Background()); err != nil {
+			t.Errorf("Start = %v, want a panic", err)
+		}
 	}()
 	began := time.Now()
-	s.pod.Stop(context.Background())
+	if _, err := s.pod.Stop(context.Background()); err != nil {
+		t.Errorf("Stop = %v", err)
+	}
 	if took, limit := time.Since(began), drain+stopMargin+time.Second; took > limit {
 		t.Errorf("Stop took %v, want at most %v", took, limit)
 	}
@@ -1416,7 +1480,9 @@ func TestStopAfterAStartThatPanickedBeforeItsRun(t *testing.T) {
 				t.Fatal("Start did not panic")
 			}
 		}()
-		s.pod.Start(context.Background())
+		if _, err := s.pod.Start(context.Background()); err != nil {
+			t.Errorf("Start = %v, want a panic", err)
+		}
 	}()
 	const want = "the probe's start failed before its log was followed"
 	for _, call := range []string{"Stop", "second Stop"} {
@@ -1549,7 +1615,9 @@ func TestCountsAfterAStopThatPanicked(t *testing.T) {
 				t.Fatal("Stop did not panic")
 			}
 		}()
-		s.pod.Stop(context.Background())
+		if _, err := s.pod.Stop(context.Background()); err != nil {
+			t.Errorf("Stop = %v, want a panic", err)
+		}
 	}()
 	if lines, _ := s.pod.Counts(); lines != 2 {
 		t.Errorf("Counts after a Stop that panicked = %d lines, want 2", lines)
@@ -1567,7 +1635,11 @@ func TestCountsAfterAStopThatPanicked(t *testing.T) {
 // to the end that the pod's status confirms, so the gap still ends Events.
 func TestStopWhileThePodsStatusLags(t *testing.T) {
 	pr, pw := io.Pipe()
-	t.Cleanup(func() { pw.Close() })
+	t.Cleanup(func() {
+		if err := pw.Close(); err != nil {
+			t.Errorf("close the fake log: %v", err)
+		}
+	})
 	s := newProbe(t, &fakeLog{streams: []io.Reader{pr}}, runningStatus(), 200*time.Millisecond, 5*time.Second)
 	var lagging atomic.Bool
 	deleted := make(chan struct{})
@@ -1586,7 +1658,7 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 		return false, nil, nil
 	})
 	s.clock.Set(logAt(700))
-	go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`))
+	go io.WriteString(pw, logLine(logAt(400), `{"ok":true}`)) //nolint:errcheck // the fake log's writer, in a goroutine that can outlive the test; a failed write has no reader to tell
 	if _, err := s.pod.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -1601,8 +1673,12 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Stop did not delete the pod")
 	}
-	io.WriteString(pw, logLine(logAt(900), `{"ok":true}`))
-	pw.Close() // the stream ends inside the drain, by the clock
+	if _, err := io.WriteString(pw, logLine(logAt(900), `{"ok":true}`)); err != nil {
+		t.Errorf("write the fake log: %v", err)
+	}
+	if err := pw.Close(); err != nil { // the stream ends inside the drain, by the clock
+		t.Errorf("close the fake log: %v", err)
+	}
 	var facts Facts
 	select {
 	case facts = <-done:
@@ -1628,7 +1704,11 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 // makes, with a grace period of 0, deletes as the fake client does.
 func (s probeSetup) holdStopDeletes(held func()) {
 	s.client.PrependReactor("delete", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		g := a.(k8stesting.DeleteAction).GetDeleteOptions().GracePeriodSeconds
+		d, ok := a.(k8stesting.DeleteAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.DeleteAction", a)
+		}
+		g := d.GetDeleteOptions().GracePeriodSeconds
 		if g == nil || *g == 0 {
 			return false, nil, nil
 		}

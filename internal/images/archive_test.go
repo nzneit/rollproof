@@ -58,12 +58,22 @@ func archiveOf(t *testing.T, n int) string {
 // tags returns the tags the run's registry lists for repository.
 func tags(t *testing.T, push, repository string) []string {
 	t.Helper()
-	resp, err := http.Get("http://" + push + "/v2/" + repository + "/tags/list")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+push+"/v2/"+repository+"/tags/list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	var body struct{ Tags []string }
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the tags' body: %v", err)
+		}
+	}()
+	var body struct {
+		Tags []string `json:"tags"`
+	}
 	if resp.StatusCode == http.StatusOK {
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			t.Fatal(err)
@@ -125,11 +135,19 @@ func TestPlaceOf(t *testing.T) {
 // status returns the status of a GET of path from the run's registry at push.
 func status(t *testing.T, push, path string) int {
 	t.Helper()
-	resp, err := http.Get("http://" + push + path)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+push+path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close the body: %v", err)
+		}
+	}()
 	return resp.StatusCode
 }
 

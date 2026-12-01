@@ -49,13 +49,13 @@ var (
 
 func noEnv(string) (string, bool) { return "", false }
 
-// variant returns text with old replaced by new. old must occur in text exactly once.
-func variant(t *testing.T, text, old, new string) string {
+// variant returns text with old replaced by newValue. old must occur in text exactly once.
+func variant(t *testing.T, text, old, newValue string) string {
 	t.Helper()
 	if n := strings.Count(text, old); n != 1 {
 		t.Fatalf("%q occurs %d times, want once", old, n)
 	}
-	return strings.Replace(text, old, new, 1)
+	return strings.Replace(text, old, newValue, 1)
 }
 
 // loadWith writes text to dir/rollproof.yaml and loads that file.
@@ -99,11 +99,11 @@ func realPath(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	realValue, err := filepath.EvalSymlinks(abs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return real
+	return realValue
 }
 
 // fromTestdata copies testdata/name into a new folder that also holds an
@@ -138,10 +138,10 @@ func TestLoadFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	real := realPath(t, path)
+	realValue := realPath(t, path)
 	want := &Config{
-		Path: real,
-		Dir:  filepath.Dir(real),
+		Path: realValue,
+		Dir:  filepath.Dir(realValue),
 		Cluster: Cluster{
 			NodeImage:     "docker.io/kindest/node:v1.37.0@" + digestA,
 			RegistryImage: "docker.io/library/registry:3@" + digestB,
@@ -149,7 +149,7 @@ func TestLoadFull(t *testing.T) {
 		},
 		Registries: []Registry{{
 			Host:   "registry.example",
-			CA:     filepath.Join(filepath.Dir(real), "corp-ca.pem"),
+			CA:     filepath.Join(filepath.Dir(realValue), "corp-ca.pem"),
 			Mirror: "mirror.corp.example/registry-example",
 		}},
 		Images:     map[string]Image{"orders": {Local: "orders:candidate", As: "registry.example/team/orders"}},
@@ -300,8 +300,10 @@ func TestLoadAccepts(t *testing.T) {
 		{"a duration in m", "  timeout: 5m\n", "  timeout: 7m\n", limitsTimeout, 7 * time.Minute},
 		{"one status code", "    expect-status: 200-299\n", "    expect-status: 200\n", expect, [2]int{200, 200}},
 		{"a status range", "    expect-status: 200-299\n", "    expect-status: 200-204\n", expect, [2]int{200, 204}},
-		{"a chart version in quotes", "      version: \"1.4.2\"\n", "      version: \"1.10\"\n",
-			func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10"},
+		{
+			"a chart version in quotes", "      version: \"1.4.2\"\n", "      version: \"1.10\"\n",
+			func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10",
+		},
 		{"one worker", "  workers: 3\n", "  workers: 1\n", func(c *Config) any { return c.Cluster.Workers }, 1},
 		{"rate 1", "    rate: 200\n", "    rate: 1\n", func(c *Config) any { return c.Probe.HTTP.Rate }, 1},
 		{"custom env entries", httpProbe, customProbe(envOK), func(c *Config) any { return c.Probe.Custom.Env }, []EnvVar{

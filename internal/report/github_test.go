@@ -14,7 +14,7 @@ import (
 // test does not name fails rather than hanging on a delimiter the value holds.
 func delimiterFrom(t *testing.T, delimiters ...string) {
 	t.Helper()
-	real := newDelimiter
+	realValue := newDelimiter
 	i := 0
 	newDelimiter = func() string {
 		if i == len(delimiters) {
@@ -24,7 +24,7 @@ func delimiterFrom(t *testing.T, delimiters ...string) {
 		i++
 		return d
 	}
-	t.Cleanup(func() { newDelimiter = real })
+	t.Cleanup(func() { newDelimiter = realValue })
 }
 
 func TestGitHubActions(t *testing.T) {

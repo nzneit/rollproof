@@ -58,29 +58,51 @@ func startWatcher(t *testing.T, service *types.NamespacedName, objs ...runtime.O
 // change one of them.
 func startWatcherWith(t *testing.T, edit func(*Options), service *types.NamespacedName, objs ...runtime.Object) (*Watcher, *fake.Clientset, *fakeClock) {
 	t.Helper()
-	client := fake.NewClientset(objs...)
-	var watches atomic.Int32
+	return startWatcherOn(t, newWatcherClient(objs...), edit, service)
+}
+
+// watcherClient is the fake client of startWatcherOn, with the count of the watches it has
+// served, which startWatcherOn waits for.
+type watcherClient struct {
+	*fake.Clientset
+	watches atomic.Int32
+}
+
+// newWatcherClient makes a fake client that holds objs and counts the watches it serves, so that
+// a test can install its reactors before startWatcherOn starts a Watcher on it.
+func newWatcherClient(objs ...runtime.Object) *watcherClient {
+	client := &watcherClient{Clientset: fake.NewClientset(objs...)}
 	client.PrependWatchReactor("*", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
-		watches.Add(1)
+		client.watches.Add(1)
 		return false, nil, nil
 	})
+	return client
+}
+
+// startWatcherOn starts a Watcher on client, which newWatcherClient made, with the Options of
+// startWatcher and edit given them before Start; it stops the Watcher when the test ends and
+// returns once client serves all five watches.
+func startWatcherOn(t *testing.T, client *watcherClient, edit func(*Options), service *types.NamespacedName) (*Watcher, *fake.Clientset, *fakeClock) {
+	t.Helper()
 	clock := &fakeClock{now: t0}
-	o := Options{Namespace: "orders", Settle: 15 * time.Second, Timeout: 300 * time.Second,
-		Workers: 3, Service: service, Now: clock.Now}
+	o := Options{
+		Namespace: "orders", Settle: 15 * time.Second, Timeout: 300 * time.Second,
+		Workers: 3, Service: service, Now: clock.Now,
+	}
 	if edit != nil {
 		edit(&o)
 	}
-	w, err := Start(t.Context(), client, o)
+	w, err := Start(t.Context(), client.Clientset, o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(w.Stop)
-	for deadline := time.Now().Add(5 * time.Second); watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); client.watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the informers did not start their watches")
 		}
 	}
-	return w, client, clock
+	return w, client.Clientset, clock
 }
 
 // drive moves the fake clock on by one second every 10 ms of real time until
@@ -153,8 +175,10 @@ func TestStartSeesWhatExists(t *testing.T) {
 }
 
 func TestStartRejectsASelector(t *testing.T) {
-	_, err := Start(t.Context(), fake.NewClientset(), Options{Namespace: "orders", Selector: "app in (",
-		Settle: 15 * time.Second, Timeout: 300 * time.Second, Workers: 3, Now: time.Now})
+	_, err := Start(t.Context(), fake.NewClientset(), Options{
+		Namespace: "orders", Selector: "app in (",
+		Settle: 15 * time.Second, Timeout: 300 * time.Second, Workers: 3, Now: time.Now,
+	})
 	var c verdict.Condition
 	if err == nil || errors.As(err, &c) {
 		t.Fatalf("err = %v; want a plain error", err)
@@ -321,14 +345,18 @@ func TestTransitionCancelled(t *testing.T) {
 // Service orders.
 func probedObjects() []runtime.Object {
 	slice := &discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"}},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
 		Endpoints: []discoveryv1.Endpoint{
-			{Addresses: []string{"10.244.1.5"},
-				TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"}},
-			{Addresses: []string{"10.244.2.7"},
-				TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-2", UID: "a2"}},
+			{
+				Addresses: []string{"10.244.1.5"},
+				TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"},
+			},
+			{
+				Addresses: []string{"10.244.2.7"},
+				TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-2", UID: "a2"},
+			},
 		},
 	}
 	return append(base(), slice,
@@ -406,8 +434,10 @@ func TestStartWaitsForWhatExists(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		return false, nil, nil
 	})
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 }})
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,8 +608,10 @@ func TestWhatAnInformerFindsAtAListAgain(t *testing.T) {
 			handler{w: w, kind: "Pod"}.OnDelete(cache.DeletedFinalStateUnknown{Key: "orders/orders-a-1"})
 		}, "pod orders-a-1 of deployment/orders was deleted 0.0 s after the transition began"},
 		{"the deletion of a pod never told, with its last state", func(w *Watcher) {
-			handler{w: w, kind: "Pod"}.OnDelete(cache.DeletedFinalStateUnknown{Key: "orders/orders-a-3",
-				Obj: pod("orders-a-3", "a3", "ReplicaSet", "orders-a", true, false)})
+			handler{w: w, kind: "Pod"}.OnDelete(cache.DeletedFinalStateUnknown{
+				Key: "orders/orders-a-3",
+				Obj: pod("orders-a-3", "a3", "ReplicaSet", "orders-a", true, false),
+			})
 		}, "pod orders-a-3 of deployment/orders was deleted 0.0 s after the transition began"},
 		{"a Deployment's deletion with no state", func(w *Watcher) {
 			handler{w: w, kind: "Deployment"}.OnDelete(cache.DeletedFinalStateUnknown{Key: "orders/orders"})
@@ -608,11 +640,13 @@ func TestWhatAnInformerFindsAtAListAgain(t *testing.T) {
 func TestProbedFromEitherReading(t *testing.T) {
 	service := &types.NamespacedName{Namespace: "orders", Name: "orders"}
 	slice := &discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"}},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
-		Endpoints: []discoveryv1.Endpoint{{Addresses: []string{"10.244.1.5"},
-			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"}}},
+		Endpoints: []discoveryv1.Endpoint{{
+			Addresses: []string{"10.244.1.5"},
+			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"},
+		}},
 	}
 	for _, r := range []struct {
 		name string
@@ -634,9 +668,9 @@ func TestProbedFromEitherReading(t *testing.T) {
 			if !r.late {
 				objs = append(objs, slice)
 			}
-			w, client, clock := startWatcher(t, service, objs...)
 			var lists atomic.Int32
-			client.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
+			wc := newWatcherClient(objs...)
+			wc.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
 				n := int(lists.Add(1))
 				switch {
 				case slices.Contains(r.fail, n):
@@ -646,6 +680,7 @@ func TestProbedFromEitherReading(t *testing.T) {
 				}
 				return false, nil, nil
 			})
+			w, client, clock := startWatcherOn(t, wc, nil, service)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			exited := make(chan struct{})
@@ -709,8 +744,10 @@ func TestStartStopsWhenCtxEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	res := make(chan error, 1)
 	go func() {
-		_, err := Start(ctx, client, Options{Namespace: "orders", Settle: 15 * time.Second,
-			Timeout: 300 * time.Second, Workers: 3, Now: time.Now})
+		_, err := Start(ctx, client, Options{
+			Namespace: "orders", Settle: 15 * time.Second,
+			Timeout: 300 * time.Second, Workers: 3, Now: time.Now,
+		})
 		res <- err
 	}()
 	select {
@@ -827,7 +864,11 @@ func TestMissedChanges(t *testing.T) {
 func TestAListAgainIsMissed(t *testing.T) {
 	objs := base()
 	for i, o := range objs {
-		o.(metav1.Object).SetResourceVersion(fmt.Sprint(10 + i))
+		m, ok := o.(metav1.Object)
+		if !ok {
+			t.Fatalf("an object of base() is a %T, want a metav1.Object", o)
+		}
+		m.SetResourceVersion(fmt.Sprint(10 + i))
 	}
 	client := fake.NewClientset(objs...)
 	expiring := k8swatch.NewRaceFreeFake()
@@ -839,8 +880,10 @@ func TestAListAgainIsMissed(t *testing.T) {
 		return false, nil, nil
 	})
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now})
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -853,8 +896,10 @@ func TestAListAgainIsMissed(t *testing.T) {
 	go w.Transition(t.Context(), verdict.Deploy, clock.Now(), make(chan struct{}))
 	until(t, w, clock, func(s Transition) bool { return s.Name == verdict.Deploy })
 	clock.Advance(2 * time.Second)
-	expiring.Error(&metav1.Status{Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
-		Message: "too old resource version"})
+	expiring.Error(&metav1.Status{
+		Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
+		Message: "too old resource version",
+	})
 	until(t, w, clock, func(s Transition) bool { return s.Missed.Equal(at(2)) })
 }
 
@@ -866,26 +911,29 @@ func TestAListAgainIsMissed(t *testing.T) {
 // endpoint.
 func TestAHeldReadingHoldsNothing(t *testing.T) {
 	service := &types.NamespacedName{Namespace: "orders", Name: "orders"}
-	w, client, clock := startWatcher(t, service, base()...)
 	release := make(chan struct{})
 	var once sync.Once
 	free := func() { once.Do(func() { close(release) }) }
-	t.Cleanup(free)
 	behind := discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"}},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
-		Endpoints: []discoveryv1.Endpoint{{Addresses: []string{"10.244.1.5"},
-			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"}}},
+		Endpoints: []discoveryv1.Endpoint{{
+			Addresses: []string{"10.244.1.5"},
+			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"},
+		}},
 	}
 	var lists atomic.Int32
-	client.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
+	wc := newWatcherClient(base()...)
+	wc.PrependReactor("list", "endpointslices", func(k8stesting.Action) (bool, runtime.Object, error) {
 		if lists.Add(1) == 1 {
 			<-release
 			return true, &discoveryv1.EndpointSliceList{Items: []discoveryv1.EndpointSlice{behind}}, nil
 		}
 		return true, &discoveryv1.EndpointSliceList{}, nil
 	})
+	w, _, clock := startWatcherOn(t, wc, nil, service)
+	t.Cleanup(free)
 	exited := make(chan struct{})
 	res := make(chan Transition, 1)
 	go func() { res <- w.Transition(t.Context(), verdict.Deploy, clock.Now(), exited) }()
@@ -945,9 +993,11 @@ func TestReadingsEndWithTheWindow(t *testing.T) {
 		return false, nil, nil
 	})
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), hangingClient{client}, Options{Namespace: "orders", Settle: 300 * time.Millisecond,
+	w, err := Start(t.Context(), hangingClient{client}, Options{
+		Namespace: "orders", Settle: 300 * time.Millisecond,
 		Timeout: 300 * time.Second, Workers: 3, Service: &types.NamespacedName{Namespace: "orders", Name: "orders"},
-		Now: clock.Now})
+		Now: clock.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -995,10 +1045,16 @@ func TestTheExitIsToldWhenItComes(t *testing.T) {
 // Only the watched namespace is watched: a complete Deployment with its pods
 // in kube-system is not.
 func TestOnlyTheNamespaceIsWatched(t *testing.T) {
-	others := []runtime.Object{deployment("coredns", 1, 1, 1, 1, 1, 1), replicaSet("coredns-a", "coredns"),
-		pod("coredns-a-1", "c1", "ReplicaSet", "coredns-a", true, false)}
+	others := []runtime.Object{
+		deployment("coredns", 1, 1, 1, 1, 1, 1), replicaSet("coredns-a", "coredns"),
+		pod("coredns-a-1", "c1", "ReplicaSet", "coredns-a", true, false),
+	}
 	for _, o := range others {
-		o.(metav1.Object).SetNamespace("kube-system")
+		m, ok := o.(metav1.Object)
+		if !ok {
+			t.Fatalf("an object of others is a %T, want a metav1.Object", o)
+		}
+		m.SetNamespace("kube-system")
 	}
 	t.Run("a transition lists deployment/orders alone", func(t *testing.T) {
 		w, _, clock := startWatcher(t, nil, append(base(), others...)...)
@@ -1027,11 +1083,13 @@ func TestOnlyTheNamespaceIsWatched(t *testing.T) {
 // counts for nothing, even from a client that returns then with no error.
 func TestALateLastReadingCountsForNothing(t *testing.T) {
 	behind := discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-x7k2p", Namespace: "orders",
-			Labels: map[string]string{discoveryv1.LabelServiceName: "orders"}},
+		Name: "orders-x7k2p", Namespace: "orders",
+		Labels:      map[string]string{discoveryv1.LabelServiceName: "orders"},
 		AddressType: discoveryv1.AddressTypeIPv4,
-		Endpoints: []discoveryv1.Endpoint{{Addresses: []string{"10.244.1.5"},
-			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"}}},
+		Endpoints: []discoveryv1.Endpoint{{
+			Addresses: []string{"10.244.1.5"},
+			TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: "orders", Name: "orders-a-1", UID: "a1"},
+		}},
 	}
 	client := fake.NewClientset(base()...)
 	var watches, lists atomic.Int32
@@ -1047,9 +1105,11 @@ func TestALateLastReadingCountsForNothing(t *testing.T) {
 		return true, &discoveryv1.EndpointSliceList{Items: []discoveryv1.EndpointSlice{behind}}, nil
 	})
 	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 300 * time.Millisecond,
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 300 * time.Millisecond,
 		Timeout: 300 * time.Second, Workers: 3, Service: &types.NamespacedName{Namespace: "orders", Name: "orders"},
-		Now: clock.Now})
+		Now: clock.Now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

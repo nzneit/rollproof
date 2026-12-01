@@ -149,8 +149,7 @@ func (c Condition) Error() string {
 // AsCondition returns the Condition that err is or wraps. An error that holds none becomes a
 // Condition with InternalError and the error's text. err must not be nil.
 func AsCondition(err error) Condition {
-	var c Condition
-	if errors.As(err, &c) {
+	if c, ok := errors.AsType[Condition](err); ok {
 		return c
 	}
 	return Condition{Code: InternalError, Text: err.Error()}

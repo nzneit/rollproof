@@ -85,59 +85,90 @@ func ParseLine(text string, written, asked time.Time) Line {
 		return bad("ok is not true or false")
 	}
 
-	if r, ok := fields["t"]; ok {
-		var ts string
-		if !unmarshalStrict(r, &ts) {
-			return bad("t is not a string")
-		}
-		t, err := time.Parse(time.RFC3339, ts)
-		if err != nil {
-			return bad("t is not RFC 3339 with a zone")
-		}
-		if t.After(written) {
-			return bad("t is later than the line")
-		}
-		if !asked.IsZero() && t.Before(asked.Add(-ClockBound)) {
-			return bad(fmt.Sprintf("t is more than %v earlier than the moment the tool asked for the probe's pod", ClockBound))
-		}
-		obs.T = t
+	if fault := readT(fields, &obs, written, asked); fault != "" {
+		return bad(fault)
 	}
-
-	if r, ok := fields["n"]; ok {
-		if !obs.OK {
-			return bad("n is not allowed beside ok false")
-		}
-		var n int
-		if !isNumber(r) || !unmarshalStrict(r, &n) || n < 1 {
-			return bad("n is not an integer of 1 or more")
-		}
-		obs.N = n
+	if fault := readN(fields, &obs); fault != "" {
+		return bad(fault)
 	}
+	if fault := readClassMsLagV(fields, &obs); fault != "" {
+		return bad(fault)
+	}
+	return Line{Kind: Observed, Obs: obs, FailedCheck: failed}
+}
 
+// readT reads the line's t, when it has one, into obs.T, and returns the
+// fault of a t that breaks the contract, or "". written and asked are
+// ParseLine's.
+func readT(fields map[string]json.RawMessage, obs *verdict.Observation, written, asked time.Time) string {
+	r, ok := fields["t"]
+	if !ok {
+		return ""
+	}
+	var ts string
+	if !unmarshalStrict(r, &ts) {
+		return "t is not a string"
+	}
+	t, err := time.Parse(time.RFC3339, ts)
+	if err != nil {
+		return "t is not RFC 3339 with a zone"
+	}
+	if t.After(written) {
+		return "t is later than the line"
+	}
+	if !asked.IsZero() && t.Before(asked.Add(-ClockBound)) {
+		return fmt.Sprintf("t is more than %v earlier than the moment the tool asked for the probe's pod", ClockBound)
+	}
+	obs.T = t
+	return ""
+}
+
+// readN reads the line's n, when it has one, into obs.N, and returns the
+// fault of an n that breaks the contract, or "". obs.OK must already be read.
+func readN(fields map[string]json.RawMessage, obs *verdict.Observation) string {
+	r, ok := fields["n"]
+	if !ok {
+		return ""
+	}
+	if !obs.OK {
+		return "n is not allowed beside ok false"
+	}
+	var n int
+	if !isNumber(r) || !unmarshalStrict(r, &n) || n < 1 {
+		return "n is not an integer of 1 or more"
+	}
+	obs.N = n
+	return ""
+}
+
+// readClassMsLagV reads the line's class, ms, lag and v, in that order and
+// each when the line has it, into obs, and returns the fault of the first
+// that breaks the contract, or "".
+func readClassMsLagV(fields map[string]json.RawMessage, obs *verdict.Observation) string {
 	if r, ok := fields["class"]; ok {
 		if !unmarshalStrict(r, &obs.Class) {
-			return bad("class is not a string")
+			return "class is not a string"
 		}
 	}
 	if r, ok := fields["ms"]; ok {
 		if !isNumber(r) || !unmarshalStrict(r, &obs.Ms) || obs.Ms < 0 {
-			return bad("ms is not a number of 0 or more")
+			return "ms is not a number of 0 or more"
 		}
 		obs.HasMs = true
 	}
 	if r, ok := fields["lag"]; ok {
 		if !isNumber(r) || !unmarshalStrict(r, &obs.Lag) || obs.Lag < 0 {
-			return bad("lag is not a number of 0 or more")
+			return "lag is not a number of 0 or more"
 		}
 		obs.HasLag = true
 	}
 	if r, ok := fields["v"]; ok {
 		var v int
 		if !isNumber(r) || !unmarshalStrict(r, &v) || v != 1 {
-			return bad("v is not 1, the one version of the contract this tool reads")
+			return "v is not 1, the one version of the contract this tool reads"
 		}
 	}
-	return Line{Kind: Observed, Obs: obs, FailedCheck: failed}
+	return ""
 }
 
 // unmarshalStrict decodes raw into v and reports whether it fit. A JSON null never fits: the

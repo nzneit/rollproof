@@ -296,23 +296,39 @@ func TestFollowGap(t *testing.T) {
 		after         int
 	}{
 		// The brief: 4 events, one fault at now (ruling T29-1 changed the value).
-		{"the first line after the break is later than the last line read",
+		{
+			"the first line after the break is later than the last line read",
 			logLine(logAt(1200), ok) + logLine(logAt(1700), ok),
 			logLine(logAt(3700), ok),
-			logAt(60_000), 2, []time.Time{logAt(1700), logAt(3700), logAt(60_000)}, 1},
+			logAt(60_000), 2,
+			[]time.Time{logAt(1700), logAt(3700), logAt(60_000)},
+			1,
+		},
 		// The brief: 4 events, one fault at now (ruling T29-1 changed the value).
-		{"fewer lines of the last timestamp came back than were read",
+		{
+			"fewer lines of the last timestamp came back than were read",
 			logLine(logAt(1700), ok) + logLine(logAt(1700), ok),
 			logLine(logAt(1700), ok) + logLine(logAt(2900), ok),
-			logAt(60_000), 2, []time.Time{logAt(1700), logAt(2900), logAt(60_000)}, 1},
-		{"the follower lags behind the log: LAST, the first line after and now fall far apart",
+			logAt(60_000), 2,
+			[]time.Time{logAt(1700), logAt(2900), logAt(60_000)},
+			1,
+		},
+		{
+			"the follower lags behind the log: LAST, the first line after and now fall far apart",
 			logLine(logAt(1700), ok),
 			logLine(logAt(12_000), ok) + logLine(logAt(13_000), ok),
-			logAt(25_000), 1, []time.Time{logAt(1700), logAt(12_000), logAt(25_000)}, 2},
-		{"the first line after the gap is read at the moment it was written",
+			logAt(25_000), 1,
+			[]time.Time{logAt(1700), logAt(12_000), logAt(25_000)},
+			2,
+		},
+		{
+			"the first line after the gap is read at the moment it was written",
 			logLine(logAt(1700), ok),
 			logLine(logAt(2900), ok),
-			logAt(2900), 1, []time.Time{logAt(1700), logAt(2900)}, 1},
+			logAt(2900), 1,
+			[]time.Time{logAt(1700), logAt(2900)},
+			1,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, events, _ := followAt(t, newFakeLog(c.first, c.second), false, c.now)
@@ -407,30 +423,60 @@ func TestFollowGapAtTheEnd(t *testing.T) {
 		raw     string
 		lines   int // the lines read, each an observation
 	}{
-		{"a stream breaks and the container has ended",
+		{
+			"a stream breaks and the container has ended",
 			[]io.Reader{breaks(logLine(logAt(100), ok) + piece)},
-			logAt(60_000), []time.Time{logAt(100), logAt(60_000)}, logLine(logAt(100), ok) + piece + "\n", 1},
-		{"a stream breaks before its first line: there is no LAST",
+			logAt(60_000),
+			[]time.Time{logAt(100), logAt(60_000)},
+			logLine(logAt(100), ok) + piece + "\n", 1,
+		},
+		{
+			"a stream breaks before its first line: there is no LAST",
 			[]io.Reader{breaks("")},
-			logAt(60_000), []time.Time{logAt(60_000)}, "", 0},
-		{"a stream breaks and the log cannot be opened again",
+			logAt(60_000),
+			[]time.Time{logAt(60_000)},
+			"", 0,
+		},
+		{
+			"a stream breaks and the log cannot be opened again",
 			[]io.Reader{breaks(logLine(logAt(100), ok)), nil},
-			logAt(60_000), []time.Time{logAt(100), logAt(60_000)}, logLine(logAt(100), ok), 1},
-		{"a stream breaks at the moment of its last line: LAST and now are one moment",
+			logAt(60_000),
+			[]time.Time{logAt(100), logAt(60_000)},
+			logLine(logAt(100), ok), 1,
+		},
+		{
+			"a stream breaks at the moment of its last line: LAST and now are one moment",
 			[]io.Reader{breaks(logLine(logAt(100), ok))},
-			logAt(100), []time.Time{logAt(100)}, logLine(logAt(100), ok), 1},
-		{"a stream opened again ends before the lines of the last timestamp came back",
+			logAt(100),
+			[]time.Time{logAt(100)},
+			logLine(logAt(100), ok), 1,
+		},
+		{
+			"a stream opened again ends before the lines of the last timestamp came back",
 			[]io.Reader{strings.NewReader(logLine(logAt(1700), ok)), strings.NewReader("")},
-			logAt(60_000), []time.Time{logAt(1700), logAt(60_000)}, logLine(logAt(1700), ok), 1},
-		{"a stream opened again breaks inside a repeat and the container has ended",
+			logAt(60_000),
+			[]time.Time{logAt(1700), logAt(60_000)},
+			logLine(logAt(1700), ok), 1,
+		},
+		{
+			"a stream opened again breaks inside a repeat and the container has ended",
 			[]io.Reader{strings.NewReader(logLine(logAt(1700), ok)), breaks(logAt(1700).Format(time.RFC3339Nano) + ` {"ok":tr`)},
-			logAt(60_000), []time.Time{logAt(1700), logAt(60_000)}, logLine(logAt(1700), ok), 1},
-		{"a stream ends with io.EOF and the log cannot be opened again",
+			logAt(60_000),
+			[]time.Time{logAt(1700), logAt(60_000)},
+			logLine(logAt(1700), ok), 1,
+		},
+		{
+			"a stream ends with io.EOF and the log cannot be opened again",
 			[]io.Reader{strings.NewReader(logLine(logAt(100), ok)), nil},
-			logAt(60_000), []time.Time{logAt(100), logAt(60_000)}, logLine(logAt(100), ok), 1},
-		{"a stream opened again gives back every line of the last timestamp",
+			logAt(60_000),
+			[]time.Time{logAt(100), logAt(60_000)},
+			logLine(logAt(100), ok), 1,
+		},
+		{
+			"a stream opened again gives back every line of the last timestamp",
 			[]io.Reader{strings.NewReader(logLine(logAt(1700), ok)), strings.NewReader(logLine(logAt(1700), ok))},
-			logAt(60_000), nil, logLine(logAt(1700), ok), 1},
+			logAt(60_000), nil, logLine(logAt(1700), ok), 1,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f, events, raw := followAt(t, &fakeLog{streams: c.streams}, false, c.now)

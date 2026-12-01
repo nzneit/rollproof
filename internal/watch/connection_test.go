@@ -60,12 +60,16 @@ func (s *steeredStream) run() {
 				return
 			}
 		case <-s.expire:
-			s.fail(&metav1.Status{Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
-				Message: "too old resource version"})
+			s.fail(&metav1.Status{
+				Status: metav1.StatusFailure, Code: 410, Reason: metav1.StatusReasonExpired,
+				Message: "too old resource version",
+			})
 			return
 		case <-s.throttle:
-			s.fail(&metav1.Status{Status: metav1.StatusFailure, Code: 429, Reason: metav1.StatusReasonTooManyRequests,
-				Message: "too many requests"})
+			s.fail(&metav1.Status{
+				Status: metav1.StatusFailure, Code: 429, Reason: metav1.StatusReasonTooManyRequests,
+				Message: "too many requests",
+			})
 			return
 		case <-s.end:
 			return
@@ -89,23 +93,30 @@ func (s *steeredStream) fail(status *metav1.Status) {
 // pods, numbered from 2; when it returns false the fake client answers.
 func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, error)) (*Watcher, *fake.Clientset, *fakeClock, *steeredStream, *atomic.Int32) {
 	t.Helper()
-	client := fake.NewClientset(base()...)
-	first := &steeredStream{out: make(chan k8swatch.Event, 100), expire: make(chan struct{}),
-		throttle: make(chan struct{}), end: make(chan struct{}), done: make(chan struct{})}
-	var watches, podWatches atomic.Int32
-	client.PrependWatchReactor("*", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
-		watches.Add(1)
-		return false, nil, nil
-	})
+	client, first, podWatches := newSteeredClient(later)
+	w, _, clock := startWatcherOn(t, client, nil, nil)
+	return w, client.Clientset, clock, first, podWatches
+}
+
+// newSteeredClient makes the client of startSteered, so that a test can install its reactors
+// before startWatcherOn starts a Watcher on it. It returns the client, the first stream of pods
+// and the count of the watches of pods.
+func newSteeredClient(later func(n int32) (bool, k8swatch.Interface, error)) (*watcherClient, *steeredStream, *atomic.Int32) {
+	client := newWatcherClient(base()...)
+	first := &steeredStream{
+		out: make(chan k8swatch.Event, 100), expire: make(chan struct{}),
+		throttle: make(chan struct{}), end: make(chan struct{}), done: make(chan struct{}),
+	}
+	var podWatches atomic.Int32
 	client.PrependWatchReactor("pods", func(k8stesting.Action) (bool, k8swatch.Interface, error) {
 		n := podWatches.Add(1)
 		if n == 1 {
-			watches.Add(1)
-			real, err := client.Tracker().Watch(schema.GroupVersionResource{Version: "v1", Resource: "pods"}, "orders")
+			client.watches.Add(1)
+			realValue, err := client.Tracker().Watch(schema.GroupVersionResource{Version: "v1", Resource: "pods"}, "orders")
 			if err != nil {
 				return true, nil, err
 			}
-			first.real = real
+			first.real = realValue
 			go first.run()
 			return true, first, nil
 		}
@@ -114,19 +125,7 @@ func startSteered(t *testing.T, later func(n int32) (bool, k8swatch.Interface, e
 		}
 		return false, nil, nil
 	})
-	clock := &fakeClock{now: t0}
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: clock.Now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(w.Stop)
-	for deadline := time.Now().Add(5 * time.Second); watches.Load() < 5; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the informers did not start their watches")
-		}
-	}
-	return w, client, clock, first, &podWatches
+	return client, first, &podWatches
 }
 
 // passEvent changes pod orders-a-1 and waits until the first stream has passed
@@ -157,6 +156,7 @@ func waitFor(t *testing.T, n *atomic.Int32, want int32, what string) {
 // follow runs a deploy from began, with a command that has not exited, until
 // the test ends, and waits for it to return.
 func follow(t *testing.T, w *Watcher, began time.Time) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	res := make(chan Transition, 1)
 	go func() { res <- w.Transition(ctx, verdict.Deploy, began, make(chan struct{})) }()
@@ -172,8 +172,9 @@ func missedText(s float64) string {
 	return fmt.Sprintf("the watch of the cluster missed changes %.1f s after the transition began", s)
 }
 
-func hasCondition(cs []verdict.Condition, code verdict.Code, text string) bool {
-	return slices.ContainsFunc(cs, func(c verdict.Condition) bool { return c.Code == code && c.Text == text })
+// hasInternalError reports whether cs holds a condition internal-error with text.
+func hasInternalError(cs []verdict.Condition, text string) bool {
+	return slices.ContainsFunc(cs, func(c verdict.Condition) bool { return c.Code == verdict.InternalError && c.Text == text })
 }
 
 // The review's case (T27-2): a rollout replaced both pods and finished at
@@ -227,7 +228,7 @@ func TestAWatchBreakInTheSettleTime(t *testing.T) {
 		t.Errorf("ended %v, Missed %v; want ended at +16 s with Missed at +15 s", tr.Ended, tr.Missed)
 	}
 	if v, code := decided(tr); v != verdict.NotVerified || code != verdict.InternalError ||
-		!hasCondition(tr.Conditions(true), verdict.InternalError, missedText(15)) {
+		!hasInternalError(tr.Conditions(true), missedText(15)) {
 		t.Errorf("verdict %s decided by %q from %v; want not verified, decided by the missed changes", v, code, tr.Conditions(true))
 	}
 }
@@ -303,7 +304,7 @@ func TestARenewalInsideAWindowMakesItNotVerified(t *testing.T) {
 	}
 	close(exited)
 	tr := drive(t, clock, res)
-	if !tr.Missed.Equal(at(2)) || !hasCondition(tr.Conditions(true), verdict.InternalError, missedText(2)) {
+	if !tr.Missed.Equal(at(2)) || !hasInternalError(tr.Conditions(true), missedText(2)) {
 		t.Errorf("Missed %v, conditions %v; want Missed at +2 s and its condition", tr.Missed, tr.Conditions(true))
 	}
 }
@@ -337,7 +338,7 @@ func TestAWindowThatEndsWhileAWatchIsDown(t *testing.T) {
 	clock.Advance(20 * time.Second) // +25 s: the window's end at +15 s has come
 	tr := receive(t, res)
 	if !tr.Ended.Equal(at(15)) || !tr.Missed.Equal(at(5)) ||
-		!hasCondition(tr.Conditions(true), verdict.InternalError, missedText(5)) {
+		!hasInternalError(tr.Conditions(true), missedText(5)) {
 		t.Errorf("ended %v, Missed %v, conditions %v; want ended at +15 s, Missed at +5 s, and its condition",
 			tr.Ended, tr.Missed, tr.Conditions(true))
 	}
@@ -373,7 +374,8 @@ func TestAListAgainKeepsTheMomentTheWatchWentDown(t *testing.T) {
 			follow(t, w, clock.Now())
 			until(t, w, clock, func(s Transition) bool { return s.Name == verdict.Deploy })
 			var streams []*k8swatch.RaceFreeFakeWatcher
-			c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+			c := &connection{
+				w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 				list: func(context.Context, metav1.ListOptions) (runtime.Object, error) {
 					return &corev1.PodList{}, nil
 				},
@@ -381,7 +383,8 @@ func TestAListAgainKeepsTheMomentTheWatchWentDown(t *testing.T) {
 					s := k8swatch.NewRaceFreeFake()
 					streams = append(streams, s)
 					return s, nil
-				}}
+				},
+			}
 			if _, err := c.list(t.Context(), metav1.ListOptions{}); err != nil {
 				t.Fatal(err)
 			}
@@ -426,10 +429,12 @@ func TestNoStreamAfterStop(t *testing.T) {
 // before any call that the informer makes next, a watch that is up included.
 func TestAStreamsStopTellsItsEndFirst(t *testing.T) {
 	w, _, clock := startWatcher(t, nil, base()...)
-	c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+	c := &connection{
+		w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 		watch: func(context.Context, metav1.ListOptions) (k8swatch.Interface, error) {
 			return k8swatch.NewRaceFreeFake(), nil
-		}}
+		},
+	}
 	s, err := c.Watch(t.Context(), metav1.ListOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -465,18 +470,26 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 				<-free
 			}
 			var lists atomic.Int32
-			w, client, clock, first, podWatches := startSteered(t, func(n int32) (bool, k8swatch.Interface, error) {
+			// The reactor is installed before the start, which lists pods itself; it counts no list
+			// until gate is set after the start, so that the first list it counts is a later one.
+			var gate atomic.Bool
+			wc, first, podWatches := newSteeredClient(func(n int32) (bool, k8swatch.Interface, error) {
 				if n == 2 && !r.expire {
 					hold() // the renewal's watch call
 				}
 				return false, nil, nil
 			})
-			client.PrependReactor("list", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+			wc.PrependReactor("list", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				if !gate.Load() {
+					return false, nil, nil
+				}
 				if lists.Add(1) == 1 && r.expire {
 					hold() // the list after the expired watch
 				}
 				return false, nil, nil
 			})
+			w, client, clock := startWatcherOn(t, wc, nil, nil)
+			gate.Store(true)
 			t.Cleanup(release)
 			if r.expire {
 				close(first.expire)
@@ -499,7 +512,7 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 			waitFor(t, podWatches, 2, "watches of pods")
 			close(exited)
 			tr := drive(t, clock, res)
-			if !tr.Missed.Equal(at(1)) || !hasCondition(tr.Conditions(true), verdict.InternalError, missedText(0)) {
+			if !tr.Missed.Equal(at(1)) || !hasInternalError(tr.Conditions(true), missedText(0)) {
 				t.Errorf("Missed %v, conditions %v; want Missed at the start, +1 s, and its condition",
 					tr.Missed, tr.Conditions(true))
 			}
@@ -513,11 +526,13 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 func TestTheWatchAsksForADay(t *testing.T) {
 	w, _, _ := startWatcher(t, nil, base()...)
 	var asked []int64
-	c := &connection{w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
+	c := &connection{
+		w: w, kind: "apart", example: &corev1.Pod{}, firstUp: make(chan struct{}),
 		watch: func(_ context.Context, o metav1.ListOptions) (k8swatch.Interface, error) {
 			asked = append(asked, *o.TimeoutSeconds)
 			return k8swatch.NewRaceFreeFake(), nil
-		}}
+		},
+	}
 	five, yes := int64(300), true
 	for _, o := range []metav1.ListOptions{{TimeoutSeconds: &five}, {TimeoutSeconds: &five, SendInitialEvents: &yes}} {
 		s, err := c.Watch(t.Context(), o)
@@ -539,8 +554,10 @@ func TestStartWaitsForEveryWatch(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 		return false, nil, nil
 	})
-	w, err := Start(t.Context(), client, Options{Namespace: "orders", Settle: 15 * time.Second,
-		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 }})
+	w, err := Start(t.Context(), client, Options{
+		Namespace: "orders", Settle: 15 * time.Second,
+		Timeout: 300 * time.Second, Workers: 3, Now: func() time.Time { return t0 },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

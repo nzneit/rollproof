@@ -62,11 +62,11 @@ func argAfter(args []string, flag string) string {
 	return ""
 }
 
-// writeArchive is what a pull does: it writes NAME-VERSION.tgz into the
+// writeArchive is what a pull does: it writes orders-VERSION.tgz into the
 // folder that the command's --destination names.
-func writeArchive(name, version string) func(c Command) error {
+func writeArchive(version string) func(c Command) error {
 	return func(c Command) error {
 		dest := argAfter(c.Args, "--destination")
-		return os.WriteFile(filepath.Join(dest, name+"-"+version+".tgz"), []byte("archive"), 0o644)
+		return os.WriteFile(filepath.Join(dest, "orders-"+version+".tgz"), []byte("archive"), 0o644)
 	}
 }

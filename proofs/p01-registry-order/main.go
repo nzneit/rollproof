@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,8 +30,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
 	kindexec "sigs.k8s.io/kind/pkg/exec"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -137,7 +136,7 @@ func run() int {
 		c.fail("a temporary folder for the five binaries: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 
 	prove(ctx, c, dir)
 	return summary(ctx, c)
@@ -204,7 +203,7 @@ func prove(ctx context.Context, c *checks, dir string) {
 		return
 	}
 	info("run: Push %s, Node %s; real: Push %s, Node %s", p.run.Push, p.run.Node, p.real.Push, p.real.Node)
-	if log, err := p.run.Logs(); err == nil {
+	if log, err := p.run.Logs(ctx); err == nil {
 		for line := range strings.Lines(log) {
 			if strings.Contains(line, "version=") {
 				info("run's log: %s", strings.TrimSpace(line))
@@ -344,7 +343,10 @@ func (p *proof) inspect(ref string) (tags, digests []string, err error) {
 		return nil, nil, fmt.Errorf("crictl inspecti %s printed no JSON object:\n%s", ref, out)
 	}
 	var v struct {
-		Status struct{ RepoTags, RepoDigests []string } `json:"status"`
+		Status struct {
+			RepoTags    []string `json:"repoTags"`
+			RepoDigests []string `json:"repoDigests"`
+		} `json:"status"`
 	}
 	if err := json.NewDecoder(strings.NewReader(out[i:])).Decode(&v); err != nil {
 		return nil, nil, fmt.Errorf("reading crictl inspecti %s: %w\n%s", ref, err, out)
@@ -455,14 +457,14 @@ func hasSuffix(reqs []request, suffix string, status int) bool {
 // settledLogs returns the registry's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds: a line may reach the log a moment after
 // the request it records was answered.
-func settledLogs(r lab.Registry) (string, error) {
-	prev, err := r.Logs()
+func settledLogs(ctx context.Context, r lab.Registry) (string, error) {
+	prev, err := r.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := r.Logs()
+		cur, err := r.Logs(ctx)
 		if err != nil {
 			return "", err
 		}
@@ -478,11 +480,11 @@ func settledLogs(r lab.Registry) (string, error) {
 // requests under /v2/ that each registry logged since. It prints each of
 // them as an info line labelled label.
 func (p *proof) observe(label string, act func()) (inRun, inReal []request, err error) {
-	runBefore, err := settledLogs(p.run)
+	runBefore, err := settledLogs(p.ctx, p.run)
 	if err != nil {
 		return nil, nil, err
 	}
-	realBefore, err := settledLogs(p.real)
+	realBefore, err := settledLogs(p.ctx, p.real)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -493,7 +495,7 @@ func (p *proof) observe(label string, act func()) (inRun, inReal []request, err 
 		before int
 		into   *[]request
 	}{{"run", p.run, len(runBefore), &inRun}, {"real", p.real, len(realBefore), &inReal}} {
-		log, err := settledLogs(r.reg)
+		log, err := settledLogs(p.ctx, r.reg)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -593,8 +595,10 @@ func (p *proof) caseD() {
 	}
 	p.c.verdict("d",
 		pulled(ref, out, pullErr),
-		cond{!hasSuffix(runReqs, "/manifests/whatever", 0) && !hasSuffix(realReqs, "/manifests/whatever", 0),
-			"neither registry had a request whose path ends in /manifests/whatever"},
+		cond{
+			!hasSuffix(runReqs, "/manifests/whatever", 0) && !hasSuffix(realReqs, "/manifests/whatever", 0),
+			"neither registry had a request whose path ends in /manifests/whatever",
+		},
 	)
 }
 
@@ -681,10 +685,8 @@ func (p *proof) caseF() {
 
 // exitCode returns the exit code of the engine's exec that err reports, or -1.
 func exitCode(err error) int {
-	var re *kindexec.RunError
-	if errors.As(err, &re) {
-		var ee *exec.ExitError
-		if errors.As(re.Inner, &ee) {
+	if re, ok := errors.AsType[*kindexec.RunError](err); ok {
+		if ee, ok := errors.AsType[*exec.ExitError](re.Inner); ok {
 			return ee.ExitCode()
 		}
 	}
@@ -695,7 +697,7 @@ func exitCode(err error) int {
 // status should name its digest, and one that the kubelet must pull.
 func (p *proof) caseG() {
 	client := p.l.Client()
-	if _, err := client.CoreV1().Namespaces().Create(p.ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := client.CoreV1().Namespaces().Create(p.ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		p.c.verdict("g", cond{false, "the namespace " + namespace + " was created (" + oneLine(err.Error()) + ")"})
 		return
 	}
@@ -764,7 +766,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -776,7 +778,7 @@ func (p *proof) waitServiceAccount() error {
 func (p *proof) runPod(name, image string) (*corev1.Pod, error) {
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,

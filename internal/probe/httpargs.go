@@ -28,7 +28,8 @@ type HTTPOptions struct {
 // HTTPArgs gives the arguments that make the binary's probe http command run o: what the probe's
 // pod is started with.
 func HTTPArgs(o HTTPOptions) []string {
-	args := []string{"probe", "http",
+	args := []string{
+		"probe", "http",
 		"--url", o.URL,
 		"--rate", strconv.Itoa(o.Rate),
 		"--timeout", o.Timeout.String(),
@@ -90,10 +91,10 @@ func ParseHTTPArgs(args []string) (HTTPOptions, error) {
 		return HTTPOptions{}, errors.New("--timeout is not a duration above zero")
 	}
 	lo, hi, ok := strings.Cut(*expect, "-")
-	min, err1 := strconv.Atoi(lo)
-	max, err2 := strconv.Atoi(hi)
-	if !ok || err1 != nil || err2 != nil || min > max {
+	minValue, err1 := strconv.Atoi(lo)
+	maxValue, err2 := strconv.Atoi(hi)
+	if !ok || err1 != nil || err2 != nil || minValue > maxValue {
 		return HTTPOptions{}, errors.New("--expect-status is not MIN-MAX with MIN not above MAX")
 	}
-	return HTTPOptions{URL: *url, Headers: headers, Rate: *rate, Timeout: d, ExpectMin: min, ExpectMax: max}, nil
+	return HTTPOptions{URL: *url, Headers: headers, Rate: *rate, Timeout: d, ExpectMin: minValue, ExpectMax: maxValue}, nil
 }

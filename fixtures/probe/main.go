@@ -16,6 +16,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -42,7 +43,7 @@ func ignoresTerm(env func(string) string) bool {
 // of the probe contract on out for each, each in one write. It returns nil
 // when term is closed (a nil term never is) or when ON_VERSION=exit has read
 // VERSION; an unknown ON_VERSION or a bad duration is an error at once.
-func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
+func run(ctx context.Context, env func(string) string, out io.Writer, term <-chan struct{}) error {
 	onVersion := env("ON_VERSION")
 	if onVersion != "" && onVersion != "silent" && onVersion != "exit" {
 		return fmt.Errorf("bad ON_VERSION=%q: want silent or exit", onVersion)
@@ -51,7 +52,7 @@ func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
 	if v := env("FAIL_FIRST"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return fmt.Errorf("bad FAIL_FIRST=%q: %v", v, err)
+			return fmt.Errorf("bad FAIL_FIRST=%q: %w", v, err)
 		}
 		if d < 0 {
 			return fmt.Errorf("bad FAIL_FIRST=%q: a negative duration", v)
@@ -77,7 +78,7 @@ func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
 			if time.Since(began) >= failFirst {
 				break
 			}
-			io.WriteString(out, `{"ok":false,"class":"fixture"}`+"\n")
+			io.WriteString(out, `{"ok":false,"class":"fixture"}`+"\n") //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		}
 	}
 
@@ -90,7 +91,7 @@ func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
 		default:
 		}
 		began := time.Now()
-		ok, class, body := check(client, target+"/version")
+		ok, class, body := check(ctx, client, target+"/version")
 		ms := time.Since(began).Milliseconds()
 		if ok && onVersion != "" && strings.TrimSpace(body) == version {
 			if onVersion == "exit" {
@@ -100,9 +101,9 @@ func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
 			return nil
 		}
 		if ok {
-			fmt.Fprintf(out, `{"ok":true,"ms":%d}`+"\n", ms)
+			fmt.Fprintf(out, `{"ok":true,"ms":%d}`+"\n", ms) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		} else {
-			fmt.Fprintf(out, `{"ok":false,"class":%s,"ms":%d}`+"\n", strconv.Quote(class), ms)
+			fmt.Fprintf(out, `{"ok":false,"class":%s,"ms":%d}`+"\n", strconv.Quote(class), ms) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 		}
 		select {
 		case <-term:
@@ -115,12 +116,17 @@ func run(env func(string) string, out io.Writer, term <-chan struct{}) error {
 // check makes one GET of url. It passes on a status of 200 to 299; a failed
 // check's class is the status code, "timeout" for a request that timed out, or
 // "other" for any other error. body is what the answer carried.
-func check(client *http.Client, url string) (ok bool, class, body string) {
-	resp, err := client.Get(url)
+func check(ctx context.Context, client *http.Client, url string) (ok bool, class, body string) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return false, errorClass(err), ""
 	}
-	defer resp.Body.Close()
+	resp, err := client.Do(req)
+	if err != nil {
+		return false, errorClass(err), ""
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
+
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil {
 		return false, errorClass(err), ""
@@ -153,7 +159,7 @@ func main() {
 			close(term)
 		}()
 	}
-	if err := run(os.Getenv, os.Stdout, term); err != nil {
+	if err := run(context.Background(), os.Getenv, os.Stdout, term); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

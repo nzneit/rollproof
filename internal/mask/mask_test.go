@@ -149,8 +149,11 @@ func TestWriterAtClose(t *testing.T) {
 }
 
 func TestOverlappingPasswords(t *testing.T) {
-	m := New([]Credential{{Username: "u1", Password: "abc"}, {Username: "u2", Password: "xabcx"},
-		{Username: "same", Password: "same"}})
+	m := New([]Credential{
+		{Username: "u1", Password: "abc"},
+		{Username: "u2", Password: "xabcx"},
+		{Username: "same", Password: "same"},
+	})
 	if got := m.String("xabcx abc same"); got != "*** *** ***" {
 		t.Errorf("String(%q) = %q, want %q", "xabcx abc same", got, "*** *** ***")
 	}
@@ -224,7 +227,7 @@ func TestWriterPrefixPair(t *testing.T) {
 			t.Errorf("%s: the writer gives %q, want %q", c.name, got, c.want)
 		}
 	}
-	checkEverySplit(t, m, "xabcdef xabc yabcde", "x*** x*** y***de")
+	checkEverySplit(t, m, "xabcdef zabc yabcde", "x*** z*** y***de")
 }
 
 func TestWriterPasswordsOfAsterisks(t *testing.T) {

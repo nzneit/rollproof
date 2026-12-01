@@ -12,12 +12,12 @@ import (
 // of a map that mask to one string make one entry, their counts added. r is not
 // changed. The console prints the copy; Final writes it.
 func Mask(r Run, m *mask.Masker) Run {
-	return masked(reflect.ValueOf(r), m).Interface().(Run)
+	return masked(reflect.ValueOf(r), m).Interface().(Run) //nolint:forcetypeassert // masked returns a value of v's own type for a struct of this package
 }
 
 // pkgPath is this package's path: only the structs it declares hold free text;
 // a time.Time or a struct of another package is copied as it is.
-var pkgPath = reflect.TypeOf(Run{}).PkgPath()
+var pkgPath = reflect.TypeFor[Run]().PkgPath()
 
 // masked returns v with each of its strings masked by m, walking the structs of
 // this package field by field, a list and a pointer with their contents, and a
@@ -75,6 +75,9 @@ func masked(v reflect.Value, m *mask.Masker) reflect.Value {
 			out.Field(i).Set(masked(v.Field(i), m))
 		}
 		return out
+	default:
+		// Any other kind, one that reflect adds later included, falls to the return below:
+		// v is returned as it is, unmasked.
 	}
 	return v
 }

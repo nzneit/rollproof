@@ -27,7 +27,7 @@ import (
 func TestUntilDone(t *testing.T) {
 	t.Run("the call returns first", func(t *testing.T) {
 		want := errors.New("kind said no")
-		if err := untilDone(context.Background(), func() error { return want }); err != want {
+		if err := untilDone(context.Background(), func() error { return want }); !errors.Is(err, want) {
 			t.Errorf("untilDone = %v, want %v", err, want)
 		}
 	})
@@ -40,7 +40,7 @@ func TestUntilDone(t *testing.T) {
 			called = true
 			return nil
 		})
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		if called {
@@ -66,7 +66,7 @@ func TestUntilDone(t *testing.T) {
 			return nil
 		})
 		back := time.Now()
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		if took := back.Sub(<-cancelled); took >= time.Second {
@@ -105,7 +105,7 @@ func TestUntilDone(t *testing.T) {
 			<-release
 			panic("kind broke late")
 		})
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("untilDone = %v, want %v", err, context.Canceled)
 		}
 		close(release)
@@ -159,6 +159,7 @@ type blocker struct {
 // newBlocker returns a blocker whose release comes in a t.Cleanup. Called after replaceKindSeams,
 // that release runs before the seams are restored.
 func newBlocker(t *testing.T) *blocker {
+	t.Helper()
 	b := &blocker{entered: make(chan struct{}), release: make(chan struct{})}
 	t.Cleanup(func() { close(b.release) })
 	return b
@@ -199,8 +200,11 @@ func cancelWhenEntered(t *testing.T, b *blocker, f func(ctx context.Context) err
 func TestASignalDuringEachCallIntoKind(t *testing.T) {
 	const name = "rollproof-test-unit"
 	spec := func(t *testing.T) Spec {
-		return Spec{Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
-			Timeout: time.Minute}
+		t.Helper()
+		return Spec{
+			Name: name, RunDir: filepath.Join(t.TempDir(), name), Workers: 1, Namespace: "app",
+			Timeout: time.Minute,
+		}
 	}
 	engine := Engine{Binary: "rollproof-test-no-such-engine"}
 	// create runs Create with s until b is entered, cancels it then, and returns its condition.
@@ -293,6 +297,7 @@ func TestASignalDuringEachCallIntoKind(t *testing.T) {
 	// evidence is written into a folder of its own; it returns that folder and a count of the calls
 	// of containerLogs.
 	logsRow := func(t *testing.T, s *Spec) (evDir string, containers *atomic.Int32) {
+		t.Helper()
 		evDir = t.TempDir()
 		s.Evidence = evidenceDir(evDir)
 		kindCreate = func(*kindcluster.Provider, string, ...kindcluster.CreateOption) error {
@@ -369,7 +374,7 @@ func TestASignalDuringEachCallIntoKind(t *testing.T) {
 			listed, err = writeNodeSettings(ctx, nil, name, nil, nil, "10.89.0.5:5000")
 			return err
 		})
-		if listed != nil || err != context.Canceled {
+		if listed != nil || !errors.Is(err, context.Canceled) {
 			t.Errorf("writeNodeSettings = %v, %v; want nil, %v", listed, err, context.Canceled)
 		}
 	}

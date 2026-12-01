@@ -10,8 +10,10 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -46,29 +48,37 @@ var versions = []struct{ version, major string }{
 	{"4.3.2", "helm-4"},
 }
 
+// main runs run on the command line after the program's name, against
+// the release hosts, and exits 1 with the error that run returns.
 func main() {
-	dir := flag.String("dir", ".tools", "folder that receives the binaries")
-	print := flag.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
-	flag.Parse()
-	const base = "https://get.helm.sh"
-	const kubectlBase = "https://dl.k8s.io"
-	var err error
-	if *print {
-		err = printChecksums(base, kubectlBase)
-	} else {
-		err = fetch(base, checksums, *dir)
-		if err == nil && runtime.GOARCH == "amd64" {
-			err = fetchKubectl(kubectlBase, runtime.GOARCH, kubectlSum, *dir)
-		} else if err == nil {
-			// Exit 0 all the same: the Helm binaries stay usable on arm64, and the e2e suite stops
-			// at its own check for kubectl.
-			fmt.Printf("kubectl %s: skipped: it is fetched for linux/amd64 only, and the e2e suite needs it\n", kubectlVersion)
-		}
-	}
-	if err != nil {
+	if err := run(os.Args[1:], "https://get.helm.sh", "https://dl.k8s.io"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// run is the program for a test to call: it reads args, the command line
+// without the program's name, and fetches the binaries from base, Helm's
+// release host, and kubectlBase, kubectl's, or with -print-checksums prints
+// their checksums. A flag it cannot read exits 2 in the flag package, as
+// flag.Parse does.
+func run(args []string, base, kubectlBase string) error {
+	flags := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	dir := flags.String("dir", ".tools", "folder that receives the binaries")
+	printSums := flags.Bool("print-checksums", false, "print the checksum of each archive and the published one, then exit")
+	flags.Parse(args) //nolint:errcheck // with ExitOnError, Parse returns no error
+	if *printSums {
+		return printChecksums(base, kubectlBase)
+	}
+	err := fetch(base, checksums, *dir)
+	if err == nil && runtime.GOARCH == "amd64" {
+		err = fetchKubectl(kubectlBase, runtime.GOARCH, kubectlSum, *dir)
+	} else if err == nil {
+		// Exit 0 all the same: the Helm binaries stay usable on arm64, and the e2e suite stops
+		// at its own check for kubectl.
+		fmt.Printf("kubectl %s: skipped: it is fetched for linux/amd64 only, and the e2e suite needs it\n", kubectlVersion)
+	}
+	return err
 }
 
 // fetch puts each pinned Helm binary at dir/helm-M/helm. A binary whose record
@@ -95,11 +105,15 @@ func fetchOne(base string, sums map[key]string, dir, version, major string) erro
 		return nil
 	}
 
-	resp, err := http.Get(fmt.Sprintf("%s/helm-v%s-linux-%s.tar.gz", base, version, arch))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, fmt.Sprintf("%s/helm-v%s-linux-%s.tar.gz", base, version, arch), nil)
 	if err != nil {
 		return fmt.Errorf("helm %s: %w", version, err)
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("helm %s: %w", version, err)
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("helm %s: download returned status %d", version, resp.StatusCode)
 	}
@@ -110,10 +124,13 @@ func fetchOne(base string, sums map[key]string, dir, version, major string) erro
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
+	defer os.Remove(tmp.Name()) //nolint:errcheck // the downloaded archive is a temporary file, removed at the end; a remove error changes no result
 	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(tmp, h), resp.Body); err != nil {
+	_, err = io.Copy(io.MultiWriter(tmp, h), resp.Body)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return fmt.Errorf("helm %s: %w", version, err)
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
@@ -152,11 +169,15 @@ func fetchKubectl(base, arch, sum, dir string) error {
 		return nil
 	}
 
-	resp, err := http.Get(fmt.Sprintf("%s/release/v%s/bin/linux/%s/kubectl", base, kubectlVersion, arch))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, fmt.Sprintf("%s/release/v%s/bin/linux/%s/kubectl", base, kubectlVersion, arch), nil)
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: download returned status %d", what, resp.StatusCode)
 	}
@@ -167,8 +188,8 @@ func fetchKubectl(base, arch, sum, dir string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
+	defer os.Remove(tmp.Name()) //nolint:errcheck // a temporary file, removed at the end and already gone after the rename; a remove error changes no result
+	defer tmp.Close()           //nolint:errcheck // closes the file on the early returns, which fail already; the close of the written file is checked below
 	h := sha256.New()
 	if _, err := io.Copy(io.MultiWriter(tmp, h), resp.Body); err != nil {
 		return fmt.Errorf("%s: %w", what, err)
@@ -218,16 +239,17 @@ func unpack(archive, name, dst string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // the archive is only read; a close error changes no result
+
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		return "", err
 	}
-	defer gz.Close()
+	defer gz.Close() //nolint:errcheck // the gzip stream is only read; a close error changes no result
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return "", fmt.Errorf("archive has no entry %s", name)
 		}
 		if err != nil {
@@ -253,7 +275,7 @@ func unpack(archive, name, dst string) (string, error) {
 			err = os.Rename(tmp, dst)
 		}
 		if err != nil {
-			os.Remove(tmp)
+			os.Remove(tmp) //nolint:errcheck // the error returned below is the one that counts; a remove error changes no result
 			return "", err
 		}
 		return hex.EncodeToString(h.Sum(nil)), nil
@@ -294,11 +316,15 @@ func printChecksums(base, kubectlBase string) error {
 }
 
 func hashURL(url string) (string, error) {
-	resp, err := http.Get(url)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: status %d", url, resp.StatusCode)
 	}
@@ -310,11 +336,15 @@ func hashURL(url string) (string, error) {
 }
 
 func getText(url string) (string, error) {
-	resp, err := http.Get(url)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close() //nolint:errcheck // the body is only read; a close error changes no result
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: status %d", url, resp.StatusCode)
 	}

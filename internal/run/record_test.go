@@ -26,9 +26,7 @@ var t0 = time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
 // ms is t0 plus n milliseconds.
 func ms(n int) time.Time { return t0.Add(time.Duration(n) * time.Millisecond) }
 
-func ptr(t time.Time) *time.Time { return &t }
-
-func i64(n int64) *int64 { return &n }
+func i64(n int64) *int64 { return new(n) }
 
 var orders = watch.Workload{Kind: "deployment", Name: "orders"}
 
@@ -47,10 +45,14 @@ func testConfig(t *testing.T) *config.Config {
 			Previous:  &config.Release{Chart: chart, IsPath: true},
 			Candidate: &config.Release{Chart: chart, IsPath: true},
 		}},
-		Probe: config.Probe{HTTP: &config.HTTP{URL: "http://orders.orders.svc/work?ms=20",
-			Rate: 200, Timeout: 2 * time.Second, ExpectMin: 200, ExpectMax: 299}},
-		Limits: config.Limits{Steady: 10 * time.Second, Settle: 15 * time.Second,
-			Timeout: 5 * time.Minute, Silence: 5 * time.Second},
+		Probe: config.Probe{HTTP: &config.HTTP{
+			URL:  "http://orders.orders.svc/work?ms=20",
+			Rate: 200, Timeout: 2 * time.Second, ExpectMin: 200, ExpectMax: 299,
+		}},
+		Limits: config.Limits{
+			Steady: 10 * time.Second, Settle: 15 * time.Second,
+			Timeout: 5 * time.Minute, Silence: 5 * time.Second,
+		},
 	}
 }
 
@@ -66,8 +68,10 @@ func sampleFacts(t *testing.T) facts {
 	}
 	cfg.Probe.HTTP.Headers = map[string]string{"X-Token": "S3CRET", "Host": "orders.example"}
 	count := func(digest string, stop time.Duration) watch.Count {
-		return watch.Count{Workload: orders, AtStart: 2, Replaced: 2, Created: 2,
-			QuickestStop: stop, Probed: "yes", Digests: []string{digest}}
+		return watch.Count{
+			Workload: orders, AtStart: 2, Replaced: 2, Created: 2,
+			QuickestStop: stop, Probed: "yes", Digests: []string{digest},
+		}
 	}
 	return facts{
 		cfg: cfg,
@@ -80,19 +84,30 @@ func sampleFacts(t *testing.T) facts {
 			},
 		},
 		transitions: []transitionFacts{
-			{tr: watch.Transition{Name: verdict.Deploy, Began: ms(10000), Finished: ms(28400), Ended: ms(43400),
-				Workloads: []watch.Count{count("sha256:bbb", 5300*time.Millisecond)}, Replaced: true},
-				cmd: deploy.Result{Ending: deploy.Succeeded}},
-			{tr: watch.Transition{Name: verdict.Rollback, Began: ms(43400), Finished: ms(62300), Ended: ms(77300),
-				Workloads: []watch.Count{count("sha256:aaa", 5200*time.Millisecond)}, Replaced: true},
-				cmd: deploy.Result{Ending: deploy.Succeeded}},
+			{
+				tr: watch.Transition{
+					Name: verdict.Deploy, Began: ms(10000), Finished: ms(28400), Ended: ms(43400),
+					Workloads: []watch.Count{count("sha256:bbb", 5300*time.Millisecond)}, Replaced: true,
+				},
+				cmd: deploy.Result{Ending: deploy.Succeeded},
+			},
+			{
+				tr: watch.Transition{
+					Name: verdict.Rollback, Began: ms(43400), Finished: ms(62300), Ended: ms(77300),
+					Workloads: []watch.Count{count("sha256:aaa", 5200*time.Millisecond)}, Replaced: true,
+				},
+				cmd: deploy.Result{Ending: deploy.Succeeded},
+			},
 		},
 		install: watch.Install{Workloads: []watch.Count{
-			{Workload: orders, Created: 2, Probed: "yes", Digests: []string{"sha256:aaa"}}}},
+			{Workload: orders, Created: 2, Probed: "yes", Digests: []string{"sha256:aaa"}},
+		}},
 		releases: []deploy.Release{
 			{Role: "previous", Chart: "orders", Version: "0.1.0", Source: "./chart", InlineKeys: []string{"image"}},
-			{Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart",
-				ValueFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"image", "readiness"}},
+			{
+				Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart",
+				ValueFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"image", "readiness"},
+			},
 		},
 		probe:     probe.Facts{Lines: 78, JSONTextLines: 2, StoppedWhenAsked: true, ClockDifference: 300 * time.Millisecond},
 		probeStop: asked,
@@ -107,8 +122,10 @@ func sampleFacts(t *testing.T) facts {
 		},
 		removed:  []string{"HELM_NAMESPACE"},
 		warnings: []string{"the evidence of pod orders-6d5f9c-x2k4q is incomplete"},
-		cluster: &report.Cluster{Provider: "kind", ProviderVersion: "v0.33.0", Kubernetes: "v1.37.0",
-			NodeImage: "kindest/node:v1.37.0@sha256:ddd", Workers: 3},
+		cluster: &report.Cluster{
+			Provider: "kind", ProviderVersion: "v0.33.0", Kubernetes: "v1.37.0",
+			NodeImage: "kindest/node:v1.37.0@sha256:ddd", Workers: 3,
+		},
 		version: "v0.1.0-test",
 		out:     "/tmp/rollproof-results-7f3a",
 	}
@@ -128,13 +145,17 @@ func TestRecordCopiesTheDecision(t *testing.T) {
 	f.transitions[0].stopping = []watch.PodNote{{Name: "orders-6d5f9c-x2k4q", Workload: orders, Old: true, For: 300 * time.Millisecond}}
 	f.decision = verdict.Decision{
 		Verdict: verdict.Fail,
-		Reasons: []verdict.Reason{{Code: verdict.ProbeFailures, Verdict: verdict.Fail, Window: verdict.Deploy,
-			Text: "243 checks failed (refused 198, timeout 45), first at 10:00:17.31", Decided: true}},
+		Reasons: []verdict.Reason{{
+			Code: verdict.ProbeFailures, Verdict: verdict.Fail, Window: verdict.Deploy,
+			Text: "243 checks failed (refused 198, timeout 45), first at 10:00:17.31", Decided: true,
+		}},
 		Windows: []verdict.WindowResult{
 			{Name: verdict.Steady, Start: ms(0), End: ms(10000), Result: verdict.ResultPass, Checks: 2000, SlowestMs: 39, LagMs: 5, HasSlowest: true, HasLag: true},
-			{Name: verdict.Deploy, Start: ms(10000), End: ms(39100), Result: verdict.ResultFail, Checks: 5820, Failed: 243,
+			{
+				Name: verdict.Deploy, Start: ms(10000), End: ms(39100), Result: verdict.ResultFail, Checks: 5820, Failed: 243,
 				AfterFinish: 31, Crossed: 1, ByClass: map[string]int{"refused": 198, "timeout": 45},
-				FirstFailure: ms(17310), SlowestMs: 198, LagMs: 12, HasSlowest: true, HasLag: true},
+				FirstFailure: ms(17310), SlowestMs: 198, LagMs: 12, HasSlowest: true, HasLag: true,
+			},
 			{Name: verdict.Rollback, Result: verdict.NotRun},
 		},
 	}
@@ -142,20 +163,24 @@ func TestRecordCopiesTheDecision(t *testing.T) {
 	if got.Verdict != "fail" {
 		t.Errorf("verdict %q, want fail", got.Verdict)
 	}
-	wantReasons := []report.Reason{{Code: "probe-failures", Verdict: "fail", Window: "deploy",
+	wantReasons := []report.Reason{{
+		Code: "probe-failures", Verdict: "fail", Window: "deploy",
 		Text: "243 checks failed (refused 198, timeout 45), first at 10:00:17.31", Decided: true,
 		Detail: []string{
 			"stopping then   orders-6d5f9c-x2k4q (previous release), told to stop 0.3 s before",
 			"starting then   none",
-		}}}
+		},
+	}}
 	if diff := cmp.Diff(wantReasons, got.Reasons, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("reasons (-want +got):\n%s", diff)
 	}
 	wantWindows := []report.Window{
-		{Name: "steady", Start: ptr(ms(0)), End: ptr(ms(10000)), Result: "pass", Checks: 2000, SlowestMs: new(39.0), LagMs: new(5.0)},
-		{Name: "deploy", Start: ptr(ms(10000)), End: ptr(ms(39100)), Result: "fail", Checks: 5820, Failed: 243,
+		{Name: "steady", Start: new(ms(0)), End: new(ms(10000)), Result: "pass", Checks: 2000, SlowestMs: new(39.0), LagMs: new(5.0)},
+		{
+			Name: "deploy", Start: new(ms(10000)), End: new(ms(39100)), Result: "fail", Checks: 5820, Failed: 243,
 			FailedAfterFinish: 31, CrossedStart: 1, FailedByClass: map[string]int{"refused": 198, "timeout": 45},
-			FirstFailure: ptr(ms(17310)), SlowestMs: new(198.0), LagMs: new(12.0)},
+			FirstFailure: new(ms(17310)), SlowestMs: new(198.0), LagMs: new(12.0),
+		},
 		{Name: "rollback", Result: "not-run"},
 	}
 	if diff := cmp.Diff(wantWindows, got.Windows, cmpopts.EquateEmpty()); diff != "" {
@@ -175,17 +200,21 @@ func TestRecordFailureDetail(t *testing.T) {
 	}{
 		{"deploy, an old pod stopping", verdict.Deploy, []watch.PodNote{old}, nil, []string{
 			"stopping then   orders-6d5f9c-x2k4q (previous release), told to stop 0.3 s before",
-			"starting then   none"}},
+			"starting then   none",
+		}},
 		{"deploy, a new pod starting", verdict.Deploy, nil, []watch.PodNote{young}, []string{
 			"stopping then   none",
-			"starting then   orders-7f8e9d-k3m2p (candidate), created 1.2 s before"}},
+			"starting then   orders-7f8e9d-k3m2p (candidate), created 1.2 s before",
+		}},
 		{"deploy, two old pods stopping", verdict.Deploy, []watch.PodNote{old, second}, nil, []string{
 			"stopping then   orders-6d5f9c-x2k4q (previous release), told to stop 0.3 s before",
 			"stopping then   orders-6d5f9c-p7r2t (previous release), told to stop 2.0 s before",
-			"starting then   none"}},
+			"starting then   none",
+		}},
 		{"rollback, the releases change sides", verdict.Rollback, []watch.PodNote{old}, []watch.PodNote{young}, []string{
 			"stopping then   orders-6d5f9c-x2k4q (candidate), told to stop 0.3 s before",
-			"starting then   orders-7f8e9d-k3m2p (previous release), created 1.2 s before"}},
+			"starting then   orders-7f8e9d-k3m2p (previous release), created 1.2 s before",
+		}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -196,8 +225,10 @@ func TestRecordFailureDetail(t *testing.T) {
 				}
 			}
 			f.decision.Verdict = verdict.Fail
-			f.decision.Reasons = []verdict.Reason{{Code: verdict.ProbeFailures, Verdict: verdict.Fail,
-				Window: row.window, Text: "1 check failed", Decided: true}}
+			f.decision.Reasons = []verdict.Reason{{
+				Code: verdict.ProbeFailures, Verdict: verdict.Fail,
+				Window: row.window, Text: "1 check failed", Decided: true,
+			}}
 			got := record(f)
 			if len(got.Reasons) != 1 {
 				t.Fatalf("%d reasons, want 1", len(got.Reasons))
@@ -219,10 +250,14 @@ func TestRecordStallDetail(t *testing.T) {
 	f.transitions[0].tr.Incomplete = incomplete
 	f.decision.Verdict = verdict.Fail
 	f.decision.Reasons = []verdict.Reason{
-		{Code: verdict.TransitionStalled, Verdict: verdict.Fail, Window: verdict.Deploy,
-			Text: "did not finish within limits.timeout", Decided: true},
-		{Code: verdict.PodUnschedulable, Verdict: verdict.Fail, Window: verdict.Deploy,
-			Text: "pod orders-7f8e9d-k3m2p could not be scheduled on the test cluster's 3 worker nodes (cluster.workers): 0/4 nodes are available...; a rolling update needs room for one more pod"},
+		{
+			Code: verdict.TransitionStalled, Verdict: verdict.Fail, Window: verdict.Deploy,
+			Text: "did not finish within limits.timeout", Decided: true,
+		},
+		{
+			Code: verdict.PodUnschedulable, Verdict: verdict.Fail, Window: verdict.Deploy,
+			Text: "pod orders-7f8e9d-k3m2p could not be scheduled on the test cluster's 3 worker nodes (cluster.workers): 0/4 nodes are available...; a rolling update needs room for one more pod",
+		},
 	}
 	got := record(f)
 	if diff := cmp.Diff(incomplete, got.Reasons[0].Detail); diff != "" {
@@ -248,7 +283,8 @@ func TestRecordStallDetail(t *testing.T) {
 
 	f.decision = verdict.Decision{Verdict: verdict.NotVerified, Reasons: []verdict.Reason{{
 		Code: verdict.NothingWatched, Verdict: verdict.NotVerified, Decided: true,
-		Text: "15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order"}}}
+		Text: "15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order",
+	}}}
 	if d := record(f).Reasons[0].Detail; len(d) != 0 {
 		t.Errorf("detail of nothing-watched is %q, want none", d)
 	}
@@ -262,23 +298,32 @@ func TestRecordReasonTextLines(t *testing.T) {
 		wantText   string
 		wantDetail []string
 	}{
-		{"nothing watched, two lines", verdict.NothingWatched,
+		{
+			"nothing watched, two lines", verdict.NothingWatched,
 			"nothing to watch\n15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order",
 			"nothing to watch",
-			[]string{"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order"}},
-		{"install failed, three lines", verdict.InstallFailed,
+			[]string{"15 s after the install command returned, namespace orders held no Deployment, StatefulSet or DaemonSet that matches the selector app=order"},
+		},
+		{
+			"install failed, three lines", verdict.InstallFailed,
 			"the install was not ready within limits.timeout\ndeployment/orders: Waiting for deployment \"orders\" rollout to finish: 0 out of 2 new replicas have been updated...\npod orders-6d5f9c-x2k4q: phase Running, container orders waiting (CrashLoopBackOff) and last ended (Error, exit code 1)",
 			"the install was not ready within limits.timeout",
-			[]string{"deployment/orders: Waiting for deployment \"orders\" rollout to finish: 0 out of 2 new replicas have been updated...",
-				"pod orders-6d5f9c-x2k4q: phase Running, container orders waiting (CrashLoopBackOff) and last ended (Error, exit code 1)"}},
-		{"one line", verdict.ClusterFailed, "create the cluster: a node did not start",
-			"create the cluster: a node did not start", nil},
+			[]string{
+				"deployment/orders: Waiting for deployment \"orders\" rollout to finish: 0 out of 2 new replicas have been updated...",
+				"pod orders-6d5f9c-x2k4q: phase Running, container orders waiting (CrashLoopBackOff) and last ended (Error, exit code 1)",
+			},
+		},
+		{
+			"one line", verdict.ClusterFailed, "create the cluster: a node did not start",
+			"create the cluster: a node did not start", nil,
+		},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			f := sampleFacts(t)
 			f.decision = verdict.Decision{Verdict: verdict.NotVerified, Reasons: []verdict.Reason{{
-				Code: row.code, Verdict: verdict.NotVerified, Text: row.text, Decided: true}}}
+				Code: row.code, Verdict: verdict.NotVerified, Text: row.text, Decided: true,
+			}}}
 			got := record(f)
 			if len(got.Reasons) != 1 {
 				t.Fatalf("%d reasons, want 1", len(got.Reasons))
@@ -297,20 +342,25 @@ func TestRecordTransitions(t *testing.T) {
 	f := sampleFacts(t)
 	f.transitions[0].tr.SettleRestarts = []string{"pod orders-7f8e9d-z9y8x of deployment/orders was created 12.3 s after the transition began"}
 	f.transitions[0].tr.Workloads = append(f.transitions[0].tr.Workloads, watch.Count{
-		Workload: watch.Workload{Kind: "deployment", Name: "orders-worker"}, AtStart: 1, Removed: true, Probed: "no"})
+		Workload: watch.Workload{Kind: "deployment", Name: "orders-worker"}, AtStart: 1, Removed: true, Probed: "no",
+	})
 	f.transitions[1].cmd = deploy.Result{Ending: deploy.ExitedNonZero, ExitCode: 1}
 	f.transitions[1].tr.Stalled = true
 	f.transitions[1].tr.Workloads[0].Added = true
 	want := []report.Transition{
-		{Name: "deploy", Command: new("ok"), SettleRestartedBy: []string{"pod orders-7f8e9d-z9y8x of deployment/orders was created 12.3 s after the transition began"},
+		{
+			Name: "deploy", Command: new("ok"), SettleRestartedBy: []string{"pod orders-7f8e9d-z9y8x of deployment/orders was created 12.3 s after the transition began"},
 			Workloads: []report.Workload{
 				{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Probed: "yes", QuickestStopMs: i64(5300)},
 				{Workload: "deployment/orders-worker", PodsAtStart: 1, Removed: true, Probed: "no"},
-			}},
-		{Name: "rollback", Stalled: true, Command: new("exit-nonzero"),
+			},
+		},
+		{
+			Name: "rollback", Stalled: true, Command: new("exit-nonzero"),
 			Workloads: []report.Workload{
 				{Workload: "deployment/orders", PodsAtStart: 2, PodsReplaced: 2, PodsCreated: 2, Added: true, Probed: "yes", QuickestStopMs: i64(5200)},
-			}},
+			},
+		},
 	}
 	if diff := cmp.Diff(want, record(f).Transitions, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("transitions (-want +got):\n%s", diff)
@@ -326,16 +376,32 @@ func TestRecordOfARestart(t *testing.T) {
 		in   transitionFacts
 		want report.Transition
 	}{
-		{"accepted", transitionFacts{tr: watch.Transition{Name: verdict.Restart}, restart: &watch.Restart{Accepted: true}},
-			report.Transition{Name: "restart", Command: nil, Restart: new("accepted")}},
-		{"refused", transitionFacts{tr: watch.Transition{Name: verdict.Restart},
-			restart: &watch.Restart{Accepted: false, Workload: "statefulset/db", Text: "denied"}},
-			report.Transition{Name: "restart", Command: nil, Restart: new("refused")}},
-		{"cut short by the run's context", transitionFacts{tr: watch.Transition{Name: verdict.Restart},
-			restart: &watch.Restart{Accepted: false, Text: "context canceled"}},
-			report.Transition{Name: "restart", Command: nil, Restart: nil}},
-		{"a deploy", transitionFacts{tr: watch.Transition{Name: verdict.Deploy}, cmd: deploy.Result{Ending: deploy.Succeeded}},
-			report.Transition{Name: "deploy", Command: new("ok"), Restart: nil}},
+		{
+			"accepted",
+			transitionFacts{tr: watch.Transition{Name: verdict.Restart}, restart: &watch.Restart{Accepted: true}},
+			report.Transition{Name: "restart", Command: nil, Restart: new("accepted")},
+		},
+		{
+			"refused",
+			transitionFacts{
+				tr:      watch.Transition{Name: verdict.Restart},
+				restart: &watch.Restart{Accepted: false, Workload: "statefulset/db", Text: "denied"},
+			},
+			report.Transition{Name: "restart", Command: nil, Restart: new("refused")},
+		},
+		{
+			"cut short by the run's context",
+			transitionFacts{
+				tr:      watch.Transition{Name: verdict.Restart},
+				restart: &watch.Restart{Accepted: false, Text: "context canceled"},
+			},
+			report.Transition{Name: "restart", Command: nil, Restart: nil},
+		},
+		{
+			"a deploy",
+			transitionFacts{tr: watch.Transition{Name: verdict.Deploy}, cmd: deploy.Result{Ending: deploy.Succeeded}},
+			report.Transition{Name: "deploy", Command: new("ok"), Restart: nil},
+		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			got := transitionRecords([]transitionFacts{row.in})
@@ -414,12 +480,16 @@ func TestRecordProbe(t *testing.T) {
 func TestCustomProbeRecord(t *testing.T) {
 	const image = "registry.example/tools/busybox@sha256:6d9ac9237a84afe1516540f40a0fafdc86859b2141954b4d643af7066d598b74"
 	f := sampleFacts(t)
-	f.cfg.Probe = config.Probe{Custom: &config.Custom{Image: image, Command: []string{"sh", "-c", "loop S3CRET"},
-		Args: []string{"S3CRET"}, Env: []config.EnvVar{{Name: "TOKEN", Value: "S3CRET"}, {Name: "TARGET", Value: "orders.orders"}}}}
+	f.cfg.Probe = config.Probe{Custom: &config.Custom{
+		Image: image, Command: []string{"sh", "-c", "loop S3CRET"},
+		Args: []string{"S3CRET"}, Env: []config.EnvVar{{Name: "TOKEN", Value: "S3CRET"}, {Name: "TARGET", Value: "orders.orders"}},
+	}}
 	f.target = probe.Target{}
 	f.probe = probe.Facts{Lines: 40, StoppedWhenAsked: true}
-	want := report.Probe{Kind: "custom", Target: image, EnvNames: []string{"TOKEN", "TARGET"}, CommandCount: 3, ArgsCount: 1,
-		Lines: 40, CertificateChecked: nil, StoppedWhenAsked: new(true)}
+	want := report.Probe{
+		Kind: "custom", Target: image, EnvNames: []string{"TOKEN", "TARGET"}, CommandCount: 3, ArgsCount: 1,
+		Lines: 40, CertificateChecked: nil, StoppedWhenAsked: new(true),
+	}
 	got := record(f).Probes
 	if len(got) != 1 {
 		t.Fatalf("%d probes, want 1", len(got))
@@ -444,16 +514,20 @@ func TestCustomProbeRecord(t *testing.T) {
 func settled(f facts) facts {
 	f.install.Ready = ms(-21000)
 	f.settling = watch.Settling{First: ms(-15000), Settled: ms(0), Ended: ms(0)}
-	f.decision.Windows = append([]verdict.WindowResult{{Name: verdict.Install, Start: ms(-15000), End: ms(0),
+	f.decision.Windows = append([]verdict.WindowResult{{
+		Name: verdict.Install, Start: ms(-15000), End: ms(0),
 		Result: verdict.ResultPass, Checks: 3000, Failed: 6, ByClass: map[string]int{"refused": 5, "timeout": 1},
-		FirstFailure: ms(-14990), LastFailure: ms(-14900), SlowestMs: 44, LagMs: 9, HasSlowest: true, HasLag: true}}, f.decision.Windows...)
+		FirstFailure: ms(-14990), LastFailure: ms(-14900), SlowestMs: 44, LagMs: 9, HasSlowest: true, HasLag: true,
+	}}, f.decision.Windows...)
 	return f
 }
 
 func TestRecordInstall(t *testing.T) {
-	whole := report.Install{Ready: ms(-21000), FirstObservation: ptr(ms(-15000)), Settled: ptr(ms(0)),
+	whole := report.Install{
+		Ready: ms(-21000), FirstObservation: new(ms(-15000)), Settled: new(ms(0)),
 		Checks: 3000, Failed: 6, FailedByClass: map[string]int{"refused": 5, "timeout": 1},
-		LastFailure: ptr(ms(-14900)), SlowestMs: new(44.0), LagMs: new(9.0)}
+		LastFailure: new(ms(-14900)), SlowestMs: new(44.0), LagMs: new(9.0),
+	}
 	t.Run("a run that reached its steady window", func(t *testing.T) {
 		r := record(settled(sampleFacts(t)))
 		if diff := cmp.Diff(&whole, r.Install, cmpopts.EquateEmpty()); diff != "" {
@@ -475,8 +549,10 @@ func TestRecordInstall(t *testing.T) {
 	})
 	t.Run("a run that ended before the install had settled", func(t *testing.T) {
 		f := settled(sampleFacts(t))
-		f.settling = watch.Settling{First: ms(-15000), Ended: ms(-9000),
-			Restarts: []string{"no workload was watched 8.0 s after the install was ready"}}
+		f.settling = watch.Settling{
+			First: ms(-15000), Ended: ms(-9000),
+			Restarts: []string{"no workload was watched 8.0 s after the install was ready"},
+		}
 		want := whole
 		want.Settled, want.SettleRestartedBy = nil, f.settling.Restarts
 		if diff := cmp.Diff(&want, record(f).Install, cmpopts.EquateEmpty()); diff != "" {
@@ -565,14 +641,18 @@ func TestRecordRunFacts(t *testing.T) {
 	}
 	wantReleases := []report.Release{
 		{Role: "previous", Chart: "orders", Version: "0.1.0", Source: "./chart", InlineKeys: []string{"image"}},
-		{Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart",
-			ValuesFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"image", "readiness"}},
+		{
+			Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart",
+			ValuesFiles: []string{"values-kind.yaml"}, InlineKeys: []string{"image", "readiness"},
+		},
 	}
 	if diff := cmp.Diff(wantReleases, got.Releases, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("releases (-want +got):\n%s", diff)
 	}
-	wantKeys := []string{"cluster.node-image", "cluster.registry-image", "cluster.workers",
-		"limits.steady", "limits.settle", "limits.timeout", "limits.silence"}
+	wantKeys := []string{
+		"cluster.node-image", "cluster.registry-image", "cluster.workers",
+		"limits.steady", "limits.settle", "limits.timeout", "limits.silence",
+	}
 	if diff := cmp.Diff(wantKeys, settingKeys(got.Settings)); diff != "" {
 		t.Errorf("settings (-want +got):\n%s", diff)
 	}
@@ -592,10 +672,12 @@ func TestRecordImages(t *testing.T) {
 	want := []report.Image{
 		{Name: "aux", Digest: "sha256:ccc"},
 		{Name: "candidate", Digest: "sha256:bbb", RunBy: []report.RunBy{
-			{Workload: "deployment/orders", Transition: "deploy"}}},
+			{Workload: "deployment/orders", Transition: "deploy"},
+		}},
 		{Name: "previous", Digest: "sha256:aaa", RunBy: []report.RunBy{
 			{Workload: "deployment/orders", Transition: "install"},
-			{Workload: "deployment/orders", Transition: "rollback"}}},
+			{Workload: "deployment/orders", Transition: "rollback"},
+		}},
 	}
 	if diff := cmp.Diff(want, record(sampleFacts(t)).Images, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("images (-want +got):\n%s", diff)
@@ -619,7 +701,8 @@ func TestRecordWithoutConfig(t *testing.T) {
 	f := facts{
 		decision: verdict.Decision{Verdict: verdict.NotVerified, Reasons: []verdict.Reason{{
 			Code: verdict.ConfigRejected, Verdict: verdict.NotVerified, Decided: true,
-			Text: "the file rollproof.yaml cannot be read"}}},
+			Text: "the file rollproof.yaml cannot be read",
+		}}},
 		version: "v0.1.0-test",
 		out:     "/tmp/rollproof-results-7f3a",
 	}
@@ -715,7 +798,8 @@ func TestRecordKeepsEveryReasonOfAWindow(t *testing.T) {
 func TestRecordTextWithCarriageReturns(t *testing.T) {
 	f := sampleFacts(t)
 	f.decision = verdict.Decision{Verdict: verdict.NotVerified, Reasons: []verdict.Reason{{
-		Code: verdict.ClusterFailed, Verdict: verdict.NotVerified, Decided: true, Text: "create the cluster\r\na node did not start"}}}
+		Code: verdict.ClusterFailed, Verdict: verdict.NotVerified, Decided: true, Text: "create the cluster\r\na node did not start",
+	}}}
 	got := record(f).Reasons[0]
 	if got.Text != "create the cluster" || !cmp.Equal(got.Detail, []string{"a node did not start"}) {
 		t.Errorf("text %q, detail %q", got.Text, got.Detail)
@@ -726,10 +810,13 @@ func TestRecordPodLinesOutsideDeployAndRollback(t *testing.T) {
 	f := sampleFacts(t)
 	f.transitions = append(f.transitions, transitionFacts{
 		tr:       watch.Transition{Name: verdict.Restart},
-		stopping: []watch.PodNote{{Name: "orders-6d5f9c-x2k4q", Workload: orders, Old: true, For: time.Second}}})
+		stopping: []watch.PodNote{{Name: "orders-6d5f9c-x2k4q", Workload: orders, Old: true, For: time.Second}},
+	})
 	f.decision.Verdict = verdict.Fail
-	f.decision.Reasons = []verdict.Reason{{Code: verdict.ProbeFailures, Verdict: verdict.Fail,
-		Window: verdict.Restart, Text: "1 check failed", Decided: true}}
+	f.decision.Reasons = []verdict.Reason{{
+		Code: verdict.ProbeFailures, Verdict: verdict.Fail,
+		Window: verdict.Restart, Text: "1 check failed", Decided: true,
+	}}
 	want := []string{"stopping then   orders-6d5f9c-x2k4q, told to stop 1.0 s before", "starting then   none"}
 	if diff := cmp.Diff(want, record(f).Reasons[0].Detail); diff != "" {
 		t.Errorf("detail (-want +got):\n%s", diff)

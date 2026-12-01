@@ -1,7 +1,7 @@
 # rollproof: design
 
 Date: 2026-11-13. Revised on 2026-11-16. Amended and revised on 2026-11-17. Amended on
-2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26 and 2026-11-27.
+2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27 and 2026-12-01.
 
 Status: the design below was agreed section by section in conversation on 2026-11-13. Three
 reviews followed. The first two:
@@ -85,6 +85,9 @@ the same model read GitHub's pages on runners and billing on 2026-11-24, and the
 opened the passages that point 34 rests on and found them as reported (section 16). No agent
 on a Fable model ran. The security review of point 13 was had on 2026-11-25, in the form that
 point 34 gives; its record is `docs/proofs/p13-security-review.md`.
+
+On 2026-12-01 the maintainer accepted gofloor 0.2.0 as the quality floor; the plan is
+`docs/plans/2026-11-29-gofloor-adoption/`.
 
 An AI session on a Fable model drafted this document with the maintainer. A separate AI agent on a
 Fable model wrote each of the first two reviews. AI agents on an Opus model gathered the evidence,
@@ -2840,6 +2843,18 @@ workflows are green there; the record of the security review is there, with ever
 maintainer's ruling; and the incubating repository's log says that the project left. Its plan is
 `docs/plans/2026-11-25-step7/`.
 
+**After graduation.** The project left the incubating repository on 2026-11-27
+(`docs/commit-map.md`; `docs/proofs/p34-split-audit.md`), and its workflows sit in its own
+repository's root workflow folder. Two run on every pull request: `floor.yml`, which gofloor's
+`init` wrote, runs `go tool floor check` on every pull request and on every push to the default
+branch, and its scan of `vulnerabilities` and `compromised` every week and by hand;
+`rollproof-unit.yml` builds the amd64 and the arm64 binary and checks that each is statically
+linked. The cluster suite, the mirror job, the action's own test and the proofs that need a hosted
+runner start by hand only, as they did. `floor.yml` is the one workflow on `ubuntu-latest`: the
+repository keeps it byte for byte as `init` wrote it, and its job runs no Helm and no container
+engine, so the image's versions do not reach it (section 14, point 5). The adoption is the quality
+floor's paragraph of the build order.
+
 ### Build order
 
 The design is more than one implementation plan. It is built in this order, and each step from
@@ -2868,6 +2883,17 @@ the fourth on gets a plan of its own. The first plan covers steps 1 to 3.
 6. **The action**, the job summary and the remaining workflows.
 7. **Graduation**, and in the new repository the fixture series of section 12, before the first
    release. The series settles points 7 and 16.
+
+**The quality floor, between step 7's two designs.** On 2026-12-01 rollproof adopted gofloor 0.2.0
+as its quality floor: pinned as a tool, the module files naming the toolchain and the two
+dependencies with a published fix, the findings fixed or suppressed with a reason, the programs
+under `proofs` exempt from its check `crap` by `floor.json` with the reason, and `floor.yml` running
+on every pull request in the place of the unit tests and the four vets; the four build steps of
+`rollproof-unit.yml` stay, because the floor analyses linux/amd64 alone and none of its checks
+builds the binary for arm64 or checks that a binary is statically linked. The floor is not a step of
+the order, which is the tool's. The floor's plan is `docs/plans/2026-11-29-gofloor-adoption/`; the
+plan's rulings are in that README's "Decisions made in this plan", and what the adoption measured is
+in the plan's `record.md`.
 
 Step 3 was built on 2026-11-17 with the built-in probe's warm-up, which this text no longer has.
 A plan of its own brought the skeleton to this text on 2026-11-18, before step 4: first the rule

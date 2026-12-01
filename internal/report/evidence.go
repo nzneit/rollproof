@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -23,7 +24,7 @@ func (w *Writer) Evidence(name string) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
+	defer root.Close() //nolint:errcheck // the root is only a handle that names are opened through; a close error changes no result
 	for n := 1; ; n++ {
 		taken := name
 		if n > 1 {
@@ -96,7 +97,7 @@ func (w *Writer) ReplaceEvidence(name string, b []byte) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer root.Close() //nolint:errcheck // the root is only a handle that names are opened through; a close error changes no result
 	if err := w.staysInside(name, name); err != nil {
 		return err
 	}
@@ -136,7 +137,8 @@ func (w *Writer) evidenceRoot(name string) (*os.Root, error) {
 	if err != nil {
 		return nil, fmt.Errorf("evidence name %q: %w", name, err)
 	}
-	defer results.Close()
+	defer results.Close() //nolint:errcheck // the root is only a handle that names are opened through; a close error changes no result
+
 	if fi, err := results.Lstat("evidence"); err != nil {
 		return nil, fmt.Errorf("evidence name %q: %w", name, err)
 	} else if !fi.IsDir() {
@@ -166,10 +168,8 @@ func checkEvidenceName(name string) error {
 	if name == "" || strings.ContainsRune(name, 0) || filepath.IsAbs(name) || strings.HasPrefix(name, "/") {
 		return fmt.Errorf("evidence name %q is not allowed", name)
 	}
-	for _, e := range strings.Split(name, "/") {
-		if e == ".." {
-			return fmt.Errorf("evidence name %q is not allowed", name)
-		}
+	if slices.Contains(strings.Split(name, "/"), "..") {
+		return fmt.Errorf("evidence name %q is not allowed", name)
 	}
 	return nil
 }

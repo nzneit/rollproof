@@ -36,12 +36,18 @@ func startRegistry(ctx context.Context, e Engine, name, image string, limit time
 	if err := e.pullIfMissing(ctx, image, limit); err != nil {
 		return "", "", err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-	ln.Close()
+	addr := ln.Addr()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	port := strconv.Itoa(tcp.Port)
 
 	container, network := name+"-registry", e.network()
 	if _, err := e.run(ctx, "run", "-d", "--name", container, "--network", network, "-p", "127.0.0.1:"+port+":5000", image); err != nil {
@@ -77,7 +83,7 @@ func waitForRegistry(ctx context.Context, url string, deadline time.Time) error 
 		resp, err := client.Do(req)
 		switch {
 		case err == nil:
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
@@ -94,7 +100,7 @@ func waitForRegistry(ctx context.Context, url string, deadline time.Time) error 
 			if last == nil {
 				return fmt.Errorf("the registry did not answer GET %s before the deadline", url)
 			}
-			return fmt.Errorf("the registry did not answer GET %s with 200 in time; the last answer: %v", url, last)
+			return fmt.Errorf("the registry did not answer GET %s with 200 in time; the last answer: %w", url, last)
 		case <-tick.C:
 		}
 	}

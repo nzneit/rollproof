@@ -231,8 +231,10 @@ func (c *fakeCluster) Probe(cfg *config.Config, probeImage string, raw io.Writer
 
 // Facts gives the cluster as the record states it, and records nothing.
 func (c *fakeCluster) Facts() report.Cluster {
-	return report.Cluster{Provider: "kind", ProviderVersion: "v0.33.0", Kubernetes: "v1.37.0",
-		NodeImage: "kindest/node:v1.37.0@sha256:ddd", Workers: 3}
+	return report.Cluster{
+		Provider: "kind", ProviderVersion: "v0.33.0", Kubernetes: "v1.37.0",
+		NodeImage: "kindest/node:v1.37.0@sha256:ddd", Workers: 3,
+	}
 }
 
 // Kept gives the sentence for a kept cluster, and records nothing.
@@ -619,22 +621,34 @@ func (p *fakeProbe) Stop(ctx context.Context) (probe.Facts, error) {
 // begins; the deploy and the rollback each replace both pods of
 // deployment/orders, finish 15 s after they begin, and end 30 s after.
 func newWorld(t *testing.T) *world {
-	w := &world{t: t, clock: &fakeClock{now: t0.Add(-15 * time.Second)}, calls: &callLog{}, hooks: map[string]func(){},
-		out: t.TempDir(), cfg: testConfig(t)}
-	replaced := watch.Transition{Replaced: true, Workloads: []watch.Count{{Workload: orders,
-		AtStart: 2, Replaced: 2, Created: 2, QuickestStop: 5200 * time.Millisecond, Probed: "yes",
-		Digests: []string{"sha256:aaa"}}}}
-	w.cluster = &fakeCluster{w: w,
+	t.Helper()
+	w := &world{
+		t: t, clock: &fakeClock{now: t0.Add(-15 * time.Second)}, calls: &callLog{}, hooks: map[string]func(){},
+		out: t.TempDir(), cfg: testConfig(t),
+	}
+	replaced := watch.Transition{Replaced: true, Workloads: []watch.Count{{
+		Workload: orders,
+		AtStart:  2, Replaced: 2, Created: 2, QuickestStop: 5200 * time.Millisecond, Probed: "yes",
+		Digests: []string{"sha256:aaa"},
+	}}}
+	w.cluster = &fakeCluster{
+		w:      w,
 		images: map[string]config.ImageRef{"orders": {Repository: "rollproof.test/orders", Digest: "sha256:aaa"}},
 		target: probe.Target{Service: &types.NamespacedName{Namespace: "orders", Name: "orders"}},
-		kept:   "the cluster is kept: kubeconfig /tmp/rollproof-test/kubeconfig, context kind-rollproof-test"}
+		kept:   "the cluster is kept: kubeconfig /tmp/rollproof-test/kubeconfig, context kind-rollproof-test",
+	}
 	w.deployer = &fakeDeployer{w: w, results: map[string]deploy.Result{}, releases: []deploy.Release{
 		{Role: "previous", Chart: "orders", Version: "0.1.0", Source: "./chart"},
-		{Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart", InlineKeys: []string{"image"}}}}
-	w.watcher = &fakeWatcher{w: w,
-		install: watch.Install{Ready: t0.Add(-21 * time.Second), Workloads: []watch.Count{{Workload: orders, Created: 2, Probed: "yes",
-			Digests: []string{"sha256:aaa"}}}},
-		transitions: map[verdict.WindowName]watch.Transition{verdict.Deploy: replaced, verdict.Rollback: replaced}}
+		{Role: "candidate", Chart: "orders", Version: "0.1.0", Source: "./chart", InlineKeys: []string{"image"}},
+	}}
+	w.watcher = &fakeWatcher{
+		w: w,
+		install: watch.Install{Ready: t0.Add(-21 * time.Second), Workloads: []watch.Count{{
+			Workload: orders, Created: 2, Probed: "yes",
+			Digests: []string{"sha256:aaa"},
+		}}},
+		transitions: map[verdict.WindowName]watch.Transition{verdict.Deploy: replaced, verdict.Rollback: replaced},
+	}
 	w.probe = &fakeProbe{w: w, events: passes(-15, 70), facts: probe.Facts{Lines: 86, StoppedWhenAsked: true}}
 	return w
 }
@@ -673,9 +687,11 @@ func (w *world) run(ctx context.Context) int {
 	if w.onStdout != nil {
 		stdout = hookedWriter{w: &w.stdout, after: w.onStdout}
 	}
-	return Run(ctx, Options{ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
+	return Run(ctx, Options{
+		ConfigPath: filepath.Join(w.cfg.Dir, "rollproof.yaml"), Out: w.out,
 		KeepCluster: w.keep, Stdout: stdout, Stderr: &w.stderr, Version: "test",
-		Getenv: func(k string) string { return w.env[k] }}, w.units())
+		Getenv: func(k string) string { return w.env[k] },
+	}, w.units())
 }
 
 // gitHubFiles makes two empty files, output and summary, in a folder of their own, names them to the
@@ -829,6 +845,8 @@ func passes(from, to int) []probe.Event {
 // failureAt is one refused check that began at t0+at and was written at
 // t0+written.
 func failureAt(at, written time.Duration) probe.Event {
-	return probe.Event{Obs: &verdict.Observation{Written: t0.Add(written), T: t0.Add(at), OK: false, N: 1,
-		Class: "refused", Ms: 1, HasMs: true}}
+	return probe.Event{Obs: &verdict.Observation{
+		Written: t0.Add(written), T: t0.Add(at), OK: false, N: 1,
+		Class: "refused", Ms: 1, HasMs: true,
+	}}
 }

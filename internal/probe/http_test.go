@@ -144,7 +144,14 @@ func TestRunHTTPNewConnectionForEachRequest(t *testing.T) {
 
 func TestRunHTTPFailureClasses(t *testing.T) {
 	hijacked := func(w http.ResponseWriter) net.Conn {
-		conn, _, _ := w.(http.Hijacker).Hijack()
+		h, ok := w.(http.Hijacker)
+		if !ok {
+			// A handler runs on the server's goroutine, where t.Fatalf may not be
+			// called: the test fails, and the handler is ended as net/http allows.
+			t.Errorf("the response writer is a %T, want an http.Hijacker", w)
+			panic(http.ErrAbortHandler)
+		}
+		conn, _, _ := h.Hijack()
 		return conn
 	}
 	var redirected atomic.Int64
@@ -166,38 +173,61 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		{"connection refused", "refused", nil},
 		{"connection reset", "reset", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.(*net.TCPConn).SetLinger(0)
-			conn.Close()
+			if tcp, ok := conn.(*net.TCPConn); ok {
+				if err := tcp.SetLinger(0); err != nil {
+					t.Errorf("SetLinger(0) = %v", err)
+				}
+			} else {
+				t.Errorf("the hijacked connection is a %T, want a *net.TCPConn", conn)
+			}
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 		{"a body cut short after the headers", "eof", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort"))
-			conn.Close()
+			if _, err := conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort")); err != nil {
+				t.Errorf("write the hijacked connection: %v", err)
+			}
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 		{"no answer within the timeout", "timeout", func(_ http.ResponseWriter, r *http.Request) {
 			<-r.Context().Done()
 		}},
 		{"headers, then a body that stalls past the timeout", "timeout", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
-			w.(http.Flusher).Flush()
+			f, ok := w.(http.Flusher)
+			if !ok {
+				t.Errorf("the response writer is a %T, want an http.Flusher", w)
+				return
+			}
+			f.Flush()
 			<-r.Context().Done()
 		}},
 		{"an answer that is not HTTP", "other", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.Write([]byte("not http\r\n\r\n"))
-			conn.Close()
+			if _, err := conn.Write([]byte("not http\r\n\r\n")); err != nil {
+				t.Errorf("write the hijacked connection: %v", err)
+			}
+			if err := conn.Close(); err != nil {
+				t.Errorf("close the hijacked connection: %v", err)
+			}
 		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var url string
 			if tc.handler == nil {
-				ln, err := net.Listen("tcp", "127.0.0.1:0")
+				ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 				if err != nil {
 					t.Fatal(err)
 				}
 				url = "http://" + ln.Addr().String() + "/"
-				ln.Close()
+				if err := ln.Close(); err != nil {
+					t.Fatal(err)
+				}
 			} else {
 				srv := httptest.NewServer(tc.handler)
 				defer srv.Close()
@@ -359,13 +389,21 @@ func TestRunHTTPResolvesOnce(t *testing.T) {
 // address.
 func serveOn(t *testing.T, addr string, hit func()) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit() })}
-	t.Cleanup(func() { srv.Close() })
-	go srv.Serve(ln)
+	served := make(chan error, 1)
+	t.Cleanup(func() {
+		if err := srv.Close(); err != nil {
+			t.Errorf("close the server: %v", err)
+		}
+		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("Serve = %v, want http.ErrServerClosed", err)
+		}
+	})
+	go func() { served <- srv.Serve(ln) }()
 	return ln.Addr().String()
 }
 

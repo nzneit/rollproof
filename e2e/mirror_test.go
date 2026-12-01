@@ -20,7 +20,7 @@ import (
 // private authority, with the nodes' route to public registries cut, each
 // ending with the search for the password in everything it wrote.
 func TestMirror(t *testing.T) {
-	buildImage(standinImage, "./fixtures/standin", "-s -w", "standin")
+	buildImage(t.Context(), standinImage, "./fixtures/standin", "-s -w", "standin")
 	certs := t.TempDir()
 	ca, err := newAuthority(certs)
 	if err != nil {
@@ -32,15 +32,19 @@ func TestMirror(t *testing.T) {
 	}
 	t.Setenv(passwordVar, pw)
 	holdRunImages(t)
-	in := mirrorInputs{engine: engine, certs: certs, archives: filepath.Dir(archives["previous"]), ca: ca,
-		previousDigest: archiveDigests["previous"], candidateDigest: archiveDigests["candidate"]}
-	forms := passwordForms(jobUser, pw)
+	in := mirrorInputs{
+		engine: engine, certs: certs, archives: filepath.Dir(archives["previous"]), ca: ca,
+		previousDigest: archiveDigests["previous"], candidateDigest: archiveDigests["candidate"],
+	}
+	forms := passwordForms(t, jobUser, pw)
 
 	t.Run("through the mirror", func(t *testing.T) {
 		clearStandins(t)
 		r := runFixture(t, throughTheMirror(in))
-		expect(t, r, result{exit: 0, verdict: "pass",
-			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"}})
+		expect(t, r, result{
+			exit: 0, verdict: "pass",
+			windows: map[string]string{"steady": "pass", "deploy": "pass", "rollback": "pass"},
+		})
 
 		mirrorLog := standinLogOf(t, mirrorName)
 		_, reqs := parseStandinLog(mirrorLog)
@@ -61,9 +65,11 @@ func TestMirror(t *testing.T) {
 	t.Run("a mirror replaces its host", func(t *testing.T) {
 		clearStandins(t)
 		r := runFixture(t, mirrorReplacesItsHost(in))
-		expect(t, r, result{exit: 1, verdict: "fail", codes: []string{"transition-stalled"},
+		expect(t, r, result{
+			exit: 1, verdict: "fail", codes: []string{"transition-stalled"},
 			decided: "transition-stalled",
-			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"}})
+			windows: map[string]string{"steady": "pass", "deploy": "fail", "rollback": "not-run"},
+		})
 
 		note := "only from its mirror " + mirrorHost + "/real"
 		named := false
@@ -102,14 +108,14 @@ func TestMirror(t *testing.T) {
 // line that is missing, or a pull that fails or does not end within its limit, fails the test.
 func holdRunImages(t *testing.T) {
 	t.Helper()
-	out, err := exec.Command(filepath.Join(root, "bin", "rollproof"), "version").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), filepath.Join(root, "bin", "rollproof"), "version").CombinedOutput()
 	if err != nil {
 		t.Fatalf("bin/rollproof version: %v\n%s", err, out)
 	}
 	var refs []string
 	for _, prefix := range []string{"node image ", "registry image "} {
 		ref := ""
-		for _, line := range strings.Split(string(out), "\n") {
+		for line := range strings.SplitSeq(string(out), "\n") {
 			if r, ok := strings.CutPrefix(line, prefix); ok {
 				ref = r
 			}
@@ -160,11 +166,13 @@ func inspectImage(ref string) error {
 // test failed, it first logs both stand-ins' logs.
 func clearStandins(t *testing.T) {
 	t.Helper()
-	removeStandins(t)
+	removeStandins(t.Context(), t)
 	t.Cleanup(func() {
+		// A clean-up runs after the test's context has ended, so its commands run without its cancellation.
+		ctx := context.WithoutCancel(t.Context())
 		if t.Failed() {
 			for _, name := range []string{mirrorName, realName} {
-				text, err := standinLog(name)
+				text, err := standinLog(ctx, name)
 				if err != nil {
 					t.Log(err)
 					continue
@@ -172,33 +180,33 @@ func clearStandins(t *testing.T) {
 				t.Logf("the log of %s:\n%s", name, text)
 			}
 		}
-		removeStandins(t)
+		removeStandins(ctx, t)
 	})
 }
 
 // removeStandins removes, with their volumes, the containers mirrorName and realName, each only
 // when `E ps -a` lists it, because rm of a name that is absent fails on both engines. It removes
 // nothing else. A failure of either command is a test error.
-func removeStandins(t *testing.T) {
+func removeStandins(ctx context.Context, t *testing.T) {
 	t.Helper()
-	out, err := exec.Command(engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
+	out, err := exec.CommandContext(ctx, engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
 	if err != nil {
 		t.Errorf("%s ps -a: %v\n%s", engine, err, out)
 		return
 	}
-	for _, name := range strings.Fields(string(out)) {
+	for name := range strings.FieldsSeq(string(out)) {
 		if name != mirrorName && name != realName {
 			continue
 		}
-		if out, err := exec.Command(engine, "rm", "-f", "-v", name).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, engine, "rm", "-f", "-v", name).CombinedOutput(); err != nil {
 			t.Errorf("%s rm -f -v %s: %v\n%s", engine, name, err, out)
 		}
 	}
 }
 
 // standinLog returns what `E logs name` prints, standard output and standard error together.
-func standinLog(name string) (string, error) {
-	out, err := exec.Command(engine, "logs", name).CombinedOutput()
+func standinLog(ctx context.Context, name string) (string, error) {
+	out, err := exec.CommandContext(ctx, engine, "logs", name).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%s logs %s: %w\n%s", engine, name, err, out)
 	}
@@ -209,7 +217,7 @@ func standinLog(name string) (string, error) {
 // give it.
 func standinLogOf(t *testing.T, name string) string {
 	t.Helper()
-	text, err := standinLog(name)
+	text, err := standinLog(t.Context(), name)
 	if err != nil {
 		t.Fatal(err)
 	}

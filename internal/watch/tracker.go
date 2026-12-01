@@ -260,8 +260,10 @@ func (t *Tracker) Begin(name verdict.WindowName, at time.Time) {
 		first(d)
 	}
 	t.missedOutside = nil
-	t.transitions = append(t.transitions, &transition{t: Transition{Name: name, Began: at, Missed: missed},
-		atStart: atStart, existed: existed, watched: watched, unsupported: map[Workload]bool{}})
+	t.transitions = append(t.transitions, &transition{
+		t:       Transition{Name: name, Began: at, Missed: missed},
+		atStart: atStart, existed: existed, watched: watched, unsupported: map[Workload]bool{},
+	})
 	for w := range watched {
 		t.noteUnsupported(w)
 	}
@@ -402,7 +404,7 @@ func (t *Tracker) stallObjects() map[string]bool {
 
 // endIfDue ends the open transition's window when its time has come by at: Settle after it
 // finished, or, when it has not finished, Timeout after it began, as a stall. It runs before the
-// change told at at is applied, so a change at the window's end or later belongs to no
+// change told at the time `at` is applied, so a change at the window's end or later belongs to no
 // transition.
 func (t *Tracker) endIfDue(at time.Time) {
 	if !t.windowOpen() {

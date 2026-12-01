@@ -14,7 +14,7 @@ import (
 // named, new for each run so that no text from outside the tool can name it, as it
 // could name a fixed token or one from the environment. A test replaces it, and
 // puts it back with t.Cleanup.
-var newStopToken = func() string { return rand.Text() }
+var newStopToken = rand.Text
 
 // withWorkflowCommandsStopped runs command, and returns its exit code, between the
 // lines that stop and resume the workflow commands of GitHub's runner (design,
@@ -39,11 +39,11 @@ func withWorkflowCommandsStopped(stdout, stderr io.Writer, getenv func(string) s
 	// Each stream is read in its own order, so each gets the stop line before anything else. The
 	// lines are written as they are, not through the run's masker: they hold no value of the
 	// configuration.
-	fmt.Fprintln(stdout, "::stop-commands::"+token)
-	fmt.Fprintln(stderr, "::stop-commands::"+token)
+	fmt.Fprintln(stdout, "::stop-commands::"+token) //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	fmt.Fprintln(stderr, "::stop-commands::"+token) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	code := command()
 	if !signalled() {
-		fmt.Fprintln(stdout, "::"+token+"::")
+		fmt.Fprintln(stdout, "::"+token+"::") //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	}
 	return code
 }

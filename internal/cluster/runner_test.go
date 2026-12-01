@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,12 +52,7 @@ func fake(t *testing.T, m machine) {
 	})
 	lookupEnv = func(name string) string { return m.env[name] }
 	fileExists = func(path string) bool {
-		for _, f := range m.files {
-			if f == path {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(m.files, path)
 	}
 	engineVersion = func(_ context.Context, binary string) ([]byte, error) {
 		out, ok := m.versions[binary]
@@ -84,60 +80,165 @@ func TestCheckRunner(t *testing.T) {
 		want Engine
 		text string // the RunnerUnsupported text; empty when CheckRunner succeeds
 	}{
-		{"nerdctl, rootless", machine{versions: map[string]string{"nerdctl": nerdctlV},
-			infos: map[string]string{"nerdctl": nerdctlInfo}, static: true},
-			Engine{Binary: "nerdctl", Rootless: true}, ""},
-		{"docker before nerdctl", machine{versions: map[string]string{"docker": dockerV, "nerdctl": nerdctlV},
-			infos: map[string]string{"docker": dockerInfo, "nerdctl": nerdctlInfo}, static: true},
-			Engine{Binary: "docker", Rootless: false}, ""},
-		{"podman last", machine{versions: map[string]string{"podman": podmanV},
-			infos: map[string]string{"podman": `{}`}, static: true},
-			Engine{Binary: "podman"}, ""},
-		{"a docker command that is podman does not count as docker", machine{
-			versions: map[string]string{"docker": podmanV, "podman": podmanV},
-			infos:    map[string]string{"docker": `{}`, "podman": `{}`}, static: true},
-			Engine{Binary: "podman"}, ""},
-		{"the first engine found has no working info", machine{versions: map[string]string{"docker": dockerV, "nerdctl": nerdctlV},
-			infos: map[string]string{"nerdctl": nerdctlInfo}, static: true},
-			Engine{}, "no container engine that kind supports"},
-		{"the variable picks podman", machine{env: provider("podman"), versions: map[string]string{"docker": dockerV},
-			infos: map[string]string{"docker": dockerInfo, "podman": `{}`}, static: true},
-			Engine{Binary: "podman"}, ""},
-		{"the variable picks finch", machine{env: provider("finch"),
-			infos: map[string]string{"finch": nerdctlInfo}, static: true},
-			Engine{Binary: "finch", Rootless: true}, ""},
-		{"the variable picks nerdctl.lima", machine{env: provider("nerdctl.lima"),
-			infos: map[string]string{"nerdctl.lima": nerdctlInfo}, static: true},
-			Engine{Binary: "nerdctl.lima", Rootless: true}, ""},
-		{"the variable picks nerdctl and its info fails", machine{env: provider("nerdctl"),
-			versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true},
-			Engine{}, "no container engine that kind supports"},
-		{"an unknown value is ignored", machine{env: provider("something"), versions: map[string]string{"nerdctl": nerdctlV},
-			infos: map[string]string{"nerdctl": nerdctlInfo}, static: true},
-			Engine{Binary: "nerdctl", Rootless: true}, ""},
-		{"no engine", machine{static: true},
-			Engine{}, "no container engine that kind supports"},
-		{"info that is not JSON counts as failed", machine{versions: map[string]string{"docker": dockerV},
-			infos: map[string]string{"docker": "Client: Docker Engine"}, static: true},
-			Engine{}, "no container engine that kind supports"},
-		{"DOCKER_HOST over tcp", machine{env: map[string]string{"DOCKER_HOST": "tcp://10.0.0.1:2375"},
-			versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true},
-			Engine{}, "the container engine is on another machine"},
-		{"CONTAINER_HOST over ssh", machine{env: map[string]string{"CONTAINER_HOST": "ssh://user@build.example/run/podman/podman.sock"},
-			versions: map[string]string{"podman": podmanV}, infos: map[string]string{"podman": `{}`}, static: true},
-			Engine{}, "the container engine is on another machine"},
-		{"DOCKER_HOST on a local socket", machine{env: map[string]string{"DOCKER_HOST": "unix:///run/user/1000/docker.sock"},
-			versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true},
-			Engine{Binary: "docker"}, ""},
-		{"inside Docker", machine{files: []string{"/.dockerenv"},
-			versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true},
-			Engine{}, "the tool runs inside a container"},
-		{"inside Podman", machine{files: []string{"/run/.containerenv"},
-			versions: map[string]string{"podman": podmanV}, infos: map[string]string{"podman": `{}`}, static: true},
-			Engine{}, "the tool runs inside a container"},
-		{"a binary that is not static", machine{versions: map[string]string{"docker": dockerV},
-			infos: map[string]string{"docker": dockerInfo}, static: false},
-			Engine{}, "the tool's binary is not statically linked"},
+		{
+			"nerdctl, rootless",
+			machine{
+				versions: map[string]string{"nerdctl": nerdctlV},
+				infos:    map[string]string{"nerdctl": nerdctlInfo}, static: true,
+			},
+			Engine{Binary: "nerdctl", Rootless: true},
+			"",
+		},
+		{
+			"docker before nerdctl",
+			machine{
+				versions: map[string]string{"docker": dockerV, "nerdctl": nerdctlV},
+				infos:    map[string]string{"docker": dockerInfo, "nerdctl": nerdctlInfo}, static: true,
+			},
+			Engine{Binary: "docker", Rootless: false},
+			"",
+		},
+		{
+			"podman last",
+			machine{
+				versions: map[string]string{"podman": podmanV},
+				infos:    map[string]string{"podman": `{}`}, static: true,
+			},
+			Engine{Binary: "podman"},
+			"",
+		},
+		{
+			"a docker command that is podman does not count as docker",
+			machine{
+				versions: map[string]string{"docker": podmanV, "podman": podmanV},
+				infos:    map[string]string{"docker": `{}`, "podman": `{}`}, static: true,
+			},
+			Engine{Binary: "podman"},
+			"",
+		},
+		{
+			"the first engine found has no working info",
+			machine{
+				versions: map[string]string{"docker": dockerV, "nerdctl": nerdctlV},
+				infos:    map[string]string{"nerdctl": nerdctlInfo}, static: true,
+			},
+			Engine{},
+			"no container engine that kind supports",
+		},
+		{
+			"the variable picks podman",
+			machine{
+				env: provider("podman"), versions: map[string]string{"docker": dockerV},
+				infos: map[string]string{"docker": dockerInfo, "podman": `{}`}, static: true,
+			},
+			Engine{Binary: "podman"},
+			"",
+		},
+		{
+			"the variable picks finch",
+			machine{
+				env:   provider("finch"),
+				infos: map[string]string{"finch": nerdctlInfo}, static: true,
+			},
+			Engine{Binary: "finch", Rootless: true},
+			"",
+		},
+		{
+			"the variable picks nerdctl.lima",
+			machine{
+				env:   provider("nerdctl.lima"),
+				infos: map[string]string{"nerdctl.lima": nerdctlInfo}, static: true,
+			},
+			Engine{Binary: "nerdctl.lima", Rootless: true},
+			"",
+		},
+		{
+			"the variable picks nerdctl and its info fails",
+			machine{
+				env:      provider("nerdctl"),
+				versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true,
+			},
+			Engine{},
+			"no container engine that kind supports",
+		},
+		{
+			"an unknown value is ignored",
+			machine{
+				env: provider("something"), versions: map[string]string{"nerdctl": nerdctlV},
+				infos: map[string]string{"nerdctl": nerdctlInfo}, static: true,
+			},
+			Engine{Binary: "nerdctl", Rootless: true},
+			"",
+		},
+		{
+			"no engine",
+			machine{static: true},
+			Engine{},
+			"no container engine that kind supports",
+		},
+		{
+			"info that is not JSON counts as failed",
+			machine{
+				versions: map[string]string{"docker": dockerV},
+				infos:    map[string]string{"docker": "Client: Docker Engine"}, static: true,
+			},
+			Engine{},
+			"no container engine that kind supports",
+		},
+		{
+			"DOCKER_HOST over tcp",
+			machine{
+				env:      map[string]string{"DOCKER_HOST": "tcp://10.0.0.1:2375"},
+				versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true,
+			},
+			Engine{},
+			"the container engine is on another machine",
+		},
+		{
+			"CONTAINER_HOST over ssh",
+			machine{
+				env:      map[string]string{"CONTAINER_HOST": "ssh://user@build.example/run/podman/podman.sock"},
+				versions: map[string]string{"podman": podmanV}, infos: map[string]string{"podman": `{}`}, static: true,
+			},
+			Engine{},
+			"the container engine is on another machine",
+		},
+		{
+			"DOCKER_HOST on a local socket",
+			machine{
+				env:      map[string]string{"DOCKER_HOST": "unix:///run/user/1000/docker.sock"},
+				versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true,
+			},
+			Engine{Binary: "docker"},
+			"",
+		},
+		{
+			"inside Docker",
+			machine{
+				files:    []string{"/.dockerenv"},
+				versions: map[string]string{"docker": dockerV}, infos: map[string]string{"docker": dockerInfo}, static: true,
+			},
+			Engine{},
+			"the tool runs inside a container",
+		},
+		{
+			"inside Podman",
+			machine{
+				files:    []string{"/run/.containerenv"},
+				versions: map[string]string{"podman": podmanV}, infos: map[string]string{"podman": `{}`}, static: true,
+			},
+			Engine{},
+			"the tool runs inside a container",
+		},
+		{
+			"a binary that is not static",
+			machine{
+				versions: map[string]string{"docker": dockerV},
+				infos:    map[string]string{"docker": dockerInfo}, static: false,
+			},
+			Engine{},
+			"the tool's binary is not statically linked",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake(t, tc.m)
@@ -217,7 +318,7 @@ func build(t *testing.T, src, cgo string) string {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "probe")
-	cmd := exec.Command("go", "build", "-o", out, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", out, ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED="+cgo)
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -232,7 +333,7 @@ func TestIsStatic(t *testing.T) {
 		t.Errorf("isStatic(static) = %v, %v; want true", ok, err)
 	}
 
-	cc, err := exec.Command("go", "env", "CC").Output()
+	cc, err := exec.CommandContext(t.Context(), "go", "env", "CC").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

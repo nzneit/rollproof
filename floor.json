@@ -1,0 +1,6 @@
+{
+  "crap": {
+    "exempt": ["proofs"],
+    "reason": "Programs run by hand against a cluster."
+  }
+}

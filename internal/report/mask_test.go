@@ -30,7 +30,8 @@ func TestWriterMasksWhatItWrites(t *testing.T) {
 	// Final of a record with pw in a reason's Text and Detail and in Warnings:
 	// result.json parses, its verdict is unchanged, it holds "***" and no
 	// "s3cret".
-	r := Run{Verdict: "fail",
+	r := Run{
+		Verdict: "fail",
 		Reasons: []Reason{{
 			Code:    "probe-failures",
 			Verdict: "fail",
@@ -92,8 +93,8 @@ func TestWriterMasksWhatItWrites(t *testing.T) {
 }
 
 var (
-	timeType    = reflect.TypeOf(time.Time{})
-	timePtrType = reflect.TypeOf((*time.Time)(nil))
+	timeType    = reflect.TypeFor[time.Time]()
+	timePtrType = reflect.TypeFor[*time.Time]()
 )
 
 // fillValue sets every string of v to s: each string field, *string and list
@@ -127,9 +128,12 @@ func fillValue(v reflect.Value, s string, moment time.Time) {
 		out.SetMapIndex(reflect.ValueOf("k").Convert(v.Type().Key()), reflect.New(v.Type().Elem()).Elem())
 		v.Set(out)
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			fillValue(v.Field(i), s, moment)
+		for _, f := range v.Fields() {
+			fillValue(f, s, moment)
 		}
+	default:
+		// Any other kind, one that reflect adds later included, is left as it is: nothing in it
+		// is filled.
 	}
 }
 
@@ -166,6 +170,9 @@ func stillHolding(v reflect.Value, s, path string, out *[]string) {
 		if v.String() == s {
 			*out = append(*out, path)
 		}
+	default:
+		// Any other kind, a map and one that reflect adds later included, is not walked: no
+		// path in it is appended.
 	}
 }
 
@@ -309,6 +316,8 @@ func noSharedMemory(t *testing.T, path string, got, want reflect.Value) {
 		for i := 0; i < got.NumField(); i++ {
 			noSharedMemory(t, path+"."+got.Type().Field(i).Name, got.Field(i), want.Field(i))
 		}
+	default:
+		// Any other kind, a string and one that reflect adds later included, is not checked.
 	}
 }
 
@@ -335,10 +344,12 @@ func samePaths(got, want []string) bool {
 // never masked, whatever a password spells.
 func TestMaskKeepsTheVocabulary(t *testing.T) {
 	m := mask.New([]mask.Credential{{Username: "ci", Password: "pass"}, {Username: "ci2", Password: "rate"}})
-	r := Mask(Run{Verdict: "pass", Windows: []Window{{Name: "steady", Result: "pass"}},
+	r := Mask(Run{
+		Verdict: "pass", Windows: []Window{{Name: "steady", Result: "pass"}},
 		Reasons:  []Reason{{Code: "probe-failures", Verdict: "fail", Text: "the probe said pass"}},
 		Settings: []Setting{{Key: "probe.http.rate", Value: "100", Default: "200"}},
-		Probes:   []Probe{{Kind: "http", Settings: []Setting{{Key: "probe.http.rate", Value: "100", Default: "200"}}}}}, m)
+		Probes:   []Probe{{Kind: "http", Settings: []Setting{{Key: "probe.http.rate", Value: "100", Default: "200"}}}},
+	}, m)
 	if r.Verdict != "pass" {
 		t.Errorf("Verdict is %q, want pass", r.Verdict)
 	}
@@ -376,8 +387,10 @@ func TestMaskMasksMapKeys(t *testing.T) {
 	named := func() Run {
 		r := failRun()
 		r.Windows[1].FailedByClass = map[string]int{pw: 198, encoded: 45, encodedToo: 5, "refused": 3}
-		r.Install = &Install{Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 6, Failed: 6,
-			FailedByClass: map[string]int{pw: 2, encoded: 1, "timeout": 3}, LastFailure: at(-14_900)}
+		r.Install = &Install{
+			Ready: *at(-21_000), FirstObservation: at(-15_000), Checks: 6, Failed: 6,
+			FailedByClass: map[string]int{pw: 2, encoded: 1, "timeout": 3}, LastFailure: at(-14_900),
+		}
 		return r
 	}
 	filled := named()
@@ -522,11 +535,11 @@ func TestEvidenceIsSafeForManyGoroutines(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	for g := 0; g < writers; g++ {
+	for g := range writers {
 		wg.Add(1)
 		go func(g int) {
 			defer wg.Done()
-			for i := 0; i < lines; i++ {
+			for i := range lines {
 				if _, err := fmt.Fprintf(f, "writer %d line %d holds %s\n", g, i, pw); err != nil {
 					t.Errorf("writer %d: %v", g, err)
 					return

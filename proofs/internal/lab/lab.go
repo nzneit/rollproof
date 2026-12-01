@@ -69,8 +69,8 @@ type Registry struct {
 
 // Logs returns what the container has written so far, standard output and
 // standard error together.
-func (c Container) Logs() (string, error) {
-	out, err := exec.Command(c.engine, "logs", c.Name).CombinedOutput()
+func (c Container) Logs(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, c.engine, "logs", c.Name).CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("lab: %s logs %s: %w\n%s", c.engine, c.Name, err, out)
 	}
@@ -168,7 +168,7 @@ func (l *Lab) up(ctx context.Context, cfg *v1alpha4.Cluster) error {
 		return err
 	}
 	var leftovers []string
-	for _, n := range strings.Fields(out) {
+	for n := range strings.FieldsSeq(out) {
 		if strings.HasPrefix(n, l.full+"-") {
 			leftovers = append(leftovers, n)
 		}
@@ -184,7 +184,9 @@ func (l *Lab) up(ctx context.Context, cfg *v1alpha4.Cluster) error {
 	if err != nil {
 		return err
 	}
-	var info struct{ SecurityOptions []string }
+	var info struct {
+		SecurityOptions []string `json:"SecurityOptions"`
+	}
 	if err := json.Unmarshal([]byte(out), &info); err != nil {
 		return fmt.Errorf("lab: reading %s info: %w", l.engine, err)
 	}
@@ -362,8 +364,10 @@ func (l *Lab) Container(ctx context.Context, name string, args ...string) (Conta
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil {
 		return Container{}, fmt.Errorf("lab: reading %s inspect %s: %w\n%s", l.engine, full, err, out)
@@ -389,12 +393,18 @@ func (l *Lab) Container(ctx context.Context, name string, args ...string) (Conta
 // Push is its address on the runner's loopback, Node its address for the
 // nodes, and Logs returns what it has logged so far.
 func (l *Lab) Registry(ctx context.Context, name string, env ...string) (Registry, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return Registry{}, fmt.Errorf("lab: %w", err)
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-	ln.Close()
+	addr := ln.Addr()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return Registry{}, fmt.Errorf("lab: the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	port := strconv.Itoa(tcp.Port)
 
 	// The image declares VOLUME /var/lib/registry. A tmpfs there keeps the
 	// engine from creating an anonymous volume, which Down's rm -f would leave.
@@ -427,7 +437,7 @@ func waitForRegistry(ctx context.Context, push string) error {
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
@@ -435,7 +445,7 @@ func waitForRegistry(ctx context.Context, push string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("lab: GET %s did not answer 200 within 30 seconds: %v", url, err)
+			return fmt.Errorf("lab: GET %s did not answer 200 within 30 seconds: %w", url, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}

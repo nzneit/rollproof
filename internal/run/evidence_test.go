@@ -57,10 +57,11 @@ func (l *lastBytes) replace(name string, b []byte) error {
 	return nil
 }
 
-func (l *lastBytes) get(name string) []byte {
+// windowsJSON returns the last bytes written under windows.json.
+func (l *lastBytes) windowsJSON() []byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.files[name]
+	return l.files["windows.json"]
 }
 
 // decodeMarks decodes windows.json's bytes, and fails the test when it cannot.
@@ -84,7 +85,7 @@ func TestMarks(t *testing.T) {
 		defer m.end()
 		m.set(ws)
 		var compact bytes.Buffer
-		if err := json.Compact(&compact, files.get("windows.json")); err != nil {
+		if err := json.Compact(&compact, files.windowsJSON()); err != nil {
 			t.Fatal(err)
 		}
 		want := `[{"name":"install","start":"2026-11-13T09:59:45Z","finished":null,"end":null,"finishes":null},` +
@@ -108,7 +109,7 @@ func TestMarks(t *testing.T) {
 		finishes <- watch.Finish{Name: verdict.Deploy, At: t0.Add(25 * time.Second)}
 		finishes <- watch.Finish{Name: verdict.Deploy, At: t0.Add(32 * time.Second)}
 		m.end()
-		ms := decodeMarks(t, files.get("windows.json"))
+		ms := decodeMarks(t, files.windowsJSON())
 		got := ms[2].Finishes
 		if len(got) != 2 || !got[0].Equal(t0.Add(25*time.Second)) || !got[1].Equal(t0.Add(32*time.Second)) {
 			t.Errorf("the deploy's finishes are %v, want [%v %v]", got, t0.Add(25*time.Second), t0.Add(32*time.Second))
@@ -126,7 +127,7 @@ func TestMarks(t *testing.T) {
 		finishes <- watch.Finish{Name: verdict.Deploy, At: at}
 		finishes <- watch.Finish{Name: verdict.Deploy, At: at}
 		m.end()
-		got := decodeMarks(t, files.get("windows.json"))[2].Finishes
+		got := decodeMarks(t, files.windowsJSON())[2].Finishes
 		if len(got) != 2 || !got[0].Equal(at) || !got[1].Equal(at) {
 			t.Errorf("the deploy's finishes are %v, want [%v %v]", got, at, at)
 		}
@@ -182,7 +183,7 @@ func TestMarks(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("end did not return after the channel was closed")
 		}
-		if got := decodeMarks(t, files.get("windows.json"))[2].Finishes; len(got) != 1 {
+		if got := decodeMarks(t, files.windowsJSON())[2].Finishes; len(got) != 1 {
 			t.Errorf("the deploy's finishes are %v, want the one sent before the close", got)
 		}
 	})
@@ -192,7 +193,7 @@ func TestMarks(t *testing.T) {
 		m := newMarks(files.replace, func(string) {})
 		m.end()
 		m.end()
-		if got := string(files.get("windows.json")); strings.TrimSpace(got) != "[]" {
+		if got := string(files.windowsJSON()); strings.TrimSpace(got) != "[]" {
 			t.Errorf("windows.json is %q, want []", got)
 		}
 	})

@@ -19,10 +19,10 @@ func envOf(m map[string]string) func(string) (string, bool) {
 	}
 }
 
-// withInline adds one inline values map, written in flow style, to the candidate.
-func withInline(t *testing.T, text, inline string) string {
+// withInline adds one inline values map, written in flow style, to the candidate of base.
+func withInline(t *testing.T, inline string) string {
 	t.Helper()
-	return variant(t, text, candidateBlock, candidateBlock+"      values:\n        - "+inline+"\n")
+	return variant(t, base, candidateBlock, candidateBlock+"      values:\n        - "+inline+"\n")
 }
 
 // withImage adds the images entry orders, a local image, to text.
@@ -39,20 +39,44 @@ func TestSubstituteFills(t *testing.T) {
 		get        func(c *Config) any
 		want       any
 	}{
-		{"a whole value", variant(t, base, "  namespace: orders\n", "  namespace: ${env.NS}\n"),
-			map[string]string{"NS": "orders"}, func(c *Config) any { return c.Deploy.Namespace }, "orders"},
-		{"text around a form", withInline(t, base, `{ note: "a-${env.A}-b" }`),
-			map[string]string{"A": "x"}, inline, map[string]any{"note": "a-x-b"}},
-		{"$${ is a literal ${", withInline(t, base, `{ note: "$${env.X}" }`),
-			nil, inline, map[string]any{"note": "${env.X}"}},
-		{"one pass", withInline(t, base, `{ note: "${env.A}" }`),
-			map[string]string{"A": "${env.OTHER}"}, inline, map[string]any{"note": "${env.OTHER}"}},
-		{"any depth, and no key", withInline(t, base, `{ "${env.K}": { list: ["${env.V}", 3] } }`),
-			map[string]string{"K": "key", "V": "value"}, inline, map[string]any{"${env.K}": map[string]any{"list": []any{"value", 3}}}},
-		{"a chart version", variant(t, base, "      version: \"1.4.2\"\n", "      version: ${env.PREVIOUS_VERSION}\n"),
-			map[string]string{"PREVIOUS_VERSION": "1.10"}, func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10"},
-		{"a password", variant(t, base, "deploy:\n", "registries:\n  - host: registry.example\n    username: ci\n    password: ${env.REG_PW}\ndeploy:\n"),
-			map[string]string{"REG_PW": planted}, func(c *Config) any { return c.Registries[0].Password }, planted},
+		{
+			"a whole value", variant(t, base, "  namespace: orders\n", "  namespace: ${env.NS}\n"),
+			map[string]string{"NS": "orders"},
+			func(c *Config) any { return c.Deploy.Namespace }, "orders",
+		},
+		{
+			"text around a form", withInline(t, `{ note: "a-${env.A}-b" }`),
+			map[string]string{"A": "x"},
+			inline,
+			map[string]any{"note": "a-x-b"},
+		},
+		{
+			"$${ is a literal ${", withInline(t, `{ note: "$${env.X}" }`),
+			nil, inline,
+			map[string]any{"note": "${env.X}"},
+		},
+		{
+			"one pass", withInline(t, `{ note: "${env.A}" }`),
+			map[string]string{"A": "${env.OTHER}"},
+			inline,
+			map[string]any{"note": "${env.OTHER}"},
+		},
+		{
+			"any depth, and no key", withInline(t, `{ "${env.K}": { list: ["${env.V}", 3] } }`),
+			map[string]string{"K": "key", "V": "value"},
+			inline,
+			map[string]any{"${env.K}": map[string]any{"list": []any{"value", 3}}},
+		},
+		{
+			"a chart version", variant(t, base, "      version: \"1.4.2\"\n", "      version: ${env.PREVIOUS_VERSION}\n"),
+			map[string]string{"PREVIOUS_VERSION": "1.10"},
+			func(c *Config) any { return c.Deploy.Helm.Previous.Version }, "1.10",
+		},
+		{
+			"a password", variant(t, base, "deploy:\n", "registries:\n  - host: registry.example\n    username: ci\n    password: ${env.REG_PW}\ndeploy:\n"),
+			map[string]string{"REG_PW": planted},
+			func(c *Config) any { return c.Registries[0].Password }, planted,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, err := loadWith(t, t.TempDir(), tc.text, envOf(tc.env))
@@ -67,7 +91,7 @@ func TestSubstituteFills(t *testing.T) {
 }
 
 func TestSubstituteRejects(t *testing.T) {
-	note := func(form string) string { return withInline(t, base, `{ note: "`+form+`" }`) }
+	note := func(form string) string { return withInline(t, `{ note: "`+form+`" }`) }
 	image := withImage(t, base)
 	registry := func(password string) string {
 		return variant(t, base, "deploy:\n", "registries:\n  - host: registry.example\n    username: ci\n    password: "+password+"\ndeploy:\n")
@@ -94,8 +118,11 @@ func TestSubstituteRejects(t *testing.T) {
 		{"a password written in the file", registry(planted), nil, "registries[0].password"},
 		{"a password with text beside the form", registry("x${env.P}"), map[string]string{"P": planted}, "registries[0].password"},
 		{"a password from a variable that is not set", registry("${env.P}"), nil, "P"},
-		{"a later rejection after a password was taken", variant(t, registry("${env.P}"), "deploy:\n", "  - host: registry.example\ndeploy:\n"),
-			map[string]string{"P": planted}, "registries[1].host"},
+		{
+			"a later rejection after a password was taken", variant(t, registry("${env.P}"), "deploy:\n", "  - host: registry.example\ndeploy:\n"),
+			map[string]string{"P": planted},
+			"registries[1].host",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := loadWith(t, t.TempDir(), tc.text, envOf(tc.env))
@@ -116,7 +143,7 @@ func TestValuesFilesAreNotRead(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
-	text := withImage(t, withInline(t, base, `{ image: { digest: "${images.orders.digest}", repository: "${images.orders.repository}",`+
+	text := withImage(t, withInline(t, `{ image: { digest: "${images.orders.digest}", repository: "${images.orders.repository}",`+
 		` ref: "${images.orders.ref}", tagged: "candidate@${images.orders.digest}" } }`))
 	text = variant(t, text, "deploy:\n", "setup:\n  - [kubectl, set, image, deploy/x, \"app=${images.orders.ref}\"]\ndeploy:\n")
 	text = variant(t, text, "      X-Planted: S3CRET-VALUE\n", "      X-Planted: S3CRET-VALUE\n      X-Image: ${images.orders.digest}\n")
@@ -132,16 +159,20 @@ func TestResolve(t *testing.T) {
 
 	c := load()
 	image := func(c *Config) any { return c.Deploy.Helm.Candidate.Values[0].Inline["image"] }
-	before := map[string]any{"digest": "${images.orders.digest}", "repository": "${images.orders.repository}",
-		"ref": "${images.orders.ref}", "tagged": "candidate@${images.orders.digest}"}
+	before := map[string]any{
+		"digest": "${images.orders.digest}", "repository": "${images.orders.repository}",
+		"ref": "${images.orders.ref}", "tagged": "candidate@${images.orders.digest}",
+	}
 	if d := cmp.Diff(before, image(c)); d != "" {
 		t.Errorf("Load filled an image form (-want +got):\n%s", d)
 	}
 	if err := c.Resolve(stored); err != nil {
 		t.Fatal(err)
 	}
-	after := map[string]any{"digest": "sha256:abc", "repository": "rollproof.test/orders",
-		"ref": "rollproof.test/orders@sha256:abc", "tagged": "candidate@sha256:abc"}
+	after := map[string]any{
+		"digest": "sha256:abc", "repository": "rollproof.test/orders",
+		"ref": "rollproof.test/orders@sha256:abc", "tagged": "candidate@sha256:abc",
+	}
 	if d := cmp.Diff(after, image(c)); d != "" {
 		t.Errorf("after Resolve (-want +got):\n%s", d)
 	}
@@ -171,7 +202,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolveKeepsALiteralBesideAForm(t *testing.T) {
-	c, err := loadWith(t, t.TempDir(), withImage(t, withInline(t, base, `{ both: "$${images.orders.digest} is ${images.orders.digest}" }`)), noEnv)
+	c, err := loadWith(t, t.TempDir(), withImage(t, withInline(t, `{ both: "$${images.orders.digest} is ${images.orders.digest}" }`)), noEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +288,7 @@ func TestSettings(t *testing.T) {
 }
 
 func TestResolveKeepsAnEscapedFormAlone(t *testing.T) {
-	text := withImage(t, withInline(t, base, `{ lone: "$${images.orders.digest}", fromEnv: "${env.A}" }`))
+	text := withImage(t, withInline(t, `{ lone: "$${images.orders.digest}", fromEnv: "${env.A}" }`))
 	c, err := loadWith(t, t.TempDir(), text, envOf(map[string]string{"A": "${images.orders.digest}"}))
 	if err != nil {
 		t.Fatal(err)
@@ -295,11 +326,17 @@ func TestSubstituteRejectsAliasesAndTheRest(t *testing.T) {
 			"  namespace: orders\n", "  namespace: *lit\n"), nil, "deploy.namespace"},
 		{"an alias used as a key", variant(t, variant(t, base, "  workers: 3\n", "  workers: 3\n  node-image: &lit S3CRET-VALUE\n"),
 			"  namespace: orders\n", "  namespace: orders\n  *lit : x\n"), nil, "deploy."},
-		{"a variable that ends in $ before {", variant(t, base, "deploy:\n", "setup:\n  - [\"a${env.A}{b\"]\ndeploy:\n"),
-			map[string]string{"A": planted + "$"}, "the variable A ends in $ before {"},
-		{"a variable that ends in $ before an images form", withImage(t, variant(t, base, "deploy:\n", "setup:\n  - [\"${env.X}${images.orders.digest}\"]\ndeploy:\n")),
-			map[string]string{"X": "a$"}, "the variable X ends in $ before {"},
-		{"an image name that is not a name", withImage(t, withInline(t, base, `{ note: "${images.S3CRET-VALUE.digest}" }`)), nil, "values[0].note"},
+		{
+			"a variable that ends in $ before {", variant(t, base, "deploy:\n", "setup:\n  - [\"a${env.A}{b\"]\ndeploy:\n"),
+			map[string]string{"A": planted + "$"},
+			"the variable A ends in $ before {",
+		},
+		{
+			"a variable that ends in $ before an images form", withImage(t, variant(t, base, "deploy:\n", "setup:\n  - [\"${env.X}${images.orders.digest}\"]\ndeploy:\n")),
+			map[string]string{"X": "a$"},
+			"the variable X ends in $ before {",
+		},
+		{"an image name that is not a name", withImage(t, withInline(t, `{ note: "${images.S3CRET-VALUE.digest}" }`)), nil, "values[0].note"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := loadWith(t, t.TempDir(), tc.text, envOf(tc.env))
@@ -336,28 +373,46 @@ func TestResolveFillsEveryPath(t *testing.T) {
 		{"release", func(c *Config) { c.Deploy.Helm.Release = form }, func(c *Config) any { return c.Deploy.Helm.Release }, filled},
 		{"chart", func(c *Config) { c.Deploy.Helm.Candidate.Chart = form }, func(c *Config) any { return c.Deploy.Helm.Candidate.Chart }, filled},
 		{"version", func(c *Config) { c.Deploy.Helm.Previous.Version = form }, func(c *Config) any { return c.Deploy.Helm.Previous.Version }, filled},
-		{"values file", func(c *Config) { c.Deploy.Helm.Candidate.Values = []Value{{File: "/x/" + form}} },
-			func(c *Config) any { return c.Deploy.Helm.Candidate.Values[0].File }, "/x/" + filled},
-		{"inline at depth", func(c *Config) { c.Deploy.Helm.Candidate.Values = []Value{{Inline: deepMap()}} },
-			func(c *Config) any { return c.Deploy.Helm.Candidate.Values[0].Inline }, deepWant},
-		{"commands install", func(c *Config) { c.Deploy.Commands = &Commands{Install: []string{"a", form}} },
-			func(c *Config) any { return c.Deploy.Commands.Install[1] }, filled},
-		{"commands deploy", func(c *Config) { c.Deploy.Commands = &Commands{Deploy: []string{"a", form}} },
-			func(c *Config) any { return c.Deploy.Commands.Deploy[1] }, filled},
-		{"commands rollback", func(c *Config) { c.Deploy.Commands = &Commands{Rollback: []string{"a", form}} },
-			func(c *Config) any { return c.Deploy.Commands.Rollback[1] }, filled},
+		{
+			"values file", func(c *Config) { c.Deploy.Helm.Candidate.Values = []Value{{File: "/x/" + form}} },
+			func(c *Config) any { return c.Deploy.Helm.Candidate.Values[0].File }, "/x/" + filled,
+		},
+		{
+			"inline at depth", func(c *Config) { c.Deploy.Helm.Candidate.Values = []Value{{Inline: deepMap()}} },
+			func(c *Config) any { return c.Deploy.Helm.Candidate.Values[0].Inline }, deepWant,
+		},
+		{
+			"commands install", func(c *Config) { c.Deploy.Commands = &Commands{Install: []string{"a", form}} },
+			func(c *Config) any { return c.Deploy.Commands.Install[1] }, filled,
+		},
+		{
+			"commands deploy", func(c *Config) { c.Deploy.Commands = &Commands{Deploy: []string{"a", form}} },
+			func(c *Config) any { return c.Deploy.Commands.Deploy[1] }, filled,
+		},
+		{
+			"commands rollback", func(c *Config) { c.Deploy.Commands = &Commands{Rollback: []string{"a", form}} },
+			func(c *Config) any { return c.Deploy.Commands.Rollback[1] }, filled,
+		},
 		{"probe url", func(c *Config) { c.Probe.HTTP.URL = "http://h/" + form }, func(c *Config) any { return c.Probe.HTTP.URL }, "http://h/" + filled},
-		{"header value", func(c *Config) { c.Probe.HTTP.Headers["X-Planted"] = form },
-			func(c *Config) any { return c.Probe.HTTP.Headers["X-Planted"] }, filled},
+		{
+			"header value", func(c *Config) { c.Probe.HTTP.Headers["X-Planted"] = form },
+			func(c *Config) any { return c.Probe.HTTP.Headers["X-Planted"] }, filled,
+		},
 		{"custom image", func(c *Config) { c.Probe.Custom = &Custom{Image: form} }, func(c *Config) any { return c.Probe.Custom.Image }, filled},
-		{"custom command", func(c *Config) { c.Probe.Custom = &Custom{Command: []string{"a", form}} },
-			func(c *Config) any { return c.Probe.Custom.Command[1] }, filled},
+		{
+			"custom command", func(c *Config) { c.Probe.Custom = &Custom{Command: []string{"a", form}} },
+			func(c *Config) any { return c.Probe.Custom.Command[1] }, filled,
+		},
 		{"custom args", func(c *Config) { c.Probe.Custom = &Custom{Args: []string{form}} }, func(c *Config) any { return c.Probe.Custom.Args[0] }, filled},
 		{"env name", func(c *Config) { c.Probe.Custom = &Custom{Env: []EnvVar{{Name: form}}} }, func(c *Config) any { return c.Probe.Custom.Env[0].Name }, filled},
-		{"env value", func(c *Config) { c.Probe.Custom = &Custom{Env: []EnvVar{{Name: "N", Value: form}}} },
-			func(c *Config) any { return c.Probe.Custom.Env[0].Value }, filled},
-		{"env valueFrom", func(c *Config) { c.Probe.Custom = &Custom{Env: []EnvVar{{Name: "N", ValueFrom: deepMap()}}} },
-			func(c *Config) any { return c.Probe.Custom.Env[0].ValueFrom }, deepWant},
+		{
+			"env value", func(c *Config) { c.Probe.Custom = &Custom{Env: []EnvVar{{Name: "N", Value: form}}} },
+			func(c *Config) any { return c.Probe.Custom.Env[0].Value }, filled,
+		},
+		{
+			"env valueFrom", func(c *Config) { c.Probe.Custom = &Custom{Env: []EnvVar{{Name: "N", ValueFrom: deepMap()}}} },
+			func(c *Config) any { return c.Probe.Custom.Env[0].ValueFrom }, deepWant,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, err := loadText(t, withImage(t, base))
@@ -371,7 +426,7 @@ func TestResolveFillsEveryPath(t *testing.T) {
 			if d := cmp.Diff(tc.want, tc.get(c)); d != "" {
 				t.Errorf("(-want +got):\n%s", d)
 			}
-			raw, err := json.Marshal(c)
+			raw, err := json.Marshal(c) //nolint:musttag // the test encodes the configuration only to search its text for a form left behind; no key is read
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -399,7 +454,7 @@ func TestResolveFillsEveryPath(t *testing.T) {
 
 	t.Run("an environment value that holds $${ in keep mode", func(t *testing.T) {
 		const value = "$${images.orders.ref}"
-		text := withImage(t, withInline(t, base, `{ note: "${env.A} ${images.orders.ref}" }`))
+		text := withImage(t, withInline(t, `{ note: "${env.A} ${images.orders.ref}" }`))
 		c, err := loadWith(t, t.TempDir(), text, envOf(map[string]string{"A": value}))
 		if err != nil {
 			t.Fatal(err)

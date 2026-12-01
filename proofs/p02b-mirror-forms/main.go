@@ -32,6 +32,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,8 +45,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -620,7 +619,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, work)
 	return summary(ctx, c)
 }
@@ -710,10 +709,17 @@ func prove(ctx context.Context, c *checks, work string) {
 		c.fail("l.Nodes() is %q, want two names", nodes)
 		return
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dt, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		c.fail("http.DefaultTransport is a %T, want an *http.Transport", http.DefaultTransport)
+		return
+	}
+	tr := dt.Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
-	p := &proof{ctx: ctx, c: c, l: l, worker: nodes[1], dirs: dirs, pool: pool, kubeletFile: kubeletFile,
-		img: map[string]*image{}, hostsAtUp: map[string]string{}, tlsClient: &http.Client{Transport: tr, Timeout: 10 * time.Second}}
+	p := &proof{
+		ctx: ctx, c: c, l: l, worker: nodes[1], dirs: dirs, pool: pool, kubeletFile: kubeletFile,
+		img: map[string]*image{}, hostsAtUp: map[string]string{}, tlsClient: &http.Client{Transport: tr, Timeout: 10 * time.Second},
+	}
 	info("worker %s", p.worker)
 	for _, args := range [][]string{{"containerd", "--version"}, {"crictl", "--version"}, {"kubelet", "--version"}, {"iptables", "--version"}, {"iptables-nft", "--version"}, {"nft", "--version"}} {
 		if out, err := l.Exec(p.worker, nil, args...); err != nil {
@@ -782,7 +788,7 @@ func prove(ctx context.Context, c *checks, work string) {
 	}
 	info("in every node: the CA at %s/HOST/ca.pem for each of %s", certsRoot, strings.Join([]string{hostA, hostB, hostF, hostG, hostH}, ", "))
 
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return
 	}
@@ -820,7 +826,7 @@ func (p *proof) startStandins() error {
 	if p.run, err = p.l.Registry(p.ctx, "run"); err != nil {
 		return err
 	}
-	port, err := freePort()
+	port, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
@@ -846,11 +852,11 @@ var tlsFlags = []string{"-https", ":443", "-cert", "/certs/server.pem", "-key", 
 
 // startProxies starts M's proxy and C's proxy and checks each from the runner.
 func (p *proof) startProxies(creg, mreg lab.Registry) error {
-	mport, err := freePort()
+	mport, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
-	cport, err := freePort()
+	cport, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
@@ -1017,8 +1023,10 @@ func makeCerts(dir string) ([]byte, *x509.CertPool, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		t := &x509.Certificate{SerialNumber: s, Subject: pkix.Name{CommonName: cn}, NotBefore: notBefore, NotAfter: notAfter,
-			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: eku, DNSNames: dns, IPAddresses: ips}
+		t := &x509.Certificate{
+			SerialNumber: s, Subject: pkix.Name{CommonName: cn}, NotBefore: notBefore, NotAfter: notAfter,
+			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: eku, DNSNames: dns, IPAddresses: ips,
+		}
 		der, err := x509.CreateCertificate(rand.Reader, t, caCert, &k.PublicKey, caKey)
 		if err != nil {
 			return nil, nil, err
@@ -1055,14 +1063,19 @@ func serial() (*big.Int, error) {
 	return rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 }
 
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+func freePort(ctx context.Context) (string, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
-	ln.Close()
-	return port, nil
+	addr := ln.Addr()
+	ln.Close() //nolint:errcheck // the listener only found a free port; a close error changes no result
+
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	return strconv.Itoa(tcp.Port), nil
 }
 
 // status sends GET url, with Basic credentials when u is not nil, and returns the status.
@@ -1078,7 +1091,7 @@ func status(ctx context.Context, client *http.Client, url string, u *cred) (int,
 	if err != nil {
 		return 0, err
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	return resp.StatusCode, nil
 }
 
@@ -1096,7 +1109,7 @@ func waitStatus(ctx context.Context, client *http.Client, url string, want int, 
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %v", url, want, err)
+			return fmt.Errorf("GET %s did not answer %d within 30 seconds: %w", url, want, err)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
@@ -1114,7 +1127,7 @@ func (p *proof) waitServiceAccount() error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last: %w)", ctx.Err(), err)
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1245,7 +1258,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 	ws := p.watched()
 	before := make([]int, len(ws))
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1257,7 +1270,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 
 	o.reqs = map[string][]request{}
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1329,7 +1342,7 @@ func (p *proof) rmi(ref string) {
 		if _, err := p.l.Exec(p.worker, nil, "crictl", "inspecti", ref); err != nil {
 			return
 		}
-		p.l.Exec(p.worker, nil, "crictl", "rmi", ref)
+		p.l.Exec(p.worker, nil, "crictl", "rmi", ref) //nolint:errcheck // the next crictl inspecti judges whether the image is gone; this call's error changes nothing
 		time.Sleep(500 * time.Millisecond)
 	}
 	info("%s is still in the worker's image store after 10 seconds of crictl rmi", ref)
@@ -1344,7 +1357,7 @@ func (p *proof) podPull(name, ref, held string, o podOpts) pullResult {
 	p.rmi(held)
 	pods := p.l.Client().CoreV1().Pods(namespace)
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Name: name, Namespace: namespace,
 		Spec: corev1.PodSpec{
 			NodeName:      p.worker,
 			RestartPolicy: corev1.RestartPolicyNever,
@@ -1613,12 +1626,16 @@ func (p *proof) caseA() {
 		pathText := strings.ReplaceAll(x.path, da, "A")
 		conds := append(pullObserved(r),
 			cond{r.ran == x.wantPull, fmt.Sprintf("the pod's pull %s (%s)", map[bool]string{true: "succeeded", false: "failed"}[x.wantPull], r)},
-			cond{anyReq(o.reqs["c"], func(q request) bool { return bare(q.path) == x.path && q.status == x.wantState }),
-				fmt.Sprintf("C answered %s with %d", pathText, x.wantState)},
+			cond{
+				anyReq(o.reqs["c"], func(q request) bool { return bare(q.path) == x.path && q.status == x.wantState }),
+				fmt.Sprintf("C answered %s with %d", pathText, x.wantState),
+			},
 		)
 		if x.byTag {
-			conds = append(conds, cond{!anyReq(o.reqs["run"], func(q request) bool { return strings.HasSuffix(bare(q.path), "/manifests/v1") }),
-				"the run's registry was not asked for the tag"})
+			conds = append(conds, cond{
+				!anyReq(o.reqs["run"], func(q request) bool { return strings.HasSuffix(bare(q.path), "/manifests/v1") }),
+				"the run's registry was not asked for the tag",
+			})
 		}
 		p.c.verdict(x.label, conds...)
 	}
@@ -1682,10 +1699,12 @@ func (p *proof) caseC() {
 			}
 			conds = append(conds,
 				cond{len(before) == 0, fmt.Sprintf("%s's /etc/hosts named no %s right after Up", node, w.Name)},
-				cond{inBlock && slices.ContainsFunc(after, func(l string) bool {
-					return strings.HasPrefix(l, w.Address+" ") || strings.HasPrefix(l, w.Address+"\t")
-				}),
-					fmt.Sprintf("%s's /etc/hosts now names %s with its address %s inside nerdctl's block", node, w.Name, w.Address)})
+				cond{
+					inBlock && slices.ContainsFunc(after, func(l string) bool {
+						return strings.HasPrefix(l, w.Address+" ") || strings.HasPrefix(l, w.Address+"\t")
+					}),
+					fmt.Sprintf("%s's /etc/hosts now names %s with its address %s inside nerdctl's block", node, w.Name, w.Address),
+				})
 		}
 	}
 	for _, args := range [][]string{
@@ -1713,10 +1732,14 @@ func (p *proof) engineSubnets() (v4, v6 []string, err error) {
 		return nil, nil, fmt.Errorf("%s network inspect kind: %w", p.l.Engine(), err)
 	}
 	var nets []struct {
-		IPAM struct{ Config []struct{ Subnet string } }
+		IPAM struct {
+			Config []struct {
+				Subnet string `json:"Subnet"`
+			} `json:"Config"`
+		} `json:"IPAM"`
 	}
 	if err := json.Unmarshal(out, &nets); err != nil || len(nets) != 1 {
-		return nil, nil, fmt.Errorf("reading %s network inspect kind: %v\n%s", p.l.Engine(), err, out)
+		return nil, nil, fmt.Errorf("reading %s network inspect kind: %v\n%s", p.l.Engine(), err, out) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 	for _, c := range nets[0].IPAM.Config {
 		ip, _, err := net.ParseCIDR(c.Subnet)
@@ -1834,8 +1857,10 @@ func (p *proof) caseD() bool {
 	}
 
 	after := p.crictlPull(publicRef, nil)
-	conds = append(conds, cond{!after.ran && after.took < 15*time.Second,
-		fmt.Sprintf("gate: after the cut, crictl pull of the public image failed within 15 seconds (%s, %v)", after, after.took.Round(time.Millisecond))})
+	conds = append(conds, cond{
+		!after.ran && after.took < 15*time.Second,
+		fmt.Sprintf("gate: after the cut, crictl pull of the public image failed within 15 seconds (%s, %v)", after, after.took.Round(time.Millisecond)),
+	})
 	if after.ran {
 		return finish()
 	}
@@ -1849,8 +1874,10 @@ func (p *proof) caseD() bool {
 	}
 	sum("d", o, mr)
 	mpath := mirrorPrefix + "/v2/team/d/manifests/" + p.img["d"].digest
-	conds = append(conds, cond{mr.ran && anyReq(o.reqs["m"], func(q request) bool { return bare(q.path) == mpath && q.status == 200 }),
-		"gate: after the cut, crictl pull --creds of " + hostB + "/team/d@D succeeded and M answered " + mirrorPrefix + "/v2/team/d/manifests/D with 200"})
+	conds = append(conds, cond{
+		mr.ran && anyReq(o.reqs["m"], func(q request) bool { return bare(q.path) == mpath && q.status == 200 }),
+		"gate: after the cut, crictl pull --creds of " + hostB + "/team/d@D succeeded and M answered " + mirrorPrefix + "/v2/team/d/manifests/D with 200",
+	})
 
 	// Case C, after the cut: M still resolves, from files; DNS alone does not.
 	hostsOut, herr := p.l.Exec(p.worker, nil, "getent", "hosts", mproxyName)
@@ -1933,7 +1960,7 @@ func (p *proof) setKubeletKeys(entries []entry) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker's kubelet did not answer ok on its healthz within 2 minutes of its restart: %v", err)
+			return fmt.Errorf("the worker's kubelet did not answer ok on its healthz within 2 minutes of its restart: %v", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -1946,7 +1973,7 @@ func (p *proof) setKubeletKeys(entries []entry) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the worker was not Ready within 2 minutes of the kubelet's restart (last: %v)", err)
+			return fmt.Errorf("the worker was not Ready within 2 minutes of the kubelet's restart (last: %v)", err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -2051,9 +2078,9 @@ func (p *proof) caseF() {
 	cfg, err := json.Marshal(map[string]any{"auths": map[string]any{hostF: map[string]string{"auth": fCred.basic()}}})
 	if err == nil {
 		_, err = p.l.Client().CoreV1().Secrets(namespace).Create(p.ctx, &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "pullf", Namespace: namespace},
-			Type:       corev1.SecretTypeDockerConfigJson,
-			Data:       map[string][]byte{corev1.DockerConfigJsonKey: cfg},
+			Name: "pullf", Namespace: namespace,
+			Type: corev1.SecretTypeDockerConfigJson,
+			Data: map[string][]byte{corev1.DockerConfigJsonKey: cfg},
 		}, metav1.CreateOptions{})
 	}
 	if err != nil {
@@ -2129,8 +2156,8 @@ func (p *proof) caseG() {
 		return
 	}
 	if out, err := exec.CommandContext(p.ctx, p.l.Engine(), "stop", p.mproxy.Name).CombinedOutput(); err != nil {
-		p.c.verdict("g2", observed(fmt.Errorf("%s stop %s: %v\n%s", p.l.Engine(), p.mproxy.Name, err, out)))
-		p.c.verdict("g2t", observed(fmt.Errorf("M was not stopped")))
+		p.c.verdict("g2", observed(fmt.Errorf("%s stop %s: %w\n%s", p.l.Engine(), p.mproxy.Name, err, out)))
+		p.c.verdict("g2t", observed(fmt.Errorf("the container of M was not stopped")))
 		return
 	}
 	info("g: %s stop %s returned; the worker's /etc/hosts lines that name it now: %v", p.l.Engine(), p.mproxy.Name, func() []string {
@@ -2153,7 +2180,7 @@ func (p *proof) caseH() {
 	}
 	// M2's storage is a folder of the runner, filled through an open registry
 	// before M2 starts on it.
-	fillPort, err := freePort()
+	fillPort, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
@@ -2184,12 +2211,12 @@ func (p *proof) caseH() {
 		notRun("%v", err)
 		return
 	}
-	m2port, err := freePort()
+	m2port, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
 	}
-	tokPort, err := freePort()
+	tokPort, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
@@ -2229,7 +2256,7 @@ func (p *proof) caseH() {
 		notRun("M2's challenge: %v", err)
 		return
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status and a header are read; a close error changes no result
 	info("h: from the runner, GET /v2/team/h/manifests/H at M2 with no credentials: %d, WWW-Authenticate: %s", resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
 	if err := waitStatus(p.ctx, p.tlsClient, "https://127.0.0.1:"+tokPort+"/token?service="+m2Service, 200, &hCred); err != nil {
 		notRun("T: %v", err)
@@ -2247,7 +2274,7 @@ func (p *proof) caseH() {
 		Token string `json:"token"`
 	}
 	err = json.NewDecoder(resp.Body).Decode(&tr)
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // the body has been read; a close error changes no result
 	if err != nil || tr.Token == "" {
 		notRun("T gave no token: %v", err)
 		return
@@ -2260,10 +2287,10 @@ func (p *proof) caseH() {
 		notRun("M2 with T's token: %v", err)
 		return
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // only the status is read; a close error changes no result
 	info("h: from the runner, T's token for huser, then GET /v2/team/h/manifests/H at M2 with it: %d", resp.StatusCode)
 	if resp.StatusCode != 200 {
-		logs, _ := m2.Logs()
+		logs, _ := m2.Logs(p.ctx)
 		info("h: M2's own log, its last lines:")
 		lines := strings.Split(strings.TrimSpace(logs), "\n")
 		printLines("h:   ", strings.Join(lines[max(0, len(lines)-15):], "\n"))
@@ -2302,14 +2329,14 @@ func oneLine(s string) string {
 
 // settledLogs returns the container's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds.
-func settledLogs(c lab.Container) (string, error) {
-	prev, err := c.Logs()
+func settledLogs(ctx context.Context, c lab.Container) (string, error) {
+	prev, err := c.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := c.Logs()
+		cur, err := c.Logs(ctx)
 		if err != nil {
 			return "", err
 		}

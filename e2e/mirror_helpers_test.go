@@ -86,14 +86,18 @@ func mirrorReplacesItsHost(in mirrorInputs) fixture {
 func mirrorSetup(in mirrorInputs) [][]string {
 	password := "${env." + passwordVar + "}"
 	return [][]string{
-		{in.engine, "run", "-d", "--name", mirrorName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
+		{
+			in.engine, "run", "-d", "--name", mirrorName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
 			"-e", "STANDIN_PASSWORD=" + password, standinImage, "-listen", ":8443", "-cert", "/certs/server.pem",
 			"-key", "/certs/server-key.pem", "-user", jobUser, "-prefix", "/docker-io", "-prefix", "/real",
-			"-load", "rollproof/fixture=/images/previous.tar"},
-		{in.engine, "run", "-d", "--name", realName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
+			"-load", "rollproof/fixture=/images/previous.tar",
+		},
+		{
+			in.engine, "run", "-d", "--name", realName, "--network", "kind", "-v", in.certs + ":/certs:ro", "-v", in.archives + ":/images:ro",
 			"-e", "STANDIN_PASSWORD=" + password, standinImage, "-listen", ":5443", "-cert", "/certs/server.pem",
 			"-key", "/certs/server-key.pem", "-user", jobUser,
-			"-load", "team/candidate=/images/candidate.tar"},
+			"-load", "team/candidate=/images/candidate.tar",
+		},
 		{in.engine, "exec", mirrorName, "/standin", "-check", "https://127.0.0.1:8443/v2/"},
 		{in.engine, "exec", realName, "/standin", "-check", "https://127.0.0.1:5443/v2/"},
 		{in.engine, "exec", "rollproof-e2e-worker", "crictl", "pull", "registry.k8s.io/pause:3.10"},
@@ -101,8 +105,10 @@ func mirrorSetup(in mirrorInputs) [][]string {
 		{in.engine, "exec", "rollproof-e2e-worker", "sh", "-c", cutScript},
 		{in.engine, "exec", "rollproof-e2e-worker2", "sh", "-c", cutScript},
 		{in.engine, "exec", "rollproof-e2e-worker3", "sh", "-c", cutScript},
-		{in.engine, "exec", "rollproof-e2e-worker", "sh", "-c",
-			`if timeout 15 crictl pull registry.k8s.io/pause:3.10; then echo "rollproof: a public pull passed the cut" >&2; exit 1; fi`},
+		{
+			in.engine, "exec", "rollproof-e2e-worker", "sh", "-c",
+			`if timeout 15 crictl pull registry.k8s.io/pause:3.10; then echo "rollproof: a public pull passed the cut" >&2; exit 1; fi`,
+		},
 		{in.engine, "exec", "rollproof-e2e-worker", "getent", "hosts", realName},
 		{"sh", "-c", "printf '%s\\n' \"$" + passwordVar + "\"; printf '%s' \"" + jobUser + ":$" + passwordVar + "\" | base64 -w0; echo"},
 	}
@@ -228,13 +234,19 @@ func newPassword() (string, error) {
 // passwordForms returns every form to search for, each once: plain, the base64 of USER:PASSWORD
 // padded and not, the JSON spellings with and without HTML escaping, and the Go spelling with
 // its quotes, as strconv.Quote writes it.
-func passwordForms(user, password string) []string {
+func passwordForms(t *testing.T, user, password string) []string {
+	t.Helper()
 	credential := user + ":" + password
-	quoted, _ := json.Marshal(password) // a string always encodes
+	quoted, err := json.Marshal(password)
+	if err != nil {
+		t.Fatalf("encode the password as JSON: %v", err)
+	}
 	var plain strings.Builder
 	enc := json.NewEncoder(&plain)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(password) // encoding a string into a Builder cannot fail
+	if err := enc.Encode(password); err != nil {
+		t.Fatalf("encode the password as JSON without HTML escaping: %v", err)
+	}
 	unescaped := strings.TrimSuffix(plain.String(), "\n")
 	forms := []string{
 		password,
@@ -301,7 +313,7 @@ type standinRequest struct {
 // in order; other lines are skipped, and so is a REQ line that is cut short, so that it hides no
 // line after it.
 func parseStandinLog(text string) (conns []string, reqs []standinRequest) {
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		switch {
 		case strings.HasPrefix(line, "CONN "):
 			conns = append(conns, strings.TrimPrefix(line, "CONN "))
@@ -354,12 +366,18 @@ func TestLoopbackProblems(t *testing.T) {
 	}{
 		{"loopback only", "READY\nCONN 127.0.0.1:40000\nCONN 127.0.0.1:40002\n", nil},
 		{"no CONN line", "READY\nLOAD team/candidate@sha256:d\n", []string{noLoopback}},
-		{"loopback and a node", "READY\nCONN 127.0.0.1:40000\nCONN 10.89.0.3:51000\n",
-			[]string{"real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"}},
-		{"a node only", "CONN 10.89.0.3:51000\n",
-			[]string{noLoopback, "real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"}},
-		{"an address with no port", "CONN 127.0.0.1:40000\nCONN 127.0.0.1\n",
-			[]string{"real logged a connection from 127.0.0.1, want none from an address other than 127.0.0.1"}},
+		{
+			"loopback and a node", "READY\nCONN 127.0.0.1:40000\nCONN 10.89.0.3:51000\n",
+			[]string{"real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"},
+		},
+		{
+			"a node only", "CONN 10.89.0.3:51000\n",
+			[]string{noLoopback, "real logged a connection from 10.89.0.3:51000, want none from an address other than 127.0.0.1"},
+		},
+		{
+			"an address with no port", "CONN 127.0.0.1:40000\nCONN 127.0.0.1\n",
+			[]string{"real logged a connection from 127.0.0.1, want none from an address other than 127.0.0.1"},
+		},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			if diff := cmp.Diff(r.want, loopbackProblems("real", r.text)); diff != "" {
@@ -370,7 +388,7 @@ func TestLoopbackProblems(t *testing.T) {
 }
 
 func TestCutScript(t *testing.T) {
-	if out, err := exec.Command("sh", "-n", "-c", cutScript).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "sh", "-n", "-c", cutScript).CombinedOutput(); err != nil {
 		t.Fatalf("sh -n rejected the cut: %v\n%s", err, out)
 	}
 	for _, want := range []string{"-I OUTPUT 1 -j ROLLPROOF-CUT", "-I FORWARD 1 -j ROLLPROOF-CUT"} {
@@ -472,7 +490,7 @@ func TestPasswordForms(t *testing.T) {
 		t.Errorf("newPassword gave %q, want 23 bytes ending in \"&<", pw)
 	}
 	for i := range []byte(pw[:20]) {
-		if c := pw[i]; !('a' <= c && c <= 'z' || '0' <= c && c <= '9') {
+		if c := pw[i]; (c < 'a' || 'z' < c) && (c < '0' || '9' < c) {
 			t.Errorf("byte %d of newPassword's %q is not a lower-case letter or a digit", i, pw)
 		}
 	}
@@ -513,7 +531,7 @@ func TestPasswordForms(t *testing.T) {
 			unique = append(unique, form)
 		}
 	}
-	forms := passwordForms("rollproof", pw)
+	forms := passwordForms(t, "rollproof", pw)
 	if diff := cmp.Diff(unique, forms); diff != "" {
 		t.Errorf("passwordForms (-want +got):\n%s", diff)
 	}

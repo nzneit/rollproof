@@ -97,7 +97,7 @@ func stripPrefix(path string, prefixes []string) (string, bool) {
 
 // writeRequestLine writes one REQ line.
 func writeRequestLine(log io.Writer, method, path, user string, status int) {
-	fmt.Fprintf(log, "REQ %s %s user=%s status=%d\n", method, path, user, status)
+	fmt.Fprintf(log, "REQ %s %s user=%s status=%d\n", method, path, user, status) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 }
 
 // statusWriter is a ResponseWriter that remembers the status the handler answered with.
@@ -139,7 +139,7 @@ func (l *connListener) Accept() (net.Conn, error) {
 		return nil, err
 	}
 	l.mu.Lock()
-	fmt.Fprintf(l.log, "CONN %s\n", c.RemoteAddr())
+	fmt.Fprintf(l.log, "CONN %s\n", c.RemoteAddr()) //nolint:errcheck // the process's own output; a failed write has no reader to tell
 	l.mu.Unlock()
 	return c, nil
 }
@@ -209,7 +209,7 @@ func check(ctx context.Context, url string, limit time.Duration) error {
 		}
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // any answer will do, and its body is not read; a close error changes no result
 			return nil
 		}
 		last = err
@@ -263,54 +263,66 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
+// main runs run on the command line after the program's name, and exits 1 with the error that
+// run returns.
 func main() {
-	listenAddress := flag.String("listen", "", "`ADDR` to serve TLS on")
-	certFile := flag.String("cert", "", "`FILE` holding the server certificate")
-	keyFile := flag.String("key", "", "`FILE` holding the certificate's key")
-	user := flag.String("user", "", "`NAME` of the Basic login")
-	checkURL := flag.String("check", "", "`URL` to wait for, instead of serving")
+	if err := run(context.Background(), os.Args[1:]); err != nil {
+		fatal(err)
+	}
+}
+
+// run is the program for a test to call: it reads args, the command line
+// without the program's name, and then does what the package comment says.
+// It returns nil after a -check that got an answer; serving returns only
+// with an error. A flag it cannot read exits 2 in the flag package, as
+// flag.Parse does.
+func run(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	listenAddress := flags.String("listen", "", "`ADDR` to serve TLS on")
+	certFile := flags.String("cert", "", "`FILE` holding the server certificate")
+	keyFile := flags.String("key", "", "`FILE` holding the certificate's key")
+	user := flags.String("user", "", "`NAME` of the Basic login")
+	checkURL := flags.String("check", "", "`URL` to wait for, instead of serving")
 	var prefixes, loadValues list
-	flag.Var(&prefixes, "prefix", "`PATH` the registry serves under and strips; repeated")
-	flag.Var(&loadValues, "load", "`REPOSITORY=ARCHIVE` to put in place before listening; repeated")
-	flag.Parse()
+	flags.Var(&prefixes, "prefix", "`PATH` the registry serves under and strips; repeated")
+	flags.Var(&loadValues, "load", "`REPOSITORY=ARCHIVE` to put in place before listening; repeated")
+	flags.Parse(args) //nolint:errcheck // with ExitOnError, Parse returns no error
 
 	if *checkURL != "" {
-		if err := check(context.Background(), *checkURL, 30*time.Second); err != nil {
-			fatal(err)
-		}
-		return
+		return check(ctx, *checkURL, 30*time.Second)
 	}
 
 	password := os.Getenv("STANDIN_PASSWORD")
 	if password == "" {
-		fatal(fmt.Errorf("STANDIN_PASSWORD is empty"))
+		return fmt.Errorf("STANDIN_PASSWORD is empty")
 	}
 	ls, err := loads(loadValues)
 	if err != nil {
-		fatal(err)
+		return err
 	}
 
 	out := &syncWriter{w: os.Stdout}
 	reg := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
-	plain, err := net.Listen("tcp", "127.0.0.1:0")
+	plain, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
-		fatal(err)
+		return err
 	}
+	// Closing the plain listener matters only to a test that calls run: it ends the goroutine
+	// that serves the registry on it.
+	defer plain.Close() //nolint:errcheck // a close error changes no result
 	go func() { _ = http.Serve(plain, reg) }()
-	if err := loadImages(context.Background(), plain.Addr().String(), ls); err != nil {
-		fatal(err)
+	if err := loadImages(ctx, plain.Addr().String(), ls); err != nil {
+		return err
 	}
 
 	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
 	if err != nil {
-		fatal(err)
+		return err
 	}
 	ln, err := tls.Listen("tcp", *listenAddress, &tls.Config{Certificates: []tls.Certificate{cert}})
 	if err != nil {
-		fatal(err)
+		return err
 	}
-	fmt.Fprintln(out, "READY")
-	if err := http.Serve(logConnections(ln, out), newHandler(reg, prefixes, *user, password, out)); err != nil {
-		fatal(err)
-	}
+	fmt.Fprintln(out, "READY") //nolint:errcheck // the process's own output; a failed write has no reader to tell
+	return http.Serve(logConnections(ln, out), newHandler(reg, prefixes, *user, password, out))
 }

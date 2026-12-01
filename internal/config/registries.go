@@ -78,8 +78,8 @@ func hostProblem(host string) string {
 			return notHostProblem
 		}
 	} else {
-		if i := strings.IndexByte(host, ':'); i >= 0 {
-			name, port, hasPort = host[:i], host[i+1:], true
+		if before, after, ok := strings.Cut(host, ":"); ok {
+			name, port, hasPort = before, after, true
 		}
 		if !dnsName(name) && net.ParseIP(name) == nil {
 			return notHostProblem
@@ -97,7 +97,7 @@ func hostProblem(host string) string {
 // dnsName reports whether name is a DNS name: labels of lower-case letters and digits with
 // hyphens inside, none of them empty and no dot at the end.
 func dnsName(name string) bool {
-	for _, label := range strings.Split(name, ".") {
+	for label := range strings.SplitSeq(name, ".") {
 		if !dnsLabelRe.MatchString(label) {
 			return false
 		}
@@ -123,8 +123,8 @@ func portNumber(port string) bool {
 	return n > 0
 }
 
-// asProblem returns the problem with an as as section 8 gives its form, as a phrase that quotes
-// no value; it is empty when the as has that form.
+// asProblem returns the problem with the field `as` against the form that section 8 gives, as a
+// phrase that quotes no value; it is empty when the field has that form.
 func asProblem(as string) string {
 	if strings.IndexFunc(as, unicode.IsUpper) >= 0 {
 		return "must be lower case"
@@ -175,11 +175,11 @@ func mirrorProblem(mirror, host string) string {
 		return problem
 	}
 	if hasPath {
-		for _, segment := range strings.Split(path, "/") {
-			switch {
-			case segment == "":
+		for segment := range strings.SplitSeq(path, "/") {
+			switch segment {
+			case "":
 				return "the path must have no empty segment and no / at its end"
-			case segment == "." || segment == "..":
+			case ".", "..":
 				return "the path must not have a . or .. segment"
 			}
 			for _, r := range segment {

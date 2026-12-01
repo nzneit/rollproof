@@ -140,7 +140,6 @@ func (f *follower) run(ctx context.Context) (ended time.Time) {
 			}
 			continue
 		}
-		reopen = false
 		s := &stream{skipping: since != nil}
 		piece, err := f.follow(ctx, rc, s)
 		ended = f.now()
@@ -197,12 +196,12 @@ func (f *follower) waitEnded(ctx context.Context) bool {
 func (f *follower) follow(ctx context.Context, rc io.ReadCloser, s *stream) (piece string, err error) {
 	closed := make(chan struct{})
 	stopClosing := context.AfterFunc(ctx, func() {
-		rc.Close()
+		rc.Close() //nolint:errcheck // the close only ends a read that waits; a close error changes no result
 		close(closed)
 	})
 	defer func() {
 		if stopClosing() {
-			rc.Close()
+			rc.Close() //nolint:errcheck // the reading of the stream has ended; a close error changes no result
 		} else {
 			<-closed
 		}
@@ -257,6 +256,8 @@ func (f *follower) take(s *stream, line, asCame string) {
 		f.emit(Event{Fault: &verdict.Condition{Code: verdict.ProbeLineInvalid, At: ts, Text: l.Fault}, FailedCheck: l.FailedCheck})
 	case JSONText:
 		f.jsonText.Add(1)
+	case Text:
+		// Log text is no event: it was written to raw and counted above.
 	}
 }
 
@@ -320,7 +321,7 @@ func (f *follower) gap(after time.Time) {
 // write gives s to raw. A failed write is not reported: raw is evidence, the verdict does not
 // read it, and the follower has nothing to act on.
 func (f *follower) write(s string) {
-	io.WriteString(f.raw, s)
+	io.WriteString(f.raw, s) //nolint:errcheck // raw warns of its own failed write, as internal/run's probe.log does; the probe has no warning of its own
 }
 
 // pause waits d, and reports false when ctx ended first.

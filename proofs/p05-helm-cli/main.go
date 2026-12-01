@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"rollproof-proofs/internal/lab"
 	"slices"
 	"strings"
 	"syscall"
@@ -31,8 +32,6 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
 	"sigs.k8s.io/yaml"
-
-	"rollproof-proofs/internal/lab"
 )
 
 const (
@@ -254,7 +253,7 @@ func run() int {
 		c.fail("a temporary folder for the run: %v", err)
 		return summary(ctx, c, version)
 	}
-	defer os.RemoveAll(tmp)
+	defer os.RemoveAll(tmp) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	for _, d := range []string{"cache", "config", "data", "package", "pull", "dependency"} {
 		if err := os.Mkdir(filepath.Join(tmp, d), 0o700); err != nil {
 			c.fail("creating %s: %v", filepath.Join(tmp, d), err)
@@ -308,7 +307,7 @@ func run() int {
 		return summary(ctx, c, version)
 	}
 	h.cl = []string{"--namespace", namespace, "--kubeconfig", l.Kubeconfig(), "--kube-context", kc.CurrentContext}
-	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}, metav1.CreateOptions{}); err != nil {
+	if _, err := l.Client().CoreV1().Namespaces().Create(ctx, &corev1.Namespace{Name: namespace}, metav1.CreateOptions{}); err != nil {
 		c.fail("creating the namespace %s: %v", namespace, err)
 		return summary(ctx, c, version)
 	}

@@ -214,7 +214,7 @@ func run() int {
 		c.fail("a temporary folder: %v", err)
 		return summary(ctx, c, done)
 	}
-	defer os.RemoveAll(work)
+	defer os.RemoveAll(work) //nolint:errcheck // a temporary folder, removed at the end; a remove error changes no result
 	prove(ctx, c, done, root, work)
 	return summary(ctx, c, done)
 }
@@ -239,7 +239,7 @@ func ours(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	var names []string
-	for _, n := range strings.Fields(out) {
+	for n := range strings.FieldsSeq(out) {
 		if strings.HasPrefix(n, prefix) {
 			names = append(names, n)
 		}
@@ -261,12 +261,16 @@ func address(ctx context.Context, container string) (string, error) {
 	}
 	var inspected []struct {
 		NetworkSettings struct {
-			Networks map[string]struct{ IPAddress string }
-		}
-		Config struct{ Env []string }
+			Networks map[string]struct {
+				IPAddress string `json:"IPAddress"`
+			} `json:"Networks"`
+		} `json:"NetworkSettings"`
+		Config struct {
+			Env []string `json:"Env"`
+		} `json:"Config"`
 	}
 	if err := json.Unmarshal([]byte(out), &inspected); err != nil || len(inspected) != 1 {
-		return "", fmt.Errorf("reading nerdctl inspect %s: %v", container, err)
+		return "", fmt.Errorf("reading nerdctl inspect %s: %v", container, err) //nolint:errorlint // err can be nil on this path, and %w would print %!w(<nil>) where %v prints <nil>
 	}
 	networks := inspected[0].NetworkSettings.Networks
 	n, ok := networks[network]
@@ -385,8 +389,13 @@ func prove(ctx context.Context, c *checks, done map[string]bool, root, work stri
 		}
 	}
 	src := filepath.Join(work, "proxy-src")
-	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(fwdProxyGoMod), 0o644); err == nil {
-		err = os.WriteFile(filepath.Join(src, "main.go"), []byte(fwdProxyGo), 0o644)
+	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(fwdProxyGoMod), 0o644); err != nil {
+		c.fail("the proxy's go.mod: %v", err)
+		return
+	}
+	if err := os.WriteFile(filepath.Join(src, "main.go"), []byte(fwdProxyGo), 0o644); err != nil {
+		c.fail("the proxy's main.go: %v", err)
+		return
 	}
 	if err := goBuild(ctx, src, "-ldflags", "-s -w", "-o", filepath.Join(work, "proxy", "fwdproxy"), "."); err != nil {
 		c.fail("building the proxy: %v", err)

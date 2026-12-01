@@ -252,6 +252,8 @@ func walk(n *yaml.Node, path string, visit func(path string, key, value *yaml.No
 			visit(p, nil, v)
 			walk(v, p, visit)
 		}
+	default:
+		// A scalar, an alias or a kind that yaml adds later: walk visits nothing under it.
 	}
 }
 
@@ -314,14 +316,8 @@ var (
 // decodeError turns an error of the strict decode into a rejection. It never writes the
 // decoder's text, which quotes values, into the rejection.
 func (x *index) decodeError(err error) error {
-	var le *leafError
-	if errors.As(err, &le) {
-		for _, e := range x.entries {
-			if e.line == le.line && e.column == le.column {
-				return x.reject(e.path, le.problem)
-			}
-		}
-		return rejection(fmt.Sprintf("line %d: %s", le.line, le.problem))
+	if le, ok := errors.AsType[*leafError](err); ok {
+		return x.leafRejection(le)
 	}
 	var te *yaml.TypeError
 	if !errors.As(err, &te) || len(te.Errors) == 0 {
@@ -334,51 +330,84 @@ func (x *index) decodeError(err error) error {
 	line, _ := strconv.Atoi(m[1])
 	rest := m[2]
 	if k := unknownKeyRe.FindStringSubmatch(rest); k != nil {
-		for _, e := range x.entries {
-			if e.hasKey && e.keyLine == line && e.keyText == k[1] {
-				return x.reject(e.path, "unknown key")
-			}
-		}
-		return rejection(fmt.Sprintf("line %d: unknown key", line))
+		return x.unknownKeyRejection(line, k[1])
 	}
 	if t := unmarshalRe.FindStringSubmatch(rest); t != nil {
-		goType := rest[strings.LastIndex(rest, " into ")+len(" into "):]
-		problem := "has the wrong type"
-		switch {
-		case goType == "int":
-			problem = "must be a whole number"
-		case strings.HasPrefix(goType, "[]"):
-			problem = "must be a list"
-		case strings.HasPrefix(goType, "map[") || strings.HasPrefix(goType, "config."):
-			problem = "must be a map"
-		case goType == "string":
-			problem = "must be a single value"
-		}
-		quoted, hasQuote := quotedText(rest, t[1])
-		best, bestAny := -1, -1
-		for i, e := range x.entries {
-			if e.line != line || e.tag != t[1] {
-				continue
-			}
-			if bestAny < 0 || e.column < x.entries[bestAny].column {
-				bestAny = i
-			}
-			if hasQuote && matchesQuoted(e.value, quoted) && (best < 0 || e.column < x.entries[best].column) {
-				best = i
-			}
-		}
-		if best < 0 {
-			best = bestAny
-		}
-		if best >= 0 {
-			return x.reject(x.entries[best].path, problem)
-		}
-		return rejection(fmt.Sprintf("line %d: %s", line, problem))
+		return x.wrongTypeRejection(line, rest, t[1])
 	}
 	if strings.Contains(rest, "already defined") {
 		return rejection(fmt.Sprintf("line %d: a key appears twice in one map", line))
 	}
 	return rejection(fmt.Sprintf("line %d: rejected", line))
+}
+
+// leafRejection rejects the value that le stands at, by the key path of the
+// node at le's line and column, or by le's line alone when no node of the
+// file stands there.
+func (x *index) leafRejection(le *leafError) error {
+	for _, e := range x.entries {
+		if e.line == le.line && e.column == le.column {
+			return x.reject(e.path, le.problem)
+		}
+	}
+	return rejection(fmt.Sprintf("line %d: %s", le.line, le.problem))
+}
+
+// unknownKeyRejection rejects the key named key on line as unknown, by its
+// key path, or by the line alone when no key of the file has that name on
+// that line.
+func (x *index) unknownKeyRejection(line int, key string) error {
+	for _, e := range x.entries {
+		if e.hasKey && e.keyLine == line && e.keyText == key {
+			return x.reject(e.path, "unknown key")
+		}
+	}
+	return rejection(fmt.Sprintf("line %d: unknown key", line))
+}
+
+// wrongTypeRejection rejects the value on line that the decoder could not put
+// into its field; rest is the decoder's entry after its line number, and tag
+// the YAML tag the entry names, such as !!str. The value is the leftmost node
+// of that tag on the line whose value the entry quotes, else the leftmost
+// node of that tag on the line, else the rejection names the line alone.
+func (x *index) wrongTypeRejection(line int, rest, tag string) error {
+	problem := typeProblem(rest[strings.LastIndex(rest, " into ")+len(" into "):])
+	quoted, hasQuote := quotedText(rest, tag)
+	best, bestAny := -1, -1
+	for i, e := range x.entries {
+		if e.line != line || e.tag != tag {
+			continue
+		}
+		if bestAny < 0 || e.column < x.entries[bestAny].column {
+			bestAny = i
+		}
+		if hasQuote && matchesQuoted(e.value, quoted) && (best < 0 || e.column < x.entries[best].column) {
+			best = i
+		}
+	}
+	if best < 0 {
+		best = bestAny
+	}
+	if best >= 0 {
+		return x.reject(x.entries[best].path, problem)
+	}
+	return rejection(fmt.Sprintf("line %d: %s", line, problem))
+}
+
+// typeProblem is the problem of a value that does not fit a field of the Go
+// type goType, in words that name no Go type.
+func typeProblem(goType string) string {
+	switch {
+	case goType == "int":
+		return "must be a whole number"
+	case strings.HasPrefix(goType, "[]"):
+		return "must be a list"
+	case strings.HasPrefix(goType, "map[") || strings.HasPrefix(goType, "config."):
+		return "must be a map"
+	case goType == "string":
+		return "must be a single value"
+	}
+	return "has the wrong type"
 }
 
 var syntaxLineRe = regexp.MustCompile(`line (\d+)`)
@@ -389,13 +418,13 @@ var syntaxLineRe = regexp.MustCompile(`line (\d+)`)
 // file's folder. An error is a verdict.Condition with ConfigRejected. Where the tool can find the
 // key at fault, the text names it; the text never quotes a value.
 func Load(path string, env func(name string) (string, bool)) (*Config, error) {
-	real, err := filepath.Abs(path)
+	realValue, err := filepath.Abs(path)
 	if err == nil {
-		real, err = filepath.EvalSymlinks(real)
+		realValue, err = filepath.EvalSymlinks(realValue)
 	}
 	var data []byte
 	if err == nil {
-		data, err = os.ReadFile(real)
+		data, err = os.ReadFile(realValue)
 	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -447,7 +476,7 @@ func Load(path string, env func(name string) (string, bool)) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Path, c.Dir = real, filepath.Dir(real)
+	c.Path, c.Dir = realValue, filepath.Dir(realValue)
 	c.SetupWords = firstWords(f.Setup)
 	absolutePaths(c)
 	if err := validate(c, x); err != nil {
@@ -503,12 +532,12 @@ func convert(f *fileConfig, x *index) (*Config, error) {
 		if (r.Username == "") != (r.Password == "") {
 			return nil, x.reject(fmt.Sprintf("registries[%d]", i), "username and password come together or not at all")
 		}
-		c.Registries = append(c.Registries, Registry{Host: r.Host, Username: r.Username, Password: r.Password, CA: r.CA, Mirror: r.Mirror})
+		c.Registries = append(c.Registries, Registry(r))
 	}
 	if f.Images != nil {
 		c.Images = make(map[string]Image, len(f.Images))
 		for name, im := range f.Images {
-			c.Images[name] = Image{Local: im.Local, Archive: im.Archive, As: im.As}
+			c.Images[name] = Image(im)
 		}
 	}
 
@@ -520,8 +549,10 @@ func convert(f *fileConfig, x *index) (*Config, error) {
 	}
 
 	if h := f.Probe.HTTP; h != nil {
-		out := &HTTP{URL: h.URL, Headers: h.Headers, Rate: defaultRate, Timeout: orDefault(h.Timeout, defaultHTTPTimeout),
-			ExpectMin: defaultExpectMin, ExpectMax: defaultExpectMax}
+		out := &HTTP{
+			URL: h.URL, Headers: h.Headers, Rate: defaultRate, Timeout: orDefault(h.Timeout, defaultHTTPTimeout),
+			ExpectMin: defaultExpectMin, ExpectMax: defaultExpectMax,
+		}
 		if h.Rate != nil {
 			if *h.Rate < 1 {
 				return nil, x.reject("probe.http.rate", "must be 1 or more")

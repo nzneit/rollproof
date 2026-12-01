@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -236,10 +237,5 @@ func TestNodeImageAsksTheEngineByItsName(t *testing.T) {
 
 // hasCall reports whether calls holds want, a whole line.
 func hasCall(calls []string, want string) bool {
-	for _, call := range calls {
-		if call == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(calls, want)
 }
