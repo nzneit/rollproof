@@ -147,14 +147,14 @@ pwd > "$FAKE_TOOL_DIR"
 exit 7
 `)
 
-// toolTar is a tar of one file, name, with mode and content; fakeTool is a /bin/sh script that
+// toolTar is a tar of one file, name, with mode 0755 and content; fakeTool is a /bin/sh script that
 // writes its arguments to FAKE_ARGS, its environment to FAKE_TOOL_ENV and its working folder to
 // FAKE_TOOL_DIR, and exits 7.
-func toolTar(t *testing.T, name string, mode int64, content []byte) []byte {
+func toolTar(t *testing.T, name string, content []byte) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tw.Write(content); err != nil {
@@ -260,11 +260,11 @@ var scriptStopLine = regexp.MustCompile(`^::stop-commands::[0-9a-f]{8}-[0-9a-f]{
 var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`)
 
 // startingRun is a run in which the script starts the fake tool: a fake docker whose export gives
-// toolTar("rollproof", 0o755, fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
+// toolTar("rollproof", fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
 func startingRun(t *testing.T) *scriptRun {
 	t.Helper()
 	r := newScriptRun(t)
-	r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+	r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", fakeTool)})
 	r.env["ROLLPROOF_ACTION_IMAGE"] = ref
 	return r
 }
@@ -554,7 +554,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			name: "a pull that fails",
 			change: func(t *testing.T, r *scriptRun) {
 				t.Helper()
-				r.engine("docker", engineBehaviour{banner: dockerBanner, pull: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, pull: 1, tar: toolTar(t, "rollproof", fakeTool)})
 			},
 			text: func(*scriptRun) string { return "rollproof: docker could not pull " + ref },
 		},
@@ -571,7 +571,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			name: "a create that fails",
 			change: func(t *testing.T, r *scriptRun) {
 				t.Helper()
-				r.engine("docker", engineBehaviour{banner: dockerBanner, create: 125, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, create: 125, tar: toolTar(t, "rollproof", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: docker could not create a container from " + ref },
 			creates: true,
@@ -580,7 +580,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			name: "an export that fails",
 			change: func(t *testing.T, r *scriptRun) {
 				t.Helper()
-				r.engine("docker", engineBehaviour{banner: dockerBanner, export: 1, tar: toolTar(t, "rollproof", 0o755, fakeTool)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, export: 1, tar: toolTar(t, "rollproof", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
 			logEnds: "docker rm fake-id", creates: true,
@@ -589,7 +589,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			name: "an image without the binary",
 			change: func(t *testing.T, r *scriptRun) {
 				t.Helper()
-				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "other", 0o755, fakeTool)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "other", fakeTool)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary /rollproof could not be taken out of " + ref },
 			logEnds: "docker rm fake-id", creates: true,
@@ -615,7 +615,7 @@ func TestTheScriptFailsWithExit2AndWritesNoOutput(t *testing.T) {
 			change: func(t *testing.T, r *scriptRun) {
 				t.Helper()
 				content := append([]byte("\x7fELF\x02\x01\x01"), make([]byte, 57)...)
-				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", 0o755, content)})
+				r.engine("docker", engineBehaviour{banner: dockerBanner, tar: toolTar(t, "rollproof", content)})
 			},
 			text:    func(*scriptRun) string { return "rollproof: the binary taken out of " + ref + " could not be started" },
 			creates: true,

@@ -19,10 +19,10 @@ func envOf(m map[string]string) func(string) (string, bool) {
 	}
 }
 
-// withInline adds one inline values map, written in flow style, to the candidate.
-func withInline(t *testing.T, text, inline string) string {
+// withInline adds one inline values map, written in flow style, to the candidate of base.
+func withInline(t *testing.T, inline string) string {
 	t.Helper()
-	return variant(t, text, candidateBlock, candidateBlock+"      values:\n        - "+inline+"\n")
+	return variant(t, base, candidateBlock, candidateBlock+"      values:\n        - "+inline+"\n")
 }
 
 // withImage adds the images entry orders, a local image, to text.
@@ -45,24 +45,24 @@ func TestSubstituteFills(t *testing.T) {
 			func(c *Config) any { return c.Deploy.Namespace }, "orders",
 		},
 		{
-			"text around a form", withInline(t, base, `{ note: "a-${env.A}-b" }`),
+			"text around a form", withInline(t, `{ note: "a-${env.A}-b" }`),
 			map[string]string{"A": "x"},
 			inline,
 			map[string]any{"note": "a-x-b"},
 		},
 		{
-			"$${ is a literal ${", withInline(t, base, `{ note: "$${env.X}" }`),
+			"$${ is a literal ${", withInline(t, `{ note: "$${env.X}" }`),
 			nil, inline,
 			map[string]any{"note": "${env.X}"},
 		},
 		{
-			"one pass", withInline(t, base, `{ note: "${env.A}" }`),
+			"one pass", withInline(t, `{ note: "${env.A}" }`),
 			map[string]string{"A": "${env.OTHER}"},
 			inline,
 			map[string]any{"note": "${env.OTHER}"},
 		},
 		{
-			"any depth, and no key", withInline(t, base, `{ "${env.K}": { list: ["${env.V}", 3] } }`),
+			"any depth, and no key", withInline(t, `{ "${env.K}": { list: ["${env.V}", 3] } }`),
 			map[string]string{"K": "key", "V": "value"},
 			inline,
 			map[string]any{"${env.K}": map[string]any{"list": []any{"value", 3}}},
@@ -91,7 +91,7 @@ func TestSubstituteFills(t *testing.T) {
 }
 
 func TestSubstituteRejects(t *testing.T) {
-	note := func(form string) string { return withInline(t, base, `{ note: "`+form+`" }`) }
+	note := func(form string) string { return withInline(t, `{ note: "`+form+`" }`) }
 	image := withImage(t, base)
 	registry := func(password string) string {
 		return variant(t, base, "deploy:\n", "registries:\n  - host: registry.example\n    username: ci\n    password: "+password+"\ndeploy:\n")
@@ -143,7 +143,7 @@ func TestValuesFilesAreNotRead(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
-	text := withImage(t, withInline(t, base, `{ image: { digest: "${images.orders.digest}", repository: "${images.orders.repository}",`+
+	text := withImage(t, withInline(t, `{ image: { digest: "${images.orders.digest}", repository: "${images.orders.repository}",`+
 		` ref: "${images.orders.ref}", tagged: "candidate@${images.orders.digest}" } }`))
 	text = variant(t, text, "deploy:\n", "setup:\n  - [kubectl, set, image, deploy/x, \"app=${images.orders.ref}\"]\ndeploy:\n")
 	text = variant(t, text, "      X-Planted: S3CRET-VALUE\n", "      X-Planted: S3CRET-VALUE\n      X-Image: ${images.orders.digest}\n")
@@ -202,7 +202,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolveKeepsALiteralBesideAForm(t *testing.T) {
-	c, err := loadWith(t, t.TempDir(), withImage(t, withInline(t, base, `{ both: "$${images.orders.digest} is ${images.orders.digest}" }`)), noEnv)
+	c, err := loadWith(t, t.TempDir(), withImage(t, withInline(t, `{ both: "$${images.orders.digest} is ${images.orders.digest}" }`)), noEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestSettings(t *testing.T) {
 }
 
 func TestResolveKeepsAnEscapedFormAlone(t *testing.T) {
-	text := withImage(t, withInline(t, base, `{ lone: "$${images.orders.digest}", fromEnv: "${env.A}" }`))
+	text := withImage(t, withInline(t, `{ lone: "$${images.orders.digest}", fromEnv: "${env.A}" }`))
 	c, err := loadWith(t, t.TempDir(), text, envOf(map[string]string{"A": "${images.orders.digest}"}))
 	if err != nil {
 		t.Fatal(err)
@@ -336,7 +336,7 @@ func TestSubstituteRejectsAliasesAndTheRest(t *testing.T) {
 			map[string]string{"X": "a$"},
 			"the variable X ends in $ before {",
 		},
-		{"an image name that is not a name", withImage(t, withInline(t, base, `{ note: "${images.S3CRET-VALUE.digest}" }`)), nil, "values[0].note"},
+		{"an image name that is not a name", withImage(t, withInline(t, `{ note: "${images.S3CRET-VALUE.digest}" }`)), nil, "values[0].note"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := loadWith(t, t.TempDir(), tc.text, envOf(tc.env))
@@ -454,7 +454,7 @@ func TestResolveFillsEveryPath(t *testing.T) {
 
 	t.Run("an environment value that holds $${ in keep mode", func(t *testing.T) {
 		const value = "$${images.orders.ref}"
-		text := withImage(t, withInline(t, base, `{ note: "${env.A} ${images.orders.ref}" }`))
+		text := withImage(t, withInline(t, `{ note: "${env.A} ${images.orders.ref}" }`))
 		c, err := loadWith(t, t.TempDir(), text, envOf(map[string]string{"A": value}))
 		if err != nil {
 			t.Fatal(err)

@@ -275,10 +275,10 @@ func readMarks(path string) ([]mark, error) {
 	return marks, nil
 }
 
-// findMark returns the mark of the window name, or nil when marks has none.
-func findMark(marks []mark, name string) *mark {
+// findDeploy returns the mark of the deploy window, or nil when marks has none.
+func findDeploy(marks []mark) *mark {
 	for i := range marks {
-		if marks[i].Name == name {
+		if marks[i].Name == "deploy" {
 			return &marks[i]
 		}
 	}
@@ -290,7 +290,7 @@ func findMark(marks []mark, name string) *mark {
 // sets *at to that moment and reports done.
 func restartAfterTheDeploysFirstFinish(delay time.Duration, at *time.Time) action {
 	return func(r running, marks []mark, now time.Time) (bool, error) {
-		deploy := findMark(marks, "deploy")
+		deploy := findDeploy(marks)
 		if deploy == nil || len(deploy.Finishes) == 0 || now.Before(deploy.Finishes[0].Add(delay)) {
 			return false, nil
 		}
@@ -304,8 +304,8 @@ func restartAfterTheDeploysFirstFinish(delay time.Duration, at *time.Time) actio
 
 // interruptDuringTheDeploy is the action of row 26: once the deploy window has begun, it sends the tool
 // SIGINT and reports done.
-func interruptDuringTheDeploy(r running, marks []mark, now time.Time) (bool, error) {
-	deploy := findMark(marks, "deploy")
+func interruptDuringTheDeploy(r running, marks []mark, now time.Time) (bool, error) { //nolint:unparam // the action type fixes its signature: fixtures_test.go makes it a fixture's action; it builds only under the e2e tag
+	deploy := findDeploy(marks)
 	if deploy == nil || deploy.Start == nil {
 		return false, nil
 	}
@@ -320,7 +320,7 @@ func interruptDuringTheDeploy(r running, marks []mark, now time.Time) (bool, err
 // ended receives the run's end; act puts it back for the caller. It reports whether the action
 // reported done, and the action's error. For a fixture with no action it returns (false, nil) at
 // once. runFixture calls it with an interval of 100 ms.
-func act(f fixture, r running, marksPath string, ended chan error, interval time.Duration) (bool, error) {
+func act(f fixture, r running, marksPath string, ended chan error, interval time.Duration) (bool, error) { //nolint:unparam // harness_test.go passes other values of r and interval; it builds only under the e2e or mirror tag
 	if f.act == nil {
 		return false, nil
 	}

@@ -16,10 +16,10 @@ import (
 	"github.com/nzneit/rollproof/internal/verdict"
 )
 
-// service is a Service with a cluster address; each change edits it.
-func service(namespace, name string, changes ...func(*corev1.Service)) *corev1.Service {
+// service is the Service orders of namespace, with a cluster address; each change edits it.
+func service(namespace string, changes ...func(*corev1.Service)) *corev1.Service {
 	s := &corev1.Service{
-		Namespace: namespace, Name: name,
+		Namespace: namespace, Name: "orders",
 		Spec: corev1.ServiceSpec{
 			Type: corev1.ServiceTypeClusterIP, ClusterIP: "10.96.0.20",
 			Ports: []corev1.ServicePort{{Port: 80}},
@@ -40,18 +40,18 @@ func TestCheckTarget(t *testing.T) {
 	const headlessText = "Service orders/orders is headless: a headless Service has no cluster address, and its name resolves to the addresses of pods, which change; " + waysOut
 	const unreadable = "the host cannot be read as a Service: it has an empty label, or it ends in .svc or in the cluster's domain and is not NAME.NAMESPACE.svc; " + waysOut
 	orders := &types.NamespacedName{Namespace: "orders", Name: "orders"}
-	withAddress := []runtime.Object{service("orders", "orders")}
-	headless := []runtime.Object{service("orders", "orders", func(s *corev1.Service) {
+	withAddress := []runtime.Object{service("orders")}
+	headless := []runtime.Object{service("orders", func(s *corev1.Service) {
 		s.Spec.ClusterIP = corev1.ClusterIPNone
 	})}
-	nodeLocal := []runtime.Object{service("orders", "orders", func(s *corev1.Service) {
+	nodeLocal := []runtime.Object{service("orders", func(s *corev1.Service) {
 		local := corev1.ServiceInternalTrafficPolicyLocal
 		s.Spec.InternalTrafficPolicy = &local
 	})}
-	affinity := []runtime.Object{service("orders", "orders", func(s *corev1.Service) {
+	affinity := []runtime.Object{service("orders", func(s *corev1.Service) {
 		s.Spec.SessionAffinity = corev1.ServiceAffinityClientIP
 	})}
-	externalName := []runtime.Object{service("orders", "orders", func(s *corev1.Service) {
+	externalName := []runtime.Object{service("orders", func(s *corev1.Service) {
 		s.Spec.Type = corev1.ServiceTypeExternalName
 		s.Spec.ExternalName = "orders.example.com"
 		s.Spec.ClusterIP = ""
@@ -72,7 +72,7 @@ func TestCheckTarget(t *testing.T) {
 		{name: "a path, a query and a port", objs: withAddress, url: "http://orders.orders.svc:8080/work?ms=20", service: orders},
 		{
 			name: "one label names a Service of the probe's namespace",
-			objs: []runtime.Object{service("rollproof-probe", "orders")}, url: "http://orders",
+			objs: []runtime.Object{service("rollproof-probe")}, url: "http://orders",
 			service: &types.NamespacedName{Namespace: "rollproof-probe", Name: "orders"},
 		},
 		{name: "one label that names nothing is probed as it is", objs: withAddress, url: "http://orders"},
@@ -201,8 +201,8 @@ func TestCheckTargetAPIError(t *testing.T) {
 // No text that CheckTarget returns holds a part of the URL that can carry a secret.
 func TestCheckTargetKeepsSecretsOut(t *testing.T) {
 	const secret = "S3CRET-VALUE"
-	headless := service("orders", "orders", func(s *corev1.Service) { s.Spec.ClusterIP = corev1.ClusterIPNone })
-	affinity := service("orders", "orders", func(s *corev1.Service) { s.Spec.SessionAffinity = corev1.ServiceAffinityClientIP })
+	headless := service("orders", func(s *corev1.Service) { s.Spec.ClusterIP = corev1.ClusterIPNone })
+	affinity := service("orders", func(s *corev1.Service) { s.Spec.SessionAffinity = corev1.ServiceAffinityClientIP })
 	for _, r := range []struct {
 		name string
 		objs []runtime.Object

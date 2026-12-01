@@ -653,7 +653,7 @@ func outDir(t *testing.T) string {
 // and which holds the line "results: " + out followed by the fence that closes
 // its block exactly once, not necessarily at its end: a warning after the console
 // is appended after that block (summaryFaults judges it). It returns the summary.
-func checkGitHubFiles(t *testing.T, out, word, value string) (summary string) {
+func checkGitHubFiles(t *testing.T, out, word, value string) (summary string) { //nolint:unparam // fixtures_test.go reads the result; it builds only under the e2e tag
 	t.Helper()
 	outputs, err := readGitHubOutputs(filepath.Join(out, "github-output"))
 	if err != nil {

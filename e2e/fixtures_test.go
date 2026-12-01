@@ -291,7 +291,7 @@ func TestSecondRolloutAfterTheFirstFinished(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m := findMark(marks, "deploy")
+		m := findDeploy(marks)
 		if m == nil {
 			t.Fatalf("evidence/windows.json has no deploy mark: %+v", marks)
 		}
@@ -398,7 +398,7 @@ func TestHooksLongerThanTheSettleTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m := findMark(marks, "deploy")
+		m := findDeploy(marks)
 		if m == nil {
 			t.Fatalf("evidence/windows.json has no deploy mark: %+v", marks)
 		}

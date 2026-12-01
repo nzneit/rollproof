@@ -172,8 +172,9 @@ func missedText(s float64) string {
 	return fmt.Sprintf("the watch of the cluster missed changes %.1f s after the transition began", s)
 }
 
-func hasCondition(cs []verdict.Condition, code verdict.Code, text string) bool {
-	return slices.ContainsFunc(cs, func(c verdict.Condition) bool { return c.Code == code && c.Text == text })
+// hasInternalError reports whether cs holds a condition internal-error with text.
+func hasInternalError(cs []verdict.Condition, text string) bool {
+	return slices.ContainsFunc(cs, func(c verdict.Condition) bool { return c.Code == verdict.InternalError && c.Text == text })
 }
 
 // The review's case (T27-2): a rollout replaced both pods and finished at
@@ -227,7 +228,7 @@ func TestAWatchBreakInTheSettleTime(t *testing.T) {
 		t.Errorf("ended %v, Missed %v; want ended at +16 s with Missed at +15 s", tr.Ended, tr.Missed)
 	}
 	if v, code := decided(tr); v != verdict.NotVerified || code != verdict.InternalError ||
-		!hasCondition(tr.Conditions(true), verdict.InternalError, missedText(15)) {
+		!hasInternalError(tr.Conditions(true), missedText(15)) {
 		t.Errorf("verdict %s decided by %q from %v; want not verified, decided by the missed changes", v, code, tr.Conditions(true))
 	}
 }
@@ -303,7 +304,7 @@ func TestARenewalInsideAWindowMakesItNotVerified(t *testing.T) {
 	}
 	close(exited)
 	tr := drive(t, clock, res)
-	if !tr.Missed.Equal(at(2)) || !hasCondition(tr.Conditions(true), verdict.InternalError, missedText(2)) {
+	if !tr.Missed.Equal(at(2)) || !hasInternalError(tr.Conditions(true), missedText(2)) {
 		t.Errorf("Missed %v, conditions %v; want Missed at +2 s and its condition", tr.Missed, tr.Conditions(true))
 	}
 }
@@ -337,7 +338,7 @@ func TestAWindowThatEndsWhileAWatchIsDown(t *testing.T) {
 	clock.Advance(20 * time.Second) // +25 s: the window's end at +15 s has come
 	tr := receive(t, res)
 	if !tr.Ended.Equal(at(15)) || !tr.Missed.Equal(at(5)) ||
-		!hasCondition(tr.Conditions(true), verdict.InternalError, missedText(5)) {
+		!hasInternalError(tr.Conditions(true), missedText(5)) {
 		t.Errorf("ended %v, Missed %v, conditions %v; want ended at +15 s, Missed at +5 s, and its condition",
 			tr.Ended, tr.Missed, tr.Conditions(true))
 	}
@@ -511,7 +512,7 @@ func TestAGapAcrossTheStartThroughTheWatcher(t *testing.T) {
 			waitFor(t, podWatches, 2, "watches of pods")
 			close(exited)
 			tr := drive(t, clock, res)
-			if !tr.Missed.Equal(at(1)) || !hasCondition(tr.Conditions(true), verdict.InternalError, missedText(0)) {
+			if !tr.Missed.Equal(at(1)) || !hasInternalError(tr.Conditions(true), missedText(0)) {
 				t.Errorf("Missed %v, conditions %v; want Missed at the start, +1 s, and its condition",
 					tr.Missed, tr.Conditions(true))
 			}

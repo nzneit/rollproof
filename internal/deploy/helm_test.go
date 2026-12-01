@@ -63,7 +63,7 @@ func candidateOnly() config.Helm {
 // shows both charts, and gives revision 1 as the install's status.
 func scripted() *fakeRunner {
 	f := newFake()
-	f.effects["pull-previous"] = writeArchive("orders", "1.4.2")
+	f.effects["pull-previous"] = writeArchive("1.4.2")
 	f.results["show-previous"] = Result{Ending: Succeeded, Stdout: "apiVersion: v2\nname: orders\nversion: 1.4.2\n"}
 	f.results["show-candidate"] = Result{Ending: Succeeded, Stdout: "apiVersion: v2\nname: orders\nversion: 1.5.0\ndescription: the candidate\n"}
 	f.results["status-install"] = Result{Ending: Succeeded, Stdout: `{"name":"orders","namespace":"orders","version":1,"info":{"status":"deployed"}}`}
@@ -140,7 +140,7 @@ func TestHelmBothChartsRemote(t *testing.T) {
 	h := helmConfig()
 	h.Candidate = &config.Release{Chart: "oci://registry.example/charts/orders", Version: "1.5.0"}
 	f := scripted()
-	f.effects["pull-candidate"] = writeArchive("orders", "1.5.0")
+	f.effects["pull-candidate"] = writeArchive("1.5.0")
 	drv, runDir := newDriver(t, h, f)
 	if err := drv.Fetch(context.Background()); err != nil {
 		t.Fatal(err)
@@ -353,7 +353,7 @@ func TestHelmWithNoPreviousRemoteCandidate(t *testing.T) {
 	h := candidateOnly()
 	h.Candidate = &config.Release{Chart: "oci://registry.example/charts/orders", Version: "1.5.0"}
 	f := scripted()
-	f.effects["pull-candidate"] = writeArchive("orders", "1.5.0")
+	f.effects["pull-candidate"] = writeArchive("1.5.0")
 	drv, runDir := newDriver(t, h, f)
 	if err := drv.Fetch(t.Context()); err != nil {
 		t.Fatal(err)
@@ -623,7 +623,7 @@ func TestHelmSecondFetch(t *testing.T) {
 	if err := drv.Fetch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	f.effects["pull-previous"] = writeArchive("orders", "1.4.3")
+	f.effects["pull-previous"] = writeArchive("1.4.3")
 	if err := drv.Fetch(context.Background()); err != nil {
 		t.Fatalf("second Fetch: %v", err)
 	}

@@ -173,11 +173,11 @@ func runningStatus() corev1.PodStatus {
 	}}
 }
 
-// terminatedStatus is the status of a probe pod whose container has ended.
-func terminatedStatus(code int32, reason string, finished time.Time) corev1.PodStatus {
+// terminatedStatus is the status of a probe pod whose container has ended with the reason Error.
+func terminatedStatus(code int32, finished time.Time) corev1.PodStatus {
 	return corev1.PodStatus{Phase: corev1.PodFailed, ContainerStatuses: []corev1.ContainerStatus{
 		{Name: "probe", State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
-			ExitCode: code, Reason: reason, FinishedAt: metav1.NewTime(finished),
+			ExitCode: code, Reason: "Error", FinishedAt: metav1.NewTime(finished),
 		}}},
 	}}
 }
@@ -479,7 +479,7 @@ func TestClockCheck(t *testing.T) {
 }
 
 func TestStartWhenTheProbeExitsFirst(t *testing.T) {
-	s := newProbe(t, &fakeLog{}, terminatedStatus(2, "Error", logAt(300)), 100*time.Millisecond, 10*time.Second)
+	s := newProbe(t, &fakeLog{}, terminatedStatus(2, logAt(300)), 100*time.Millisecond, 10*time.Second)
 	began := time.Now()
 	_, err := s.pod.Start(context.Background())
 	got := condition(err)
@@ -604,7 +604,7 @@ func TestProbeExitsAfterStart(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.pod.Stop(context.Background())
-			s.setStatus(t, terminatedStatus(1, "Error", c.finished))
+			s.setStatus(t, terminatedStatus(1, c.finished))
 			timeout := time.After(2 * time.Second)
 			for {
 				select {
@@ -780,7 +780,7 @@ func TestStopReportsAnExitOnce(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			s.setStatus(t, terminatedStatus(1, "Error", logAt(5000)))
+			s.setStatus(t, terminatedStatus(1, logAt(5000)))
 			var events []Event
 			if c.watcherSaw {
 				events = untilFault(t, s.pod.Events())
@@ -820,7 +820,7 @@ func TestStartWhenThePodIsGone(t *testing.T) {
 func TestExitAroundTheFirstObservation(t *testing.T) {
 	byStart, inEvents := 0, 0
 	for i := range 20 {
-		s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), terminatedStatus(1, "Error", logAt(500)), 100*time.Millisecond, 5*time.Second)
+		s := newProbe(t, newFakeLog(logLine(logAt(400), `{"ok":true}`)), terminatedStatus(1, logAt(500)), 100*time.Millisecond, 5*time.Second)
 		s.clock.Set(logAt(700))
 		_, err := s.pod.Start(context.Background())
 		if err != nil {
@@ -861,7 +861,7 @@ func TestStopWhenNobodyReadsEvents(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	s.setStatus(t, terminatedStatus(1, "Error", logAt(5000)))
+	s.setStatus(t, terminatedStatus(1, logAt(5000)))
 	time.Sleep(100 * time.Millisecond) // the watcher reads the pod and waits on its send
 	done := make(chan Facts)
 	go func() {
@@ -1001,7 +1001,7 @@ func TestAFailedStartStopsTheProbe(t *testing.T) {
 	}{
 		{"no observation in time", newFakeLog(logLine(logAt(100), "starting")), runningStatus(), logAt(700), background, false, verdict.ProbeNotStarted, 1},
 		{"the clock check fails", newFakeLog(logLine(logAt(400), `{"ok":true}`)), runningStatus(), logAt(2900), background, false, verdict.RunnerUnsupported, 1},
-		{"the probe exits first", &fakeLog{}, terminatedStatus(2, "Error", logAt(300)), logAt(700), background, false, verdict.ProbeExited, 1},
+		{"the probe exits first", &fakeLog{}, terminatedStatus(2, logAt(300)), logAt(700), background, false, verdict.ProbeExited, 1},
 		{"the delete fails", newFakeLog(logLine(logAt(100), "starting")), runningStatus(), logAt(700), background, true, verdict.ProbeNotStarted, 1},
 		{"the context ends", &fakeLog{}, runningStatus(), logAt(700), soon, false, "", 0},
 	} {

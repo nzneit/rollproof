@@ -62,22 +62,22 @@ func (e *evidenceFiles) names() []string {
 	return slices.Sorted(maps.Keys(e.files))
 }
 
-// state gives the text of the file name, whether it was opened, and whether it is closed.
-func (e *evidenceFiles) state(name string) (text string, opened, closed bool) {
+// state gives the text of the file name and whether it is closed.
+func (e *evidenceFiles) state(name string) (text string, closed bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	f, ok := e.files[name]
 	if !ok {
-		return "", false, false
+		return "", false
 	}
-	return f.buf.String(), true, f.closed
+	return f.buf.String(), f.closed
 }
 
 // text waits up to 5 s of real time until the file name exists and is closed, and returns its text.
 func (e *evidenceFiles) text(t *testing.T, name string) string {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		if s, _, closed := e.state(name); closed {
+		if s, closed := e.state(name); closed {
 			return s
 		}
 		if time.Now().After(deadline) {
@@ -90,11 +90,11 @@ func (e *evidenceFiles) text(t *testing.T, name string) string {
 func (e *evidenceFiles) holds(t *testing.T, name, want string) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		if s, _, _ := e.state(name); s == want {
+		if s, _ := e.state(name); s == want {
 			return
 		}
 		if time.Now().After(deadline) {
-			s, _, _ := e.state(name)
+			s, _ := e.state(name)
 			t.Fatalf("%s holds %q after 5 s, want %q", name, s, want)
 		}
 	}

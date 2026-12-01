@@ -26,7 +26,7 @@ type options struct {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stderr))
 }
 
 // run is the command: it reads args, the command line without the program's
@@ -36,7 +36,7 @@ func main() {
 // a flag written after it would not be read. Otherwise it runs check and gives
 // 0 when check gives no fault, and 1 when it gives any, each fault a line on
 // stderr. It writes nothing to stdout.
-func run(args []string, stdout, stderr io.Writer) int {
+func run(args []string, stderr io.Writer) int {
 	var o options
 	f := flag.NewFlagSet("actioncheck", flag.ContinueOnError)
 	f.SetOutput(stderr)

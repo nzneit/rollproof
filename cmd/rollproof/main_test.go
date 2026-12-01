@@ -861,7 +861,7 @@ func skipIfSIGINTIgnored(t *testing.T) {
 // TestHelperProcess is the child that the signal tests start. Without
 // ROLLPROOF_HELPER it does nothing. With it, it runs `rollproof run` with the
 // fake run that the variable names, and ends the process as main does.
-func TestHelperProcess(t *testing.T) {
+func TestHelperProcess(t *testing.T) { //nolint:unparam // the test binary runs it as a test, which fixes its signature
 	fake := os.Getenv("ROLLPROOF_HELPER")
 	if fake == "" {
 		return

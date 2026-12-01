@@ -201,7 +201,7 @@ func TestCheckWordsOfEachVerdict(t *testing.T) {
 
 func TestTheCommandsExitCodes(t *testing.T) {
 	// The exit codes that the workflow's steps read: 0 when every check holds, 1 for a fault, and 2
-	// for a call it cannot read, with nothing on stdout in every case.
+	// for a call it cannot read.
 	o := wholeRun(t)
 	args := func(verdict string, more ...string) []string {
 		return append([]string{
@@ -222,12 +222,9 @@ func TestTheCommandsExitCodes(t *testing.T) {
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			if code := run(row.args, &stdout, &stderr); code != row.code {
+			var stderr bytes.Buffer
+			if code := run(row.args, &stderr); code != row.code {
 				t.Errorf("exit code %d, want %d; stderr %q", code, row.code, stderr.String())
-			}
-			if stdout.Len() != 0 {
-				t.Errorf("stdout %q, want empty", stdout.String())
 			}
 			if row.stderr != nil && stderr.String() != *row.stderr {
 				t.Errorf("stderr %q, want %q", stderr.String(), *row.stderr)
