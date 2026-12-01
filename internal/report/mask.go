@@ -12,7 +12,7 @@ import (
 // of a map that mask to one string make one entry, their counts added. r is not
 // changed. The console prints the copy; Final writes it.
 func Mask(r Run, m *mask.Masker) Run {
-	return masked(reflect.ValueOf(r), m).Interface().(Run)
+	return masked(reflect.ValueOf(r), m).Interface().(Run) //nolint:forcetypeassert // masked returns a value of v's own type for a struct of this package
 }
 
 // pkgPath is this package's path: only the structs it declares hold free text;

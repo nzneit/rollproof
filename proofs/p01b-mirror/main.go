@@ -247,7 +247,12 @@ func prove(ctx context.Context, c *checks, bins, certs string) {
 		return
 	}
 	info("in %s: ca.pem, server.pem and server-key.pem, for mirror.corp.example, cache.corp.example and 127.0.0.1, valid for one day", certs)
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dt, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		c.fail("http.DefaultTransport is a %T, want an *http.Transport", http.DefaultTransport)
+		return
+	}
+	tr := dt.Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
 	client := &http.Client{Transport: tr, Timeout: 5 * time.Second}
 
@@ -492,9 +497,13 @@ func freePort(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	addr := ln.Addr()
 	ln.Close()
-	return port, nil
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	return strconv.Itoa(tcp.Port), nil
 }
 
 // tlsArgs are the engine's run arguments that both TLS registries share.

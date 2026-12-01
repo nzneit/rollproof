@@ -392,9 +392,9 @@ type handler struct {
 	kind string
 }
 
-func (h handler) OnAdd(obj any, _ bool) { h.w.set(h.kind, nil, obj.(runtime.Object)) }
+func (h handler) OnAdd(obj any, _ bool) { h.w.set(h.kind, nil, obj.(runtime.Object)) } //nolint:forcetypeassert // Start's informers hold only the typed objects that connections() lists, each a runtime.Object
 
-func (h handler) OnUpdate(old, obj any) { h.w.set(h.kind, old.(runtime.Object), obj.(runtime.Object)) }
+func (h handler) OnUpdate(old, obj any) { h.w.set(h.kind, old.(runtime.Object), obj.(runtime.Object)) } //nolint:forcetypeassert // Start's informers hold only the typed objects that connections() lists, each a runtime.Object
 
 func (h handler) OnDelete(obj any) { h.w.gone(h.kind, obj) }
 
@@ -407,11 +407,11 @@ func (h handler) OnDelete(obj any) { h.w.gone(h.kind, obj) }
 // old's is a new object under the old name: the informer missed a deletion and a creation between
 // the two, so old is told gone first.
 func (w *Watcher) set(kind string, old, obj runtime.Object) {
-	key := objectKey{kind, cache.MetaObjectToName(obj.(metav1.Object)).String()}
+	key := objectKey{kind, cache.MetaObjectToName(obj.(metav1.Object)).String()} //nolint:forcetypeassert // every type that connections() lists is a metav1.Object
 	w.mu.Lock()
 	now := w.o.Now()
 	if old != nil {
-		was, is := old.(metav1.Object), obj.(metav1.Object)
+		was, is := old.(metav1.Object), obj.(metav1.Object) //nolint:forcetypeassert // every type that connections() lists is a metav1.Object
 		if v := was.GetResourceVersion(); v != "" && v == is.GetResourceVersion() {
 			w.tr.Missed(now)
 		}
@@ -440,7 +440,7 @@ func (w *Watcher) gone(kind string, obj any) {
 	if tombstone {
 		key, obj = d.Key, d.Obj
 	} else {
-		key = cache.MetaObjectToName(obj.(metav1.Object)).String()
+		key = cache.MetaObjectToName(obj.(metav1.Object)).String() //nolint:forcetypeassert // every type that connections() lists is a metav1.Object
 	}
 	k := objectKey{kind, key}
 	w.mu.Lock()

@@ -864,7 +864,11 @@ func TestMissedChanges(t *testing.T) {
 func TestAListAgainIsMissed(t *testing.T) {
 	objs := base()
 	for i, o := range objs {
-		o.(metav1.Object).SetResourceVersion(fmt.Sprint(10 + i))
+		m, ok := o.(metav1.Object)
+		if !ok {
+			t.Fatalf("an object of base() is a %T, want a metav1.Object", o)
+		}
+		m.SetResourceVersion(fmt.Sprint(10 + i))
 	}
 	client := fake.NewClientset(objs...)
 	expiring := k8swatch.NewRaceFreeFake()
@@ -1046,7 +1050,11 @@ func TestOnlyTheNamespaceIsWatched(t *testing.T) {
 		pod("coredns-a-1", "c1", "ReplicaSet", "coredns-a", true, false),
 	}
 	for _, o := range others {
-		o.(metav1.Object).SetNamespace("kube-system")
+		m, ok := o.(metav1.Object)
+		if !ok {
+			t.Fatalf("an object of others is a %T, want a metav1.Object", o)
+		}
+		m.SetNamespace("kube-system")
 	}
 	t.Run("a transition lists deployment/orders alone", func(t *testing.T) {
 		w, _, clock := startWatcher(t, nil, append(base(), others...)...)

@@ -3,6 +3,7 @@ package watch
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +110,11 @@ func TestRestartStopsAtTheFirstRefusal(t *testing.T) {
 	clock := &fakeClock{now: t0}
 	wc := newWatcherClient(restartObjects()...)
 	wc.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		if a.(k8stesting.PatchAction).GetName() != "orders" {
+		p, ok := a.(k8stesting.PatchAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.PatchAction", a)
+		}
+		if p.GetName() != "orders" {
 			return false, nil, nil
 		}
 		clock.Advance(2 * time.Second)
@@ -169,7 +174,11 @@ func TestRestartWhenCtxEndsDuringAPatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	wc := newWatcherClient(restartObjects()...)
 	wc.PrependReactor("patch", "deployments", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		if a.(k8stesting.PatchAction).GetName() != "api" {
+		p, ok := a.(k8stesting.PatchAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.PatchAction", a)
+		}
+		if p.GetName() != "api" {
 			return false, nil, nil
 		}
 		cancel()

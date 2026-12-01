@@ -40,8 +40,13 @@ func startRegistry(ctx context.Context, e Engine, name, image string, limit time
 	if err != nil {
 		return "", "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	addr := ln.Addr()
 	ln.Close()
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	port := strconv.Itoa(tcp.Port)
 
 	container, network := name+"-registry", e.network()
 	if _, err := e.run(ctx, "run", "-d", "--name", container, "--network", network, "-p", "127.0.0.1:"+port+":5000", image); err != nil {

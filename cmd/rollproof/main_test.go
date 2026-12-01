@@ -1007,7 +1007,11 @@ func (c *helperChild) wait(t *testing.T, within time.Duration) syscall.WaitStatu
 	if strings.Contains(c.stderr.String(), "DATA RACE") {
 		t.Errorf("the race detector found a race in the child%s", c.output())
 	}
-	return c.cmd.ProcessState.Sys().(syscall.WaitStatus)
+	ws, ok := c.cmd.ProcessState.Sys().(syscall.WaitStatus)
+	if !ok {
+		t.Fatalf("the child's ProcessState.Sys() is a %T, want a syscall.WaitStatus", c.cmd.ProcessState.Sys())
+	}
+	return ws
 }
 
 // ending says how a child ended, for a failure's message.

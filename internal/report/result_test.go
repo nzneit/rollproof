@@ -355,8 +355,19 @@ func TestNoNulls(t *testing.T) {
 		if err := json.Unmarshal(b, &v); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range v.(map[string]any)["probes"].([]any) {
-			p := p.(map[string]any)
+		top, ok := v.(map[string]any)
+		if !ok {
+			t.Fatalf("the record is a %T, want an object, in\n%s", v, b)
+		}
+		probes, ok := top["probes"].([]any)
+		if !ok {
+			t.Fatalf("probes is a %T, want a list, in\n%s", top["probes"], b)
+		}
+		for _, e := range probes {
+			p, ok := e.(map[string]any)
+			if !ok {
+				t.Fatalf("a probe is a %T, want an object, in\n%s", e, b)
+			}
 			if p["kind"] != "custom" {
 				continue
 			}
@@ -902,7 +913,11 @@ func TestWindowKeysAreTheRecordTags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, k.(string))
+		key, ok := k.(string)
+		if !ok {
+			t.Fatalf("a key is a %T, want a string", k)
+		}
+		got = append(got, key)
 		var skip json.RawMessage
 		if err := dec.Decode(&skip); err != nil {
 			t.Fatal(err)

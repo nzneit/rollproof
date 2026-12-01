@@ -73,7 +73,11 @@ func runContext() (ctx context.Context, release func()) {
 				return
 			}
 		}
-		keptSignal.Store(first.(syscall.Signal))
+		// endProcess reads a kept value that is not a syscall.Signal as no
+		// signal, so a signal of another type is not kept.
+		if sig, ok := first.(syscall.Signal); ok {
+			keptSignal.Store(sig)
+		}
 		// Stop returns once no signal is on its way to ch. From then on SIGINT
 		// and SIGTERM take their default action (a SIGINT that was ignored as
 		// the process started is ignored again: see raise), and one that came
@@ -81,7 +85,11 @@ func runContext() (ctx context.Context, release func()) {
 		signal.Stop(ch)
 		select {
 		case second := <-ch:
-			raise(second.(syscall.Signal))
+			// One of another type cannot be raised; the run is cancelled as
+			// when no second signal came.
+			if sig, ok := second.(syscall.Signal); ok {
+				raise(sig)
+			}
 		default:
 		}
 		cancel()

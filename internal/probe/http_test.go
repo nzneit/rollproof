@@ -144,7 +144,14 @@ func TestRunHTTPNewConnectionForEachRequest(t *testing.T) {
 
 func TestRunHTTPFailureClasses(t *testing.T) {
 	hijacked := func(w http.ResponseWriter) net.Conn {
-		conn, _, _ := w.(http.Hijacker).Hijack()
+		h, ok := w.(http.Hijacker)
+		if !ok {
+			// A handler runs on the server's goroutine, where t.Fatalf may not be
+			// called: the test fails, and the handler is ended as net/http allows.
+			t.Errorf("the response writer is a %T, want an http.Hijacker", w)
+			panic(http.ErrAbortHandler)
+		}
+		conn, _, _ := h.Hijack()
 		return conn
 	}
 	var redirected atomic.Int64
@@ -166,7 +173,11 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		{"connection refused", "refused", nil},
 		{"connection reset", "reset", func(w http.ResponseWriter, _ *http.Request) {
 			conn := hijacked(w)
-			conn.(*net.TCPConn).SetLinger(0)
+			if tcp, ok := conn.(*net.TCPConn); ok {
+				tcp.SetLinger(0)
+			} else {
+				t.Errorf("the hijacked connection is a %T, want a *net.TCPConn", conn)
+			}
 			conn.Close()
 		}},
 		{"a body cut short after the headers", "eof", func(w http.ResponseWriter, _ *http.Request) {
@@ -179,7 +190,12 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		}},
 		{"headers, then a body that stalls past the timeout", "timeout", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
-			w.(http.Flusher).Flush()
+			f, ok := w.(http.Flusher)
+			if !ok {
+				t.Errorf("the response writer is a %T, want an http.Flusher", w)
+				return
+			}
+			f.Flush()
 			<-r.Context().Done()
 		}},
 		{"an answer that is not HTTP", "other", func(w http.ResponseWriter, _ *http.Request) {

@@ -59,7 +59,14 @@ func serveLogs(client *fake.Clientset, fail error) {
 		if fail != nil {
 			return true, nil, fail
 		}
-		o := a.(k8stesting.GenericAction).GetValue().(*corev1.PodLogOptions)
+		g, ok := a.(k8stesting.GenericAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.GenericAction", a)
+		}
+		o, ok := g.GetValue().(*corev1.PodLogOptions)
+		if !ok {
+			return true, nil, fmt.Errorf("the action's value is a %T, want a *corev1.PodLogOptions", g.GetValue())
+		}
 		text := "log of " + o.Container + "\n"
 		if o.Previous {
 			text = "previous run of " + o.Container + "\n"

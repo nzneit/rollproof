@@ -404,7 +404,14 @@ func TestCustomProbeHasNoTargetCheck(t *testing.T) {
 	if err := json.Unmarshal(b, &file); err != nil {
 		t.Fatal(err)
 	}
-	p := file["probes"].([]any)[0].(map[string]any)
+	probes, ok := file["probes"].([]any)
+	if !ok {
+		t.Fatalf("probes is a %T, want a list", file["probes"])
+	}
+	p, ok := probes[0].(map[string]any)
+	if !ok {
+		t.Fatalf("probes[0] is a %T, want an object", probes[0])
+	}
 	want := map[string]any{
 		"kind": "custom", "target": image, "env_names": []any{"TOKEN"},
 		"command_count": 3.0, "args_count": 0.0, "certificate_checked": nil,
@@ -417,8 +424,23 @@ func TestCustomProbeHasNoTargetCheck(t *testing.T) {
 	if _, ok := p["certificate_checked"]; !ok {
 		t.Error("probes[0] has no certificate_checked")
 	}
-	tr := file["transitions"].([]any)[0].(map[string]any)
-	probed := tr["workloads"].([]any)[0].(map[string]any)["probed"]
+	transitions, ok := file["transitions"].([]any)
+	if !ok {
+		t.Fatalf("transitions is a %T, want a list", file["transitions"])
+	}
+	tr, ok := transitions[0].(map[string]any)
+	if !ok {
+		t.Fatalf("transitions[0] is a %T, want an object", transitions[0])
+	}
+	workloads, ok := tr["workloads"].([]any)
+	if !ok {
+		t.Fatalf("transitions[0].workloads is a %T, want a list", tr["workloads"])
+	}
+	workload, ok := workloads[0].(map[string]any)
+	if !ok {
+		t.Fatalf("transitions[0].workloads[0] is a %T, want an object", workloads[0])
+	}
+	probed := workload["probed"]
 	if probed != "not known" {
 		t.Errorf("transitions[0].workloads[0].probed is %v, want not known", probed)
 	}

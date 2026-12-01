@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -199,7 +200,15 @@ func newProbe(t *testing.T, l *fakeLog, status corev1.PodStatus, drain, startTim
 	t.Cleanup(func() { stopMargin = oldMargin })
 	client := fake.NewClientset(objects...)
 	client.PrependReactor("create", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		a.(k8stesting.CreateAction).GetObject().(*corev1.Pod).Status = status
+		c, ok := a.(k8stesting.CreateAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.CreateAction", a)
+		}
+		p, ok := c.GetObject().(*corev1.Pod)
+		if !ok {
+			return true, nil, fmt.Errorf("the created object is a %T, want a *corev1.Pod", c.GetObject())
+		}
+		p.Status = status
 		return false, nil, nil
 	})
 	s := probeSetup{client: client, clock: &fakeClock{t: logAt(0)}, raw: &bytes.Buffer{}}
@@ -1127,7 +1136,14 @@ func TestStartNamesAMissingSecret(t *testing.T) {
 // injector would add them.
 func withSidecars(s probeSetup) {
 	s.client.PrependReactor("create", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		p := a.(k8stesting.CreateAction).GetObject().(*corev1.Pod)
+		c, ok := a.(k8stesting.CreateAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.CreateAction", a)
+		}
+		p, ok := c.GetObject().(*corev1.Pod)
+		if !ok {
+			return true, nil, fmt.Errorf("the created object is a %T, want a *corev1.Pod", c.GetObject())
+		}
 		p.Spec.InitContainers = append(p.Spec.InitContainers, corev1.Container{Name: "istio-init"})
 		p.Spec.Containers = append(p.Spec.Containers, corev1.Container{Name: "istio-proxy"})
 		return false, nil, nil
@@ -1648,7 +1664,11 @@ func TestStopWhileThePodsStatusLags(t *testing.T) {
 // makes, with a grace period of 0, deletes as the fake client does.
 func (s probeSetup) holdStopDeletes(held func()) {
 	s.client.PrependReactor("delete", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		g := a.(k8stesting.DeleteAction).GetDeleteOptions().GracePeriodSeconds
+		d, ok := a.(k8stesting.DeleteAction)
+		if !ok {
+			return true, nil, fmt.Errorf("the action is a %T, want a k8stesting.DeleteAction", a)
+		}
+		g := d.GetDeleteOptions().GracePeriodSeconds
 		if g == nil || *g == 0 {
 			return false, nil, nil
 		}

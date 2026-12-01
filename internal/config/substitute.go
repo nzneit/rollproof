@@ -206,7 +206,7 @@ func (c *Config) transform(tr func(string) string) {
 			for i := range r.Values {
 				r.Values[i].File = tr(r.Values[i].File)
 				if r.Values[i].Inline != nil {
-					r.Values[i].Inline = deep(r.Values[i].Inline, tr).(map[string]any)
+					r.Values[i].Inline = deepMap(r.Values[i].Inline, tr)
 				}
 			}
 		}
@@ -230,7 +230,7 @@ func (c *Config) transform(tr func(string) string) {
 			e := &cu.Env[i]
 			e.Name, e.Value = tr(e.Name), tr(e.Value)
 			if e.ValueFrom != nil {
-				e.ValueFrom = deep(e.ValueFrom, tr).(map[string]any)
+				e.ValueFrom = deepMap(e.ValueFrom, tr)
 			}
 		}
 	}
@@ -242,11 +242,7 @@ func deep(v any, tr func(string) string) any {
 	case string:
 		return tr(t)
 	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, e := range t {
-			out[k] = deep(e, tr)
-		}
-		return out
+		return deepMap(t, tr)
 	case map[any]any:
 		out := make(map[any]any, len(t))
 		for k, e := range t {
@@ -261,6 +257,15 @@ func deep(v any, tr func(string) string) any {
 		return out
 	}
 	return v
+}
+
+// deepMap returns m with tr applied to every string in it, at any depth, as deep does.
+func deepMap(m map[string]any, tr func(string) string) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, e := range m {
+		out[k] = deep(e, tr)
+	}
+	return out
 }
 
 // Setting is one setting as text for the report: its key as the file spells it, its value, and

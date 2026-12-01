@@ -512,7 +512,12 @@ func prove(ctx context.Context, c *checks, work string) {
 		c.fail("l.Container(ctx, \"rproxy\", …): %v", err)
 		return
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dt, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		c.fail("http.DefaultTransport is a %T, want an *http.Transport", http.DefaultTransport)
+		return
+	}
+	tr := dt.Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
 	tlsClient := &http.Client{Transport: tr, Timeout: 5 * time.Second}
 	for _, w := range []struct {
@@ -872,9 +877,13 @@ func freePort(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	addr := ln.Addr()
 	ln.Close()
-	return port, nil
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	return strconv.Itoa(tcp.Port), nil
 }
 
 // copyImage reads the image src, a digest reference in stage, and writes it

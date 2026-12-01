@@ -167,7 +167,11 @@ func TestDigests(t *testing.T) {
 		return p
 	}
 	before := base()
-	withImages(before[2].(*corev1.Pod), "rollproof.test/orders@sha256:old")
+	p, ok := before[2].(*corev1.Pod)
+	if !ok {
+		t.Fatalf("base()[2] is a %T, want a *corev1.Pod", before[2])
+	}
+	withImages(p, "rollproof.test/orders@sha256:old")
 	events := []ev{
 		set(0.2, inc),
 		exited(0.5),
@@ -495,7 +499,10 @@ func TestInstallState(t *testing.T) {
 	const running = -1.0 // the install command has not exited
 	installed := base()
 	for _, obj := range installed[2:] {
-		p := obj.(*corev1.Pod)
+		p, ok := obj.(*corev1.Pod)
+		if !ok {
+			t.Fatalf("an object of base()[2:] is a %T, want a *corev1.Pod", obj)
+		}
 		p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app", ImageID: "rollproof.test/orders@sha256:old"}}
 	}
 	for _, r := range []struct {
@@ -585,7 +592,10 @@ func TestInstallState(t *testing.T) {
 func TestInstallStateKeepsTheReadyMoment(t *testing.T) {
 	installed := base()
 	for _, obj := range installed[2:] {
-		p := obj.(*corev1.Pod)
+		p, ok := obj.(*corev1.Pod)
+		if !ok {
+			t.Fatalf("an object of base()[2:] is a %T, want a *corev1.Pod", obj)
+		}
 		p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app", ImageID: "rollproof.test/orders@sha256:old"}}
 	}
 	tr := NewTracker(options())

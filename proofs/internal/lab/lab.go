@@ -393,8 +393,13 @@ func (l *Lab) Registry(ctx context.Context, name string, env ...string) (Registr
 	if err != nil {
 		return Registry{}, fmt.Errorf("lab: %w", err)
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	addr := ln.Addr()
 	ln.Close()
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return Registry{}, fmt.Errorf("lab: the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	port := strconv.Itoa(tcp.Port)
 
 	// The image declares VOLUME /var/lib/registry. A tmpfs there keeps the
 	// engine from creating an anonymous volume, which Down's rm -f would leave.

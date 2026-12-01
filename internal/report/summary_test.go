@@ -44,7 +44,7 @@ func TestSummaryKeepsTextFromOutsideTheToolInCode(t *testing.T) {
 	} {
 		for _, text := range []string{planted, fence} {
 			t.Run(fmt.Sprintf("%s/%q", c.name, text), func(t *testing.T) {
-				md := Summary(plantFreeText(c.run(), text))
+				md := Summary(plantFreeText(t, c.run(), text))
 				outside, err := outsideCode(md)
 				if err != nil {
 					t.Fatalf("outsideCode: %v\n%s", err, md)
@@ -144,8 +144,14 @@ func TestSummaryLine(t *testing.T) {
 // plantFreeText returns a copy of r in which every string of a field without the tag mask:"keep",
 // those of lists, pointers and map values included, is s: the text from outside the tool, as Mask
 // reads it. Map keys and the vocabulary stay.
-func plantFreeText(r Run, s string) Run {
-	return plantedValue(reflect.ValueOf(r), s).Interface().(Run)
+func plantFreeText(t *testing.T, r Run, s string) Run {
+	t.Helper()
+	v := plantedValue(reflect.ValueOf(r), s).Interface()
+	planted, ok := v.(Run)
+	if !ok {
+		t.Fatalf("plantedValue gave a %T, want a Run", v)
+	}
+	return planted
 }
 
 // plantedValue returns a copy of v with each of its strings s, walked as masked walks a record: the

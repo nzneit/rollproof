@@ -709,7 +709,12 @@ func prove(ctx context.Context, c *checks, work string) {
 		c.fail("l.Nodes() is %q, want two names", nodes)
 		return
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dt, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		c.fail("http.DefaultTransport is a %T, want an *http.Transport", http.DefaultTransport)
+		return
+	}
+	tr := dt.Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
 	p := &proof{
 		ctx: ctx, c: c, l: l, worker: nodes[1], dirs: dirs, pool: pool, kubeletFile: kubeletFile,
@@ -1063,9 +1068,13 @@ func freePort(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	addr := ln.Addr()
 	ln.Close()
-	return port, nil
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "", fmt.Errorf("the listener's address is a %T, want a *net.TCPAddr", addr)
+	}
+	return strconv.Itoa(tcp.Port), nil
 }
 
 // status sends GET url, with Basic credentials when u is not nil, and returns the status.
