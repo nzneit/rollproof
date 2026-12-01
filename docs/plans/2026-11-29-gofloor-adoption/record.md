@@ -15,6 +15,9 @@ suppressions and the exemption of the programs under `proofs` from the check `cr
 - golangci-lint 2.15.0 and govulncheck 1.10.0, which gofloor builds, as gofloor's ledger at
   `v0.2.0` names them.
 - The date: 2026-12-01, for Tasks 1 to 23. Every time in this record is UTC.
+- The unit job's Go: 1.27.4, as its log names it: its line of `go version` reads
+  `go1.27.4 linux/amd64`, and the line `Successfully set up Go version` repeats the workflow's
+  `1.27`.
 
 ## Method
 
@@ -117,10 +120,10 @@ reason "Programs run by hand against a cluster."
 
 Not run by the floor: the tests behind the build tags `cluster`, `e2e` and `mirror`. Each run's
 `test` line says they were compiled and not run (gofloor's spec, 5, rule 4), and no task of the
-adoption ran them. The programs under `proofs` have no tests, and the test of `internal/lab`
-builds only under the `cluster` tag, so the adoption's changes to ten of their files
-(`internal/lab/lab.go` and the programs p01, p01b, p02, p02b, p05, p08, p11, p12 and p19) are
-compiled, vetted and linted only.
+adoption ran them. Apart from p10, whose proof is a test the floor runs, the programs under `proofs`
+have no tests, and the test of `internal/lab` builds only under the `cluster` tag, so the adoption's
+changes to ten of their files (`internal/lab/lab.go` and the programs p01, p01b, p02, p02b, p05,
+p08, p11, p12 and p19) are compiled, vetted and linted only.
 
 ### The counts
 
@@ -323,6 +326,8 @@ Task 22's new code drops these five errors, each with its reason. They suppress 
 
 Here the table's `Suppressed` column stands for its 158 suppressions, which cover its 160 findings:
 158 and these 5 are the 163 that each of the five runs printed on `Suppressions in this repo`.
+
+The first hosted run: 2026-12-01T17:17:37Z to 2026-12-01T17:26:51Z, 0:09:14.
 
 ## Decision
 
