@@ -490,7 +490,7 @@ func TestPasswordForms(t *testing.T) {
 		t.Errorf("newPassword gave %q, want 23 bytes ending in \"&<", pw)
 	}
 	for i := range []byte(pw[:20]) {
-		if c := pw[i]; !('a' <= c && c <= 'z' || '0' <= c && c <= '9') {
+		if c := pw[i]; (c < 'a' || 'z' < c) && (c < '0' || '9' < c) {
 			t.Errorf("byte %d of newPassword's %q is not a lower-case letter or a digit", i, pw)
 		}
 	}

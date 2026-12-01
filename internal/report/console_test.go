@@ -667,8 +667,8 @@ func TestClean(t *testing.T) {
 		{"C1 high", "a\u009fb", "a b"},
 		{"line separator", "a b", "a b"},
 		{"paragraph separator", "a b", "a b"},
-		{"bidi embedding", "a‪b‮b", "a b b"},
-		{"bidi isolate", "a⁦b⁩b", "a b b"},
+		{"bidi embedding", "a\u202ab\u202eb", "a b b"},
+		{"bidi isolate", "a\u2066b\u2069b", "a b b"},
 		{"empty", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -747,7 +747,7 @@ func TestClassCountsTieBreakByName(t *testing.T) {
 // Text from the cluster, the commands and the configuration cannot redraw or
 // split the verdict line or any other line.
 func TestConsoleCleansEveryField(t *testing.T) {
-	const bad = "\x1b[2J\a\v\f\u0085 ‮\t"
+	const bad = "\x1b[2J\a\v\f\u0085 \u202e\t"
 	r := passRun()
 	r.Name = "or" + bad + "ders"
 	r.Releases[1].Source = "./ch" + bad + "art"

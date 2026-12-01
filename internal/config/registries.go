@@ -176,10 +176,10 @@ func mirrorProblem(mirror, host string) string {
 	}
 	if hasPath {
 		for segment := range strings.SplitSeq(path, "/") {
-			switch {
-			case segment == "":
+			switch segment {
+			case "":
 				return "the path must have no empty segment and no / at its end"
-			case segment == "." || segment == "..":
+			case ".", "..":
 				return "the path must not have a . or .. segment"
 			}
 			for _, r := range segment {

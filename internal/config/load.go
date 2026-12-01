@@ -504,12 +504,12 @@ func convert(f *fileConfig, x *index) (*Config, error) {
 		if (r.Username == "") != (r.Password == "") {
 			return nil, x.reject(fmt.Sprintf("registries[%d]", i), "username and password come together or not at all")
 		}
-		c.Registries = append(c.Registries, Registry{Host: r.Host, Username: r.Username, Password: r.Password, CA: r.CA, Mirror: r.Mirror})
+		c.Registries = append(c.Registries, Registry(r))
 	}
 	if f.Images != nil {
 		c.Images = make(map[string]Image, len(f.Images))
 		for name, im := range f.Images {
-			c.Images[name] = Image{Local: im.Local, Archive: im.Archive, As: im.As}
+			c.Images[name] = Image(im)
 		}
 	}
 

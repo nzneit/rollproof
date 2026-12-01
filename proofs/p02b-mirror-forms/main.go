@@ -2156,7 +2156,7 @@ func (p *proof) caseG() {
 	}
 	if out, err := exec.CommandContext(p.ctx, p.l.Engine(), "stop", p.mproxy.Name).CombinedOutput(); err != nil {
 		p.c.verdict("g2", observed(fmt.Errorf("%s stop %s: %w\n%s", p.l.Engine(), p.mproxy.Name, err, out)))
-		p.c.verdict("g2t", observed(fmt.Errorf("M was not stopped")))
+		p.c.verdict("g2t", observed(fmt.Errorf("m was not stopped")))
 		return
 	}
 	info("g: %s stop %s returned; the worker's /etc/hosts lines that name it now: %v", p.l.Engine(), p.mproxy.Name, func() []string {

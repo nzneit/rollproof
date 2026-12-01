@@ -284,7 +284,7 @@ func TestDecidePlaced(t *testing.T) {
 				t.Errorf("Ignored = %v, want %v", ignored, tc.ignored)
 			}
 			for _, r := range d.Reasons {
-				if r.Text != "text of "+string(r.Code) && !(r.Code == InternalError && r.Window == "") {
+				if r.Text != "text of "+string(r.Code) && (r.Code != InternalError || r.Window != "") {
 					t.Errorf("reason %s has the text %q", r.Code, r.Text)
 				}
 			}
