@@ -1388,7 +1388,7 @@ func (e *evidence) open(name string) (io.WriteCloser, error) {
 	w, err := e.files(name)
 	if err != nil {
 		e.warn("the evidence " + name + " was not opened: " + err.Error())
-		return discardCloser{}, nil
+		return discardCloser{}, nil //nolint:nilerr // the run goes on without this evidence file; the type's comment says a file that cannot be opened is a warning
 	}
 	return &evidenceFile{w: w, name: name, warn: e.warn}, nil
 }
