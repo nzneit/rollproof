@@ -309,7 +309,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	// Closing the plain listener matters only to a test that calls run: it ends the goroutine
 	// that serves the registry on it.
-	defer plain.Close() //nolint:errcheck // the process ends when run returns; a close error changes no result
+	defer plain.Close() //nolint:errcheck // a close error changes no result
 	go func() { _ = http.Serve(plain, reg) }()
 	if err := loadImages(ctx, plain.Addr().String(), ls); err != nil {
 		return err

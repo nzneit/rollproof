@@ -48,7 +48,7 @@ type fixture struct {
 	commands                          []string
 	custom                            *customProbe
 	act                               action
-	keepsCluster                      bool //nolint:unused // used by the e2e tests, which build only under the e2e tag
+	keepsCluster                      bool //nolint:unused // set by fixtures_test.go and read by harness_test.go, which build only under the e2e or mirror tag
 	registries                        []map[string]string
 	images                            map[string]map[string]string
 	literal                           map[string]literalImage

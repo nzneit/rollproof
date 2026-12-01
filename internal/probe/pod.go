@@ -62,7 +62,8 @@ type PodOptions struct {
 	Args                []string
 	Drain, StartTimeout time.Duration
 	// Raw receives every line of the probe's pod log, as read, with the runtime's timestamp. It
-	// must not be nil: NewPod panics when it is.
+	// must not be nil: NewPod panics when it is. The probe ignores Raw's errors, so a writer that
+	// must report a failed write does so itself.
 	Raw io.Writer
 	Now func() time.Time
 
@@ -79,7 +80,8 @@ type PodOptions struct {
 	// API last gave it, and probe-pod/<container>.log for each container other than probe.
 	// Written once, just before the probe's pod is deleted, after a start without a first
 	// observation or at the stop. A part that cannot be read holds the reason in its place;
-	// a file that cannot be opened is skipped. Nil writes nothing.
+	// a file that cannot be opened is skipped. Nil writes nothing. The probe ignores the errors
+	// of Evidence's writers, so a writer that must report a failed write or close does so itself.
 	Evidence func(name string) (io.WriteCloser, error)
 	// MirrorNote names the mirror of an image's host for the text of a probe that never
 	// started: when the probe's container waits with ErrImagePull or ImagePullBackOff, the

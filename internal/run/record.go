@@ -168,7 +168,7 @@ func reasonRecord(reason verdict.Reason, trs []transitionFacts) report.Reason {
 			verdict.ProbeExited, verdict.ProbeLineInvalid, verdict.SteadyNotClean,
 			verdict.ProbeSilent, verdict.NoPodReplaced, verdict.RestartFailed,
 			verdict.Interrupted, verdict.InternalError:
-			// The reasons of these codes add no detail lines.
+			// These codes take no detail lines from the transition.
 		}
 	}
 	return out

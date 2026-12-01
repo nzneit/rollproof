@@ -61,8 +61,9 @@ each, but three for Task 2 and nine for Task 22.
    and two variables in `internal/images`, one commit each. Each new test was run with
    `go test -race -count=1` and seen to fail once by a changed expected value, in the form
    `go test -race -count=1 -run '^TestLoads$' ./fixtures/standin`. `go tool floor check` ran
-   before each of the nine commits, and once more after the last, in Step 12: the first
-   `Result: PASS`.
+   before each of the nine commits, and once more after the last, in Step 12. The check before
+   the ninth commit was the first `Result: PASS`; Step 12's run was the first on the committed
+   tree.
 
 Then Task 23, on the tree of Task 22's last commit, `ed8a5e6`, with nothing changed: the whole
 check five times in a row, each between two clock readings,
@@ -101,8 +102,13 @@ line read `gap`, and no run printed the section `Not verified on this host`; the
 `Not verified, allowed by floor.json` held its one entry,
 `crap: 354 functions in proofs are exempt`; and `Suppressions in this repo` read 163,
 `errcheck 127` among them. Each module's seed
-was the same in all five runs, and the same as at Task 22's Step 12, the first `PASS`, so the code
-did not change after it. The runs took 107 to 110 seconds.
+was the same in all five runs, and the same as at Task 22's Step 12, the first `PASS` on the
+committed tree, so the code did not change from that run to the last of the five. The runs took
+107 to 110 seconds.
+
+After the five runs, one commit changed comments, two reasons of suppressions, three tags, one
+test's guard and one message, and the check of that tree read `Result: PASS`, exit 0, with the
+seeds 7743843671071285487 for the root module and 8876318535983577793 for `proofs`.
 
 Named gaps: none.
 
@@ -111,31 +117,39 @@ reason "Programs run by hand against a cluster."
 
 Not run by the floor: the tests behind the build tags `cluster`, `e2e` and `mirror`. Each run's
 `test` line says they were compiled and not run (gofloor's spec, 5, rule 4), and no task of the
-adoption ran them.
+adoption ran them. The programs under `proofs` have no tests, and the test of `internal/lab`
+builds only under the `cluster` tag, so the adoption's changes to ten of their files
+(`internal/lab/lab.go` and the programs p01, p01b, p02, p02b, p05, p08, p11, p12 and p19) are
+compiled, vetted and linted only.
 
 ### The counts
 
 - lint: 567 findings in the root module and 94 in `proofs` at Task 3's baseline, the check after
-  `fix` formatted 68 files of the root module and 8 of `proofs`; none in each of the five runs
-  (`lint ok` in both modules).
-- `crap`, in the root module: 13 findings at the baseline (`13 findings; 655 functions judged`;
-  `WORK/lint-baseline`), 14 at Task 22's Step 1 (`14 findings; 656 functions judged`;
-  `WORK/crap-start`), and none in the five runs (`crap ok`, `671 functions judged`).
+  `fix`, which formatted 68 files of the root module and 8 of `proofs`; none in each of the five
+  runs (`lint ok` in both modules).
+- `crap`, in the root module: 13 findings at the baseline (`WORK/lint-baseline`; Task 3's whole
+  check printed `13 findings; 655 functions judged`), 14 at Task 22's Step 1 (`WORK/crap-start`;
+  that step's check printed `14 findings; 656 functions judged`), and none in the five runs
+  (`crap ok`, `671 functions judged`).
 - The race showed in the first run of 200 (`WORK/race-run`, Task 4's Step 1). After the fix, 1000
   iterations of the test ran with no race.
 - The time to green: 5:34:05, from Task 1's first clock reading, 2026-12-01T06:56:12Z, to the end
   of the first of the five runs, 2026-12-01T12:30:17Z, beside the bar of gofloor's spec, 13.2,
   "about a day". The spec's bar is agent time; this is the elapsed time from Task 1's first clock
   reading to the end of the first of the five runs, which follow the first `PASS` of Task 22's
-  Step 12, taken after the stop for the download word, and an upper bound on the agent time.
+  Step 12, taken after the stop for the download word, and an upper bound on the agent time. The
+  writing of the plan, on 2026-11-29 and 2026-11-30, which measured the findings and tried Task
+  22's changes on a copy, is not in this time. Step 12's run was the first `PASS` on the committed
+  tree; Task 22's check before its ninth commit was the first `Result: PASS`.
 
 ### The findings, rule by rule
 
 The 18 rules with findings at Task 3's baseline. A rule's total is its root and `proofs` counts in
 `WORK/lint-baseline` added together, plus the findings that `WORK/counts` shows another task's fix
 added to it, and it shows none, so each total is the rule's count in `measurements.md`, "The lint
-counts", column "After, all". `Suppressed` is the number of the rule's suppressions in the list
-below, and `Fixed` is the rule's total less its `Suppressed`.
+counts", column "After, all". Both columns count findings: `Suppressed` is the number of the
+rule's findings that the suppressions in the list below cover, and `Fixed` is the rule's total
+less its `Suppressed`.
 
 | Rule | Fixed | Suppressed |
 |---|---|---|
@@ -143,10 +157,10 @@ below, and `Fixed` is the rule's total less its `Suppressed`.
 | `modernize` | 114 | 0 |
 | `noctx` | 68 | 1 |
 | `thelper` | 123 | 0 |
-| `forcetypeassert` | 35 | 6 |
+| `forcetypeassert` | 34 | 7 |
 | `errorlint` | 20 | 7 |
 | `predeclared` | 19 | 0 |
-| `unparam` | 12 | 4 |
+| `unparam` | 11 | 5 |
 | `musttag` | 11 | 1 |
 | `staticcheck` | 10 | 0 |
 | `exhaustive` | 9 | 0 |
@@ -157,9 +171,14 @@ below, and `Fixed` is the rule's total less its `Suppressed`.
 | `ineffassign` | 2 | 0 |
 | `wastedassign` | 2 | 0 |
 | `nilerr` | 0 | 1 |
-| All 18 | 503 | 158 |
+| All 18 | 501 | 160 |
 
-The `Fixed` column adds to 503 and the `Suppressed` column to 158: together 661, the 567 and 94
+Two suppressions each cover two findings on one line (`internal/watch/watcher.go`,
+`e2e/config_test.go`), so the 158 suppressions of Tasks 7 to 21 cover the 160 suppressed findings,
+and those 158 with the five of Task 22's new code below, the lines of `WORK/suppressions` that
+begin with `new`, are the 163 on `Suppressions in this repo`.
+
+The `Fixed` column adds to 501 and the `Suppressed` column to 160: together 661, the 567 and 94
 of the baseline, with no finding added. No rule's count differs from `measurements.md`. One
 finding was cleared by another rule's task: Task 16's fix of the dead assignment in
 `proofs/p19-proxy/main.go`, for `ineffassign` and `wastedassign`, also cleared one `SA4006` of
@@ -199,8 +218,9 @@ branches, not 26: Task 14 made `Credentials` return the error of `json.MarshalIn
 ### The suppressions' reasons
 
 Every suppression of `WORK/suppressions` that suppresses a finding of the 661, by rule, then file,
-with its reason verbatim; a number in brackets is the count of suppressions that share the rule,
-the file and the reason. The 158 are the table's `Suppressed` column.
+with its reason verbatim, some of its text in code spans so that Markdown keeps `<nil>`; a number
+in brackets is the count of suppressions that share the rule, the file and the reason. These 158
+suppressions cover the 160 findings of the table's `Suppressed` column.
 
 - `errcheck`, `cmd/rollproof/main.go` (11): the process's own output; a failed write has no reader to tell
 - `errcheck`, `cmd/rollproof/main_test.go` (9): the helper child's own output; a failed write has no reader to tell
@@ -285,7 +305,7 @@ the file and the reason. The 158 are the table's `Suppressed` column.
 - `unparam`, `e2e/config_test.go`: the action type fixes its signature: fixtures_test.go makes it a fixture's action; it builds only under the e2e tag
 - `unparam`, `e2e/harness_test.go`: fixtures_test.go reads the result; it builds only under the e2e tag
 - `musttag`, `internal/config/substitute_test.go`: the test encodes the configuration only to search its text for a form left behind; no key is read
-- `unused`, `e2e/config_test.go`: used by the e2e tests, which build only under the e2e tag
+- `unused`, `e2e/config_test.go`: set by fixtures_test.go and read by harness_test.go, which build only under the e2e or mirror tag
 - `unused`, `e2e/harness_test.go` (13): used by the e2e tests, which build only under the e2e tag
 - `unused`, `hack/action/action_test.go`: read by action_cluster_test.go, which builds only under the cluster tag
 - `errchkjson`, `internal/probe/http.go`: Ms and Lag are millis of a Duration or maxima of those, always finite; Marshal fails on this struct only for NaN or an infinity
@@ -296,11 +316,12 @@ Task 22's new code drops these five errors, each with its reason. They suppress 
 `Suppressed` column and these lines together (decision 10).
 
 - `errcheck`, `fixtures/standin/main.go`: with ExitOnError, Parse returns no error
-- `errcheck`, `fixtures/standin/main.go`: the process ends when run returns; a close error changes no result
+- `errcheck`, `fixtures/standin/main.go`: a close error changes no result
 - `errcheck`, `hack/fetchhelm/main.go`: with ExitOnError, Parse returns no error
 - `errcheck`, `hack/fetchhelm/main_test.go`: a test's fake server; a failed write has no reader to tell
 - `errcheck`, `internal/cluster/create_test.go`: the listener that httptest made is never used; a close error changes no assertion
 
+Here the table's `Suppressed` column stands for its 158 suppressions, which cover its 160 findings:
 158 and these 5 are the 163 that each of the five runs printed on `Suppressions in this repo`.
 
 ## Decision
@@ -316,28 +337,34 @@ Three rules had most of their findings suppressed: `unused`, all 15; `nilerr`, i
 candidate for removal "before 0.1 ships"; 0.1 has shipped and 0.2.0 is the version adopted, so
 each of the three is a candidate for removal in gofloor's next release, and the decision is the
 maintainer's. Of `errcheck`'s 122, 48 drop a write whose failure has no reader to tell, 36 a close
-and 20 a remove whose error changes no result, 10 a write or a close whose writer warns of its own
-failure, and 8 have reasons of their own. By decision 10 each is a `//nolint`, and none is
-written `_ =`, which `errcheck` does not report, so that the count per rule is honest.
+and 20 a remove whose error changes no result, 11 a write or a close whose writer warns of its own
+failure (the `internal/watch/podlogs.go` reason has the same shape), and 7 have reasons of their
+own. By decision 10 each is a `//nolint`, and none is written `_ =`, which `errcheck` does not
+report, so that the count per rule is honest.
 
 The finding that every `unused` finding was an artifact of which files a tag set compiles, and
 none was dead code (this plan's `README.md`, "What writing this plan found in the spec", item 3),
 is repeated here as a candidate for gofloor's next release: `unused` should report a declaration
-only when every tag set does.
+only when every tag set does. It bears on `unused`'s naming above as a candidate for removal: with
+that change to gofloor, `unused` would have had no finding to suppress here.
 
 While the plan ran, it found four more candidates for gofloor's next release, each the
 maintainer's decision:
 
-- `thelper` treats a table case's callback that takes `*testing.T` first as a helper, so about 48
-  such callbacks now report a failure at the shared call line, not at the assertion's.
+- `thelper` treats as a helper a callback that takes `*testing.T` first and that a table case or a
+  helper runs as a subtest's body, so about 48 such callbacks, 32 of them given to
+  `underEachHelm`, now report a failure at the shared call line, not at the assertion's.
 - `fix`, which runs gofumpt with no local prefix, puts the `proofs` module's own import
   `rollproof-proofs/internal/lab` in the standard library's group, because its first path element
   has no dot.
-- `nolintlint` reports a trailing `//nolint` as also covering the next line when that line's code
-  starts in the comment's column, so 11 suppressions needed an empty line after them.
-- A `//nolint` holds in every tag set, so the 15 `unused` and 3 of the 4 `unparam` suppressions,
-  which answer findings that come only from the tag sets that do not compile a caller, also
-  silence those rules in the sets where they are right.
+- `nolintlint` reports a trailing `//nolint` as also covering the next line when that line is one
+  "where code or a comment starts in the column where this line's comment begins", in the floor's
+  words, so 11 suppressions needed an empty line after them.
+- A `//nolint` holds in every tag set, and the 15 `unused` and 3 of the 4 `unparam` suppressions
+  answer findings that come only from the tag sets that do not compile a caller: if a
+  declaration's last tagged caller goes, no tag set reports it, and `nolintlint` does not either.
+
+Task 22 found no candidate.
 
 The time to green, 5:34:05, is under the spec's bar of about a day, so the assumption below holds.
 The findings, the time to a passing check, and the suppressions and the exemption that the

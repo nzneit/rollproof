@@ -344,8 +344,8 @@ func (p *proof) inspect(ref string) (tags, digests []string, err error) {
 	}
 	var v struct {
 		Status struct {
-			RepoTags    []string `json:"RepoTags"`
-			RepoDigests []string `json:"RepoDigests"`
+			RepoTags    []string `json:"repoTags"`
+			RepoDigests []string `json:"repoDigests"`
 		} `json:"status"`
 	}
 	if err := json.NewDecoder(strings.NewReader(out[i:])).Decode(&v); err != nil {

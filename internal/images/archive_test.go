@@ -72,7 +72,7 @@ func tags(t *testing.T, push, repository string) []string {
 		}
 	}()
 	var body struct {
-		Tags []string `json:"Tags"`
+		Tags []string `json:"tags"`
 	}
 	if resp.StatusCode == http.StatusOK {
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {

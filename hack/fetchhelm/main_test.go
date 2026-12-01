@@ -355,6 +355,9 @@ func TestPrintChecksumsStopsAtAMissingFile(t *testing.T) {
 }
 
 func TestRunRefusesAnArchiveThatIsNotThePinnedOne(t *testing.T) {
+	if checksums[key{"3.22.1", runtime.GOARCH}] == "" {
+		t.Skipf("the program pins no Helm %s for %s", "3.22.1", runtime.GOARCH)
+	}
 	base, _ := fileServer(t, releaseFiles())
 	dir := t.TempDir()
 	err := run([]string{"-dir", dir}, base, base)
