@@ -1,6 +1,7 @@
 # Tasks 17 to 20: the judgement rules
 
-Read gofloor's spec, section 5 (rules 1 to 13); gofloor's `docs/ledger.md`, the rows for
+Read gofloor's spec, section 5 (rules 1 to 14); gofloor's `crap` design, section 4.2; gofloor's
+`docs/ledger.md`, the rows for
 `unparam`, `unused`, `staticcheck` and `nilerr`; `measurements.md`, "The lint counts"; and the
 lint block of the check, before this file.
 
@@ -14,10 +15,22 @@ count in `measurements.md` is the expectation, and the block is the authority. S
 change. The check runs `go tool floor check`; the rule's block must be gone, no other line of
 `WORK/lint-baseline` changed beyond the lines written to `WORK/counts`, and `test` is `ok`; a count
 that moved is written to `WORK/counts`.
-The `Result:` line reads `Result: FAIL (lint)` until the last rule; gofloor may print a
-`Rerun one check:` line after it, so read the `Result:` line and not the last line. A missing
+The `Result:` line reads `Result: FAIL (lint, crap)` until the last lint rule.
+`Result: FAIL (lint, test)` is a failed test, a finding to fix in the task: with it `crap` is
+`not run` and its count is unverified. gofloor may print a `Rerun one check:` line after it, so read
+the `Result:` line and not the last line. The section `Not verified, allowed by floor.json` holds
+its one entry, `crap: <n> functions in proofs are exempt`; a second entry, or an entry for another
+folder, stops the task, which reports it (decision 16). A missing
 `Result:` line or an exit 2 is unverified, never a pass. The last step commits. Tasks 18 and 19 add
 a check before it.
+
+`crap`'s count in the root module is a count like the others. A fix that adds an `if`, a `for`, a
+`case` that is not `default`, an `&&` or an `||` adds a branch to its function (the crap design,
+4.2); a `default` adds none. When a whole
+check then prints another number for `crap` than the last one recorded, which is the last `crap`
+line of `WORK/counts` or, when it has none, the `crap` line of `WORK/lint-baseline`, the task
+writes `crap <from> -> <to>` to `WORK/counts` and goes on; Task 22 clears it. A finding of `crap`
+never stops a rule task.
 
 Each commit stages the paths the block names, written out as the block printed them, plus the
 callers the task changed and the files it created; never a folder. `git diff --cached --name-only`,

@@ -1,6 +1,7 @@
 # Tasks 5 to 16: the twelve mechanical tasks
 
-Read gofloor's spec, section 5 (rules 1 to 13); gofloor's `docs/ledger.md`, the rows for
+Read gofloor's spec, section 5 (rules 1 to 14); gofloor's `crap` design, section 4.2; gofloor's
+`docs/ledger.md`, the rows for
 `thelper`, `modernize`, `noctx`, `forcetypeassert`, `errorlint`, `predeclared`, `musttag`,
 `exhaustive`, `gocritic`, `errchkjson`, `dupword`, `ineffassign` and `wastedassign`;
 `measurements.md`, "The lint counts"; and the lint block of the check, before this file.
@@ -16,10 +17,22 @@ fix. The check runs `go tool floor check`; the rule's block must be gone, no oth
 `WORK/lint-baseline` changed beyond the lines written to `WORK/counts`, and `test` is `ok`; a
 count that moved is written to `WORK/counts`
 and stops the task only for a finding of a shape the task does not name. The `Result:` line reads
-`Result: FAIL (lint)`, or `FAIL (lint, test)` while a test fails, until the last rule; gofloor may
-print a `Rerun one check:` line after it, so read the `Result:` line and not the last line. A
+`Result: FAIL (lint, crap)` until the last lint rule. `Result: FAIL (lint, test)` is a failed test,
+a finding to fix in the task: with it `crap` is `not run` and its count is unverified. gofloor may
+print a `Rerun one check:` line after it, so read the `Result:` line and not the last line. The
+section `Not verified, allowed by floor.json` holds its one entry,
+`crap: <n> functions in proofs are exempt`; a second entry, or an entry for another folder, stops
+the task, which reports it (decision 16). A
 missing `Result:` line or an exit 2 is unverified, never a pass. The last step commits. Task 11
 adds a step before its check.
+
+`crap`'s count in the root module is a count like the others. A fix that adds an `if`, a `for`, a
+`case` that is not `default`, an `&&` or an `||` adds a branch to its function (the crap design,
+4.2); a `default` adds none. When a whole
+check then prints another number for `crap` than the last one recorded, which is the last `crap`
+line of `WORK/counts` or, when it has none, the `crap` line of `WORK/lint-baseline`, the task
+writes `crap <from> -> <to>` to `WORK/counts` and goes on; Task 22 clears it. A finding of `crap`
+never stops a rule task.
 
 Each commit stages the paths the block names, written out as the block printed them, plus the
 callers the task changed and the files it created; never a folder. `git diff --cached --name-only`,
@@ -43,7 +56,8 @@ reason says why the rule is wrong there.
   and not an expected edit.
 - [ ] **Step 3: Check.** `go tool floor check` has no `thelper` block; no other count moved
   beyond the lines written to `WORK/counts`; `test`
-  is `ok`.
+  is `ok`. When `WORK/lint-baseline` holds `crap not-run`, write `crap not-run -> <n>` to
+  `WORK/counts`, `<n>` the root module's count of `crap` that this check prints.
 - [ ] **Step 4: Commit.** Stage the paths of the findings you fixed and the callers you changed,
   never a folder; write `WORK/msg-task5`, and commit:
   ```
@@ -116,7 +130,10 @@ callers of the signatures it changes.
   `exec.CommandContext`, `(*net.ListenConfig).Listen`, `http.NewRequestWithContext` and
   `(*http.Client).Do`, `httptest.NewRequestWithContext`, `(*net.Dialer).DialContext`, and a
   `net.Dialer` with `Timeout` for `net.DialTimeout`. A test uses `t.Context()`; code with no
-  caller context uses the context it already has.
+  caller context uses the context it already has. `hack/fetchhelm/main.go` has neither: there each
+  of its four requests is made with `context.Background()` at the call, and no signature changes,
+  because Task 22's Step 7 rests on `printChecksums(base, kubectlBase string) error` and on `fetch`
+  and `fetchKubectl` as they are; the file has no caller's context to lose.
 - [ ] **Step 3: Check.** `go tool floor check` has no `noctx` block; `test` is `ok`. If another
   rule's count moved because a signature changed, record it; the move is not a finding of this
   task unless the new finding is of a shape this task does not name.
@@ -211,8 +228,9 @@ the two apart, so the task checks the call site.
   `print` 1. Record the count.
 - [ ] **Step 2: Fix.** Rename each to a name that says what it is: `real` becomes `realHost` where
   it names a host and `realValue` otherwise; `max` becomes `maxValue`, `min` becomes `minValue`,
-  `new` becomes `newValue`; `print` becomes `printLine` or `printUsage` by what it writes. The
-  row's fix: "rename it, for example new to newValue". Update every use in the scope.
+  `new` becomes `newValue`; `print`, the variable of the flag `-print-checksums` in
+  `hack/fetchhelm/main.go`, becomes `printSums`. The row's fix: "rename it, for example new to
+  newValue". Update every use in the scope.
 - [ ] **Step 3: Check.** `go tool floor check` has no `predeclared` block; no other count moved
   beyond the lines written to `WORK/counts`;
   `test` is `ok`.
@@ -319,20 +337,22 @@ comment is the price of the smaller diff.
   2026-11-29), so `stop` is called on both paths and nothing is deferred:
 
   ```
-  var stop context.CancelFunc
+  stop := func() {}
   if handlesTerm(mode) {
       ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
   }
   err := serve(ctx, os.Getenv, nil)
-  if stop != nil {
-      stop()
-  }
+  stop()
   if err != nil {
       log.Fatal(err)
   }
   ```
 
-  `TestExitModeRegistersNoHandler` and `TestDrainNow` decide that the signal path is unchanged.
+  No test runs `main`, so the diff is read: `stop` is called once, after `serve` returns and before
+  `log.Fatal`, and `signal.NotifyContext` is reached only when `handlesTerm(mode)` holds. This form
+  keeps `main` at the 4 branches it has. A form that tests `stop` for nil gives it 5, and `crap`
+  refuses a function of 5 branches that no test runs (the crap design, 4.4): the check then reads
+  `14 findings` where the baseline read 13 (Run, 2026-12-01, on a copy).
 - [ ] **Step 3: Check.** `go tool floor check` has no `gocritic` block; no other count moved
   beyond the lines written to `WORK/counts`;
   `test` is `ok`.
