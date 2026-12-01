@@ -115,49 +115,13 @@ func validate(c *Config, x *index) error {
 		return x.reject("probe", "exactly one of probe.http and probe.custom")
 	}
 
-	names := make([]string, 0, len(c.Images))
-	for name := range c.Images {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		path := "images." + name
-		im := c.Images[name]
-		if !imageNameRe.MatchString(name) {
-			return x.reject(path, "the name must be lower-case letters and digits, joined by a dot, one or two underscores, or dashes")
-		}
-		if (im.Local != "") == (im.Archive != "") {
-			return x.reject(path, "exactly one of local and archive")
-		}
-		if im.As != "" {
-			if problem := asProblem(im.As); problem != "" {
-				return x.reject(path+".as", problem)
-			}
-		}
-		if im.Archive != "" {
-			if problem := checkArchive(im.Archive); problem != "" {
-				return x.reject(path+".archive", problem)
-			}
-		}
+	if err := validateImages(c.Images, x); err != nil {
+		return err
 	}
 
 	if h := d.Helm; h != nil {
-		if h.Release == "" {
-			return x.reject("deploy.helm.release", "required")
-		}
-		if h.Candidate == nil {
-			return x.reject("deploy.helm.candidate", "required")
-		}
-		for _, role := range []struct {
-			name string
-			r    *Release
-		}{{"previous", h.Previous}, {"candidate", h.Candidate}} {
-			if role.r == nil {
-				continue
-			}
-			if err := validateRelease("deploy.helm."+role.name, role.r, x); err != nil {
-				return err
-			}
+		if err := validateHelm(h, x); err != nil {
+			return err
 		}
 	}
 	for i, cmd := range c.Setup {
@@ -166,19 +130,8 @@ func validate(c *Config, x *index) error {
 		}
 	}
 	if k := d.Commands; k != nil {
-		if len(k.Install) == 0 {
-			return x.reject("deploy.commands.install", "required")
-		}
-		for _, l := range []struct {
-			name string
-			cmd  []string
-		}{{"install", k.Install}, {"deploy", k.Deploy}, {"rollback", k.Rollback}} {
-			if err := checkCommand("deploy.commands."+l.name, l.cmd, l.cmd != nil, x); err != nil {
-				return err
-			}
-		}
-		if len(k.Rollback) > 0 && len(k.Deploy) == 0 {
-			return x.reject("deploy.commands.deploy", "required beside deploy.commands.rollback")
+		if err := validateCommands(k, x); err != nil {
+			return err
 		}
 	}
 
@@ -205,18 +158,104 @@ func validate(c *Config, x *index) error {
 		}
 	}
 	if cu := c.Probe.Custom; cu != nil {
-		if cu.Image == "" {
-			return x.reject("probe.custom.image", "required")
-		}
-		if err := checkCommand("probe.custom.command", cu.Command, false, x); err != nil {
+		if err := validateCustom(cu, x); err != nil {
 			return err
-		}
-		if !imageHasDigest(cu.Image) {
-			return x.reject("probe.custom.image", "must name a digest: REPOSITORY@sha256:…, ${images.NAME.ref}, or a reference that ends in @${images.NAME.digest}")
 		}
 	}
 
 	return validateRegistries(c, x)
+}
+
+// validateImages returns the first rejection of the images, taken in the
+// order of their names: the name, then exactly one of local and archive, then
+// as, then the archive itself.
+func validateImages(images map[string]Image, x *index) error {
+	names := make([]string, 0, len(images))
+	for name := range images {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		path := "images." + name
+		im := images[name]
+		if !imageNameRe.MatchString(name) {
+			return x.reject(path, "the name must be lower-case letters and digits, joined by a dot, one or two underscores, or dashes")
+		}
+		if (im.Local != "") == (im.Archive != "") {
+			return x.reject(path, "exactly one of local and archive")
+		}
+		if im.As != "" {
+			if problem := asProblem(im.As); problem != "" {
+				return x.reject(path+".as", problem)
+			}
+		}
+		if im.Archive != "" {
+			if problem := checkArchive(im.Archive); problem != "" {
+				return x.reject(path+".archive", problem)
+			}
+		}
+	}
+	return nil
+}
+
+// validateHelm returns the first rejection of deploy.helm: its release, its
+// candidate, then the previous release and the candidate.
+func validateHelm(h *Helm, x *index) error {
+	if h.Release == "" {
+		return x.reject("deploy.helm.release", "required")
+	}
+	if h.Candidate == nil {
+		return x.reject("deploy.helm.candidate", "required")
+	}
+	for _, role := range []struct {
+		name string
+		r    *Release
+	}{{"previous", h.Previous}, {"candidate", h.Candidate}} {
+		if role.r == nil {
+			continue
+		}
+		if err := validateRelease("deploy.helm."+role.name, role.r, x); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateCommands returns the first rejection of deploy.commands: install is
+// required, each of the three lists that is present must hold a program that
+// is not empty, and rollback needs deploy.
+func validateCommands(k *Commands, x *index) error {
+	if len(k.Install) == 0 {
+		return x.reject("deploy.commands.install", "required")
+	}
+	for _, l := range []struct {
+		name string
+		cmd  []string
+	}{{"install", k.Install}, {"deploy", k.Deploy}, {"rollback", k.Rollback}} {
+		if err := checkCommand("deploy.commands."+l.name, l.cmd, l.cmd != nil, x); err != nil {
+			return err
+		}
+	}
+	if len(k.Rollback) > 0 && len(k.Deploy) == 0 {
+		return x.reject("deploy.commands.deploy", "required beside deploy.commands.rollback")
+	}
+	return nil
+}
+
+// validateCustom returns the first rejection of probe.custom: its image is
+// required, the program of its command, when it has one, must not be empty,
+// and its image must name a digest.
+func validateCustom(cu *Custom, x *index) error {
+	if cu.Image == "" {
+		return x.reject("probe.custom.image", "required")
+	}
+	if err := checkCommand("probe.custom.command", cu.Command, false, x); err != nil {
+		return err
+	}
+	if !imageHasDigest(cu.Image) {
+		return x.reject("probe.custom.image", "must name a digest: REPOSITORY@sha256:…, ${images.NAME.ref}, or a reference that ends in @${images.NAME.digest}")
+	}
+	return nil
 }
 
 // checkArchive returns the problem with the image archive at path, an absolute path, as a phrase
