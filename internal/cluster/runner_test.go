@@ -318,7 +318,7 @@ func build(t *testing.T, src, cgo string) string {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "probe")
-	cmd := exec.Command("go", "build", "-o", out, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", out, ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED="+cgo)
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -333,7 +333,7 @@ func TestIsStatic(t *testing.T) {
 		t.Errorf("isStatic(static) = %v, %v; want true", ok, err)
 	}
 
-	cc, err := exec.Command("go", "env", "CC").Output()
+	cc, err := exec.CommandContext(t.Context(), "go", "env", "CC").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

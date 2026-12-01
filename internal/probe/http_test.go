@@ -192,7 +192,7 @@ func TestRunHTTPFailureClasses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var url string
 			if tc.handler == nil {
-				ln, err := net.Listen("tcp", "127.0.0.1:0")
+				ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -359,7 +359,7 @@ func TestRunHTTPResolvesOnce(t *testing.T) {
 // address.
 func serveOn(t *testing.T, addr string, hit func()) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}

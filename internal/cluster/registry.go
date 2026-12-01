@@ -36,7 +36,7 @@ func startRegistry(ctx context.Context, e Engine, name, image string, limit time
 	if err := e.pullIfMissing(ctx, image, limit); err != nil {
 		return "", "", err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", "", err
 	}

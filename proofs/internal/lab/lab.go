@@ -69,8 +69,8 @@ type Registry struct {
 
 // Logs returns what the container has written so far, standard output and
 // standard error together.
-func (c Container) Logs() (string, error) {
-	out, err := exec.Command(c.engine, "logs", c.Name).CombinedOutput()
+func (c Container) Logs(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, c.engine, "logs", c.Name).CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("lab: %s logs %s: %w\n%s", c.engine, c.Name, err, out)
 	}
@@ -389,7 +389,7 @@ func (l *Lab) Container(ctx context.Context, name string, args ...string) (Conta
 // Push is its address on the runner's loopback, Node its address for the
 // nodes, and Logs returns what it has logged so far.
 func (l *Lab) Registry(ctx context.Context, name string, env ...string) (Registry, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return Registry{}, fmt.Errorf("lab: %w", err)
 	}

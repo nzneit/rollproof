@@ -446,7 +446,7 @@ func (r *OSRunner) Run(ctx context.Context, c Command) Result {
 	if c.MaxStdout > 0 {
 		out.limit = c.MaxStdout
 	}
-	cmd := exec.Command(c.Args[0], c.Args[1:]...)
+	cmd := exec.Command(c.Args[0], c.Args[1:]...) //nolint:noctx // Run stops the process group itself when ctx ends: SIGTERM, then SIGKILL after killAfter
 	cmd.Dir = r.dir
 	cmd.Env = r.env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

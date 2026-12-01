@@ -178,7 +178,7 @@ func (r *scriptRun) environ() []string {
 // start runs bash with args in the run's working folder and environment.
 func (r *scriptRun) start(args ...string) (stdout string, code int, stderr string) {
 	r.t.Helper()
-	cmd := exec.Command(r.bash, args...)
+	cmd := exec.CommandContext(r.t.Context(), r.bash, args...)
 	cmd.Dir = r.work
 	cmd.Env = r.environ()
 	var out, errOut bytes.Buffer

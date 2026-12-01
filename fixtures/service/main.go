@@ -155,7 +155,7 @@ func serve(ctx context.Context, env func(string) string, ready chan<- string) er
 	// Warm-up: nothing listens until START_DELAY has passed.
 	time.Sleep(startDelay)
 
-	ln, err := net.Listen("tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}

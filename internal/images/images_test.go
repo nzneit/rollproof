@@ -77,7 +77,7 @@ func tinyProgram(t *testing.T) (dir, bin string) {
 		}
 	}
 	bin = filepath.Join(dir, "app")
-	cmd := exec.Command("go", "build", "-trimpath", "-o", bin, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", bin, ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -93,11 +93,12 @@ func TestStoreOwnAndLocal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch\nCOPY app /app\nENTRYPOINT [\"/app\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(c.Engine.Binary, "build", "-t", "rollproof-test-img:one", dir).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), c.Engine.Binary, "build", "-t", "rollproof-test-img:one", dir).CombinedOutput(); err != nil {
 		t.Fatalf("build the local image: %v\n%s", err, out)
 	}
 	t.Cleanup(func() {
-		if out, err := exec.Command(c.Engine.Binary, "rmi", "rollproof-test-img:one").CombinedOutput(); err != nil {
+		// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+		if out, err := exec.CommandContext(context.WithoutCancel(t.Context()), c.Engine.Binary, "rmi", "rollproof-test-img:one").CombinedOutput(); err != nil {
 			t.Errorf("remove the local image rollproof-test-img:one: %v\n%s", err, out)
 		}
 	})
@@ -168,16 +169,17 @@ func TestStoreArchiveIntoEveryNode(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch\nCOPY app /app\nENTRYPOINT [\"/app\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(c.Engine.Binary, "build", "-t", "rollproof-test-img:archive", dir).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), c.Engine.Binary, "build", "-t", "rollproof-test-img:archive", dir).CombinedOutput(); err != nil {
 		t.Fatalf("build the image: %v\n%s", err, out)
 	}
 	t.Cleanup(func() {
-		if out, err := exec.Command(c.Engine.Binary, "rmi", "rollproof-test-img:archive").CombinedOutput(); err != nil {
+		// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+		if out, err := exec.CommandContext(context.WithoutCancel(t.Context()), c.Engine.Binary, "rmi", "rollproof-test-img:archive").CombinedOutput(); err != nil {
 			t.Errorf("remove the local image rollproof-test-img:archive: %v\n%s", err, out)
 		}
 	})
 	file := filepath.Join(t.TempDir(), "app.tar")
-	if out, err := exec.Command(c.Engine.Binary, "save", "-o", file, "rollproof-test-img:archive").CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), c.Engine.Binary, "save", "-o", file, "rollproof-test-img:archive").CombinedOutput(); err != nil {
 		t.Fatalf("save the image: %v\n%s", err, out)
 	}
 
@@ -209,16 +211,17 @@ func TestStoreAsIntoEveryNode(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch\nCOPY app /app\nENTRYPOINT [\"/app\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(c.Engine.Binary, "build", "-t", "rollproof-test-img:as", dir).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), c.Engine.Binary, "build", "-t", "rollproof-test-img:as", dir).CombinedOutput(); err != nil {
 		t.Fatalf("build the image: %v\n%s", err, out)
 	}
 	t.Cleanup(func() {
-		if out, err := exec.Command(c.Engine.Binary, "rmi", "rollproof-test-img:as").CombinedOutput(); err != nil {
+		// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+		if out, err := exec.CommandContext(context.WithoutCancel(t.Context()), c.Engine.Binary, "rmi", "rollproof-test-img:as").CombinedOutput(); err != nil {
 			t.Errorf("remove the local image rollproof-test-img:as: %v\n%s", err, out)
 		}
 	})
 	file := filepath.Join(t.TempDir(), "app.tar")
-	if out, err := exec.Command(c.Engine.Binary, "save", "-o", file, "rollproof-test-img:as").CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), c.Engine.Binary, "save", "-o", file, "rollproof-test-img:as").CombinedOutput(); err != nil {
 		t.Fatalf("save the image: %v\n%s", err, out)
 	}
 

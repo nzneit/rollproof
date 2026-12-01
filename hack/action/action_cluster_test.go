@@ -31,7 +31,7 @@ import (
 func TestTheScriptRunsTheToolFromItsImage(t *testing.T) {
 	engine := testEngine(t)
 	do := func(args ...string) error {
-		out, err := exec.Command(engine, args...).CombinedOutput()
+		out, err := exec.CommandContext(t.Context(), engine, args...).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("%s %s: %w\n%s", engine, strings.Join(args, " "), err, out)
 		}
@@ -40,7 +40,8 @@ func TestTheScriptRunsTheToolFromItsImage(t *testing.T) {
 	// remove runs one removal of the clean-up: a failure is a test error, unless the engine says
 	// that the name does not exist, which is a name the run never made.
 	remove := func(args ...string) {
-		out, err := exec.Command(engine, args...).CombinedOutput()
+		// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+		out, err := exec.CommandContext(context.WithoutCancel(t.Context()), engine, args...).CombinedOutput()
 		if err != nil && !isMissing(string(out)) {
 			t.Errorf("%s %s: %v\n%s", engine, strings.Join(args, " "), err, out)
 		}
@@ -49,7 +50,7 @@ func TestTheScriptRunsTheToolFromItsImage(t *testing.T) {
 	// The tool's image, built from the Dockerfile and a static binary in a folder of their own, as
 	// the action's own test builds it.
 	ctxDir := t.TempDir()
-	build := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.version=action-test",
+	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags", "-s -w -X main.version=action-test",
 		"-o", filepath.Join(ctxDir, "rollproof"), "../../cmd/rollproof")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
@@ -259,7 +260,7 @@ func TestTheScriptRunsTheToolFromItsImage(t *testing.T) {
 	if len(entries) != 1 || !entries[0].IsDir() || !strings.HasPrefix(entries[0].Name(), "rollproof-action-") {
 		t.Fatalf("RT holds %v, want one folder whose name begins rollproof-action-", entries)
 	}
-	v, err := exec.Command(filepath.Join(rt, entries[0].Name(), "rollproof"), "version").Output()
+	v, err := exec.CommandContext(t.Context(), filepath.Join(rt, entries[0].Name(), "rollproof"), "version").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +277,7 @@ func testEngine(t *testing.T) string {
 		return p
 	}
 	for _, e := range []string{"docker", "nerdctl", "podman"} {
-		if exec.Command(e, "info").Run() == nil {
+		if exec.CommandContext(t.Context(), e, "info").Run() == nil {
 			return e
 		}
 	}
@@ -298,7 +299,7 @@ func isMissing(out string) bool {
 // freePort returns a port of 127.0.0.1 that was free a moment ago.
 func freePort(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,11 @@ func waitForRegistry(t *testing.T, registry string, limit time.Duration) {
 	client := &http.Client{Timeout: time.Second}
 	deadline := time.Now().Add(limit)
 	for {
-		resp, err := client.Get("http://" + registry + "/v2/")
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+registry+"/v2/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {

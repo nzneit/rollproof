@@ -58,7 +58,11 @@ func archiveOf(t *testing.T, n int) string {
 // tags returns the tags the run's registry lists for repository.
 func tags(t *testing.T, push, repository string) []string {
 	t.Helper()
-	resp, err := http.Get("http://" + push + "/v2/" + repository + "/tags/list")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+push+"/v2/"+repository+"/tags/list", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +129,11 @@ func TestPlaceOf(t *testing.T) {
 // status returns the status of a GET of path from the run's registry at push.
 func status(t *testing.T, push, path string) int {
 	t.Helper()
-	resp, err := http.Get("http://" + push + path)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+push+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

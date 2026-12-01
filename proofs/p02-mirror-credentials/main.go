@@ -490,12 +490,12 @@ func prove(ctx context.Context, c *checks, work string) {
 	}
 
 	// The two logging proxies: M over TLS under its prefix; R over HTTP on 5000 and TLS on 443.
-	mproxyPort, err := freePort()
+	mproxyPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port: %v", err)
 		return
 	}
-	rproxyPort, err := freePort()
+	rproxyPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port: %v", err)
 		return
@@ -723,7 +723,7 @@ func (p *proof) showPullMode() {
 // dir/file and realm, plain HTTP on 5000, published on a loopback port, and
 // waits until GET /v2/ answers 401. It returns the port.
 func (p *proof) authRegistry(name, dir, file, realm string) (string, lab.Container, error) {
-	port, err := freePort()
+	port, err := freePort(p.ctx)
 	if err != nil {
 		return "", lab.Container{}, err
 	}
@@ -867,8 +867,8 @@ func serial() (*big.Int, error) {
 }
 
 // freePort returns a port of 127.0.0.1 that was free a moment ago.
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+func freePort(ctx context.Context) (string, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", err
 	}
@@ -1021,7 +1021,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 	ws := p.watched()
 	before := make([]int, len(ws))
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1033,7 +1033,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 
 	o.reqs = map[string][]request{}
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1498,14 +1498,14 @@ func oneLine(s string) string {
 // settledLogs returns the container's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds: a line may reach the log a moment after
 // the request it records was answered.
-func settledLogs(c lab.Container) (string, error) {
-	prev, err := c.Logs()
+func settledLogs(ctx context.Context, c lab.Container) (string, error) {
+	prev, err := c.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := c.Logs()
+		cur, err := c.Logs(ctx)
 		if err != nil {
 			return "", err
 		}

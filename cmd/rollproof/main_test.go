@@ -930,7 +930,7 @@ func startChild(t *testing.T, fake string, env ...string) *helperChild {
 		t.Fatal(err)
 	}
 	c := &helperChild{exited: make(chan struct{})}
-	c.cmd = exec.Command(exe, "-test.run=^TestHelperProcess$")
+	c.cmd = exec.CommandContext(t.Context(), exe, "-test.run=^TestHelperProcess$")
 	for _, entry := range os.Environ() {
 		if !strings.HasPrefix(entry, "GITHUB_ACTIONS=") {
 			c.cmd.Env = append(c.cmd.Env, entry)

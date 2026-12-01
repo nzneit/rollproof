@@ -821,7 +821,7 @@ func (p *proof) startStandins() error {
 	if p.run, err = p.l.Registry(p.ctx, "run"); err != nil {
 		return err
 	}
-	port, err := freePort()
+	port, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
@@ -847,11 +847,11 @@ var tlsFlags = []string{"-https", ":443", "-cert", "/certs/server.pem", "-key", 
 
 // startProxies starts M's proxy and C's proxy and checks each from the runner.
 func (p *proof) startProxies(creg, mreg lab.Registry) error {
-	mport, err := freePort()
+	mport, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
-	cport, err := freePort()
+	cport, err := freePort(p.ctx)
 	if err != nil {
 		return err
 	}
@@ -1058,8 +1058,8 @@ func serial() (*big.Int, error) {
 	return rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 }
 
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+func freePort(ctx context.Context) (string, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", err
 	}
@@ -1248,7 +1248,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 	ws := p.watched()
 	before := make([]int, len(ws))
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -1260,7 +1260,7 @@ func (p *proof) observe(label string, files []hostsFile, act func()) (outcome, e
 
 	o.reqs = map[string][]request{}
 	for i, w := range ws {
-		log, err := settledLogs(w.c)
+		log, err := settledLogs(p.ctx, w.c)
 		if err != nil {
 			return o, err
 		}
@@ -2166,7 +2166,7 @@ func (p *proof) caseH() {
 	}
 	// M2's storage is a folder of the runner, filled through an open registry
 	// before M2 starts on it.
-	fillPort, err := freePort()
+	fillPort, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
@@ -2197,12 +2197,12 @@ func (p *proof) caseH() {
 		notRun("%v", err)
 		return
 	}
-	m2port, err := freePort()
+	m2port, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
 	}
-	tokPort, err := freePort()
+	tokPort, err := freePort(p.ctx)
 	if err != nil {
 		notRun("%v", err)
 		return
@@ -2276,7 +2276,7 @@ func (p *proof) caseH() {
 	resp.Body.Close()
 	info("h: from the runner, T's token for huser, then GET /v2/team/h/manifests/H at M2 with it: %d", resp.StatusCode)
 	if resp.StatusCode != 200 {
-		logs, _ := m2.Logs()
+		logs, _ := m2.Logs(p.ctx)
 		info("h: M2's own log, its last lines:")
 		lines := strings.Split(strings.TrimSpace(logs), "\n")
 		printLines("h:   ", strings.Join(lines[max(0, len(lines)-15):], "\n"))
@@ -2315,14 +2315,14 @@ func oneLine(s string) string {
 
 // settledLogs returns the container's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds.
-func settledLogs(c lab.Container) (string, error) {
-	prev, err := c.Logs()
+func settledLogs(ctx context.Context, c lab.Container) (string, error) {
+	prev, err := c.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := c.Logs()
+		cur, err := c.Logs(ctx)
 		if err != nil {
 			return "", err
 		}

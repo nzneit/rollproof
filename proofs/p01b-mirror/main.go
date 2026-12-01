@@ -218,7 +218,8 @@ func prove(ctx context.Context, c *checks, bins, certs string) {
 		} else {
 			c.ok("l.Down() returned no error")
 		}
-		if existed, err := removeVolume(l.Engine()); err != nil {
+		// The clean-up runs also after a signal has ended ctx, so the removal runs without its cancellation.
+		if existed, err := removeVolume(context.WithoutCancel(ctx), l.Engine()); err != nil {
 			c.fail("removing the volume %s after Down: %v", prefixedVolume, err)
 		} else {
 			c.ok("after Down, the volume %s is gone (it existed: %t)", prefixedVolume, existed)
@@ -256,7 +257,7 @@ func prove(ctx context.Context, c *checks, bins, certs string) {
 		return
 	}
 	info("run: Push %s, Node %s", p.run.Push, p.run.Node)
-	if log, err := p.run.Logs(); err == nil {
+	if log, err := p.run.Logs(ctx); err == nil {
 		for line := range strings.Lines(log) {
 			if strings.Contains(line, "version=") {
 				info("run's log: %s", strings.TrimSpace(line))
@@ -266,12 +267,12 @@ func prove(ctx context.Context, c *checks, bins, certs string) {
 	}
 
 	// Action 5: the two TLS registries.
-	projectPort, err := freePort()
+	projectPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port for project: %v", err)
 		return
 	}
-	prefixedPort, err := freePort()
+	prefixedPort, err := freePort(ctx)
 	if err != nil {
 		c.fail("a port for prefixed: %v", err)
 		return
@@ -289,7 +290,7 @@ func prove(ctx context.Context, c *checks, bins, certs string) {
 	}
 	info("project: %s, port %s, address %s", p.project.Name, projectPort, p.project.Address)
 
-	if existed, err := removeVolume(l.Engine()); err != nil {
+	if existed, err := removeVolume(ctx, l.Engine()); err != nil {
 		c.fail("removing the volume %s before prefixed starts: %v", prefixedVolume, err)
 		return
 	} else if existed {
@@ -486,8 +487,8 @@ func serial() (*big.Int, error) {
 }
 
 // freePort returns a port of 127.0.0.1 that was free a moment ago.
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+func freePort(ctx context.Context) (string, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", err
 	}
@@ -556,12 +557,12 @@ func copyImage(ctx context.Context, src, dst string, tr http.RoundTripper) error
 // not implemented and a missing volume makes it fail, so the result is judged
 // by whether the volume is still listed afterwards. existed says whether the
 // command removed it.
-func removeVolume(engine string) (existed bool, err error) {
-	out, rmErr := exec.Command(engine, "volume", "rm", "-f", prefixedVolume).CombinedOutput()
+func removeVolume(ctx context.Context, engine string) (existed bool, err error) {
+	out, rmErr := exec.CommandContext(ctx, engine, "volume", "rm", "-f", prefixedVolume).CombinedOutput()
 	if rmErr == nil {
 		return true, nil
 	}
-	ls, err := exec.Command(engine, "volume", "ls", "-q").Output()
+	ls, err := exec.CommandContext(ctx, engine, "volume", "ls", "-q").Output()
 	if err != nil {
 		return false, fmt.Errorf("%s volume ls -q: %w (after %s volume rm -f %s: %v\n%s)", engine, err, engine, prefixedVolume, rmErr, out)
 	}
@@ -638,7 +639,7 @@ func (p *proof) pullCase(label, text, ref string) (outcome, error) {
 	regs := p.registries()
 	before := make([]int, len(regs))
 	for i, r := range regs {
-		log, err := settledLogs(r.c)
+		log, err := settledLogs(p.ctx, r.c)
 		if err != nil {
 			return o, err
 		}
@@ -658,7 +659,7 @@ func (p *proof) pullCase(label, text, ref string) (outcome, error) {
 
 	o.reqs = map[string][]request{}
 	for i, r := range regs {
-		log, err := settledLogs(r.c)
+		log, err := settledLogs(p.ctx, r.c)
 		if err != nil {
 			return o, err
 		}
@@ -979,14 +980,14 @@ func hasSuffix(reqs []request, suffix string, status int) bool {
 // settledLogs returns the container's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds: a line may reach the log a moment after
 // the request it records was answered.
-func settledLogs(c lab.Container) (string, error) {
-	prev, err := c.Logs()
+func settledLogs(ctx context.Context, c lab.Container) (string, error) {
+	prev, err := c.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := c.Logs()
+		cur, err := c.Logs(ctx)
 		if err != nil {
 			return "", err
 		}

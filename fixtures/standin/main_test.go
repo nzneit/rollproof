@@ -42,7 +42,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 		{"/v2/", "", 404},
 	} {
 		reached = nil
-		req := httptest.NewRequest("GET", c.path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), "GET", c.path, nil)
 		req.SetBasicAuth("u", "p")
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -68,7 +68,7 @@ func TestHandlerStripsThePrefix(t *testing.T) {
 
 	reached = nil
 	plain := newHandler(reg, nil, "u", "p", io.Discard)
-	req := httptest.NewRequest("GET", "/v2/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), "GET", "/v2/", nil)
 	req.SetBasicAuth("u", "p")
 	rec := httptest.NewRecorder()
 	plain.ServeHTTP(rec, req)
@@ -93,7 +93,7 @@ func TestHandlerAsksForALogin(t *testing.T) {
 	}
 	h := newHandler(reg, []string{"/docker-io"}, "u", "p", io.Discard)
 	for _, c := range cases {
-		req := httptest.NewRequest("GET", "/docker-io/v2/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), "GET", "/docker-io/v2/", nil)
 		c.auth(req)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -114,10 +114,10 @@ func TestHandlerLogsEachRequest(t *testing.T) {
 	var log bytes.Buffer
 	h := newHandler(reg, []string{"/docker-io"}, "u", "p", &log)
 
-	first := httptest.NewRequest("HEAD", "/docker-io/v2/x/manifests/d?ns=docker.io", nil)
+	first := httptest.NewRequestWithContext(t.Context(), "HEAD", "/docker-io/v2/x/manifests/d?ns=docker.io", nil)
 	first.SetBasicAuth("u", "p")
 	h.ServeHTTP(httptest.NewRecorder(), first)
-	second := httptest.NewRequest("GET", "/real/v2/", nil)
+	second := httptest.NewRequestWithContext(t.Context(), "GET", "/real/v2/", nil)
 	h.ServeHTTP(httptest.NewRecorder(), second)
 
 	want := "REQ HEAD /docker-io/v2/x/manifests/d user=u status=200\n" +
@@ -128,7 +128,7 @@ func TestHandlerLogsEachRequest(t *testing.T) {
 }
 
 func TestLogConnections(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,12 +145,13 @@ func TestLogConnections(t *testing.T) {
 		}
 	}()
 
-	first, err := net.Dial("tcp", ln.Addr().String())
+	var dialer net.Dialer
+	first, err := dialer.DialContext(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	serverFirst := <-accepted
-	second, err := net.Dial("tcp", ln.Addr().String())
+	second, err := dialer.DialContext(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +202,11 @@ func TestLoadImages(t *testing.T) {
 		t.Errorf("standard output = %q, want %q", out, want)
 	}
 
-	resp, err := http.Get(reg.URL + "/v2/" + repository + "/manifests/" + digest.String())
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, reg.URL+"/v2/"+repository+"/manifests/"+digest.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +259,7 @@ func TestCheck(t *testing.T) {
 		t.Errorf("check of a TLS server that answers 401 = %v, want nil", err)
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

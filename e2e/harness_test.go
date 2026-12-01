@@ -67,12 +67,13 @@ var archiveDigests = map[string]string{}
 // busybox's archive when .tools/ does not hold it, and then runs the tests. A failure prints the
 // command and its output to standard error and exits 1.
 func TestMain(m *testing.M) {
+	ctx := context.Background()
 	var err error
 	if majors, err = helmMajors(os.Getenv(helmVar)); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e:", err)
 		os.Exit(1)
 	}
-	engine = pickEngine()
+	engine = pickEngine(ctx)
 	if engine == "" {
 		fmt.Fprintln(os.Stderr, "e2e: no container engine: set KIND_EXPERIMENTAL_PROVIDER, or install docker, nerdctl or podman")
 		os.Exit(1)
@@ -89,18 +90,18 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "kubectl is missing under .tools/; run: go run ./hack/fetchhelm")
 		os.Exit(1)
 	}
-	checkHelmMajor("helm-3", "v3.")
-	checkHelmMajor("helm-4", "v4.")
-	if err := goBuild("build", "-trimpath", "-ldflags", "-s -w -X main.version=dev", "-o", filepath.Join("bin", "rollproof"), "./cmd/rollproof"); err != nil {
+	checkHelmMajor(ctx, "helm-3", "v3.")
+	checkHelmMajor(ctx, "helm-4", "v4.")
+	if err := goBuild(ctx, "build", "-trimpath", "-ldflags", "-s -w -X main.version=dev", "-o", filepath.Join("bin", "rollproof"), "./cmd/rollproof"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	for _, version := range []string{"previous", "candidate"} {
-		buildImage("rollproof-fixture:"+version, "./fixtures/service", "-s -w -X main.version="+version, "svc")
+		buildImage(ctx, "rollproof-fixture:"+version, "./fixtures/service", "-s -w -X main.version="+version, "svc")
 	}
-	buildImage("rollproof-fixture-probe:dev", "./fixtures/probe", "-s -w", "probe")
-	fetchBusybox()
-	dir := saveArchives()
+	buildImage(ctx, "rollproof-fixture-probe:dev", "./fixtures/probe", "-s -w", "probe")
+	fetchBusybox(ctx)
+	dir := saveArchives(ctx)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -109,13 +110,13 @@ func TestMain(m *testing.M) {
 // pickEngine returns the engine's command name: KIND_EXPERIMENTAL_PROVIDER when
 // it names docker, podman or nerdctl, else the first of docker, nerdctl and
 // podman whose info command exits 0, else "".
-func pickEngine() string {
+func pickEngine(ctx context.Context) string {
 	switch p := os.Getenv("KIND_EXPERIMENTAL_PROVIDER"); p {
 	case "docker", "podman", "nerdctl":
 		return p
 	}
 	for _, name := range []string{"docker", "nerdctl", "podman"} {
-		if err := exec.Command(name, "info").Run(); err == nil {
+		if err := exec.CommandContext(ctx, name, "info").Run(); err == nil {
 			return name
 		}
 	}
@@ -129,10 +130,10 @@ func helmEnv(dir string) []string {
 
 // checkHelmMajor fails unless the Helm binary of major prints a version that begins prefix. A
 // failure names the binary and what it printed, and exits 1.
-func checkHelmMajor(major, prefix string) {
+func checkHelmMajor(ctx context.Context, major, prefix string) {
 	dir := filepath.Join(root, ".tools", major)
 	binary := filepath.Join(dir, "helm")
-	cmd := exec.Command(binary, "version", "--short")
+	cmd := exec.CommandContext(ctx, binary, "version", "--short")
 	cmd.Dir = dir
 	cmd.Env = helmEnv(dir)
 	out, err := cmd.CombinedOutput()
@@ -149,8 +150,8 @@ func checkHelmMajor(major, prefix string) {
 
 // goBuild runs go with args in root, with CGO_ENABLED=0 in its environment. An error names the
 // command and holds its output.
-func goBuild(args ...string) error {
-	cmd := exec.Command("go", args...)
+func goBuild(ctx context.Context, args ...string) error {
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -161,8 +162,8 @@ func goBuild(args ...string) error {
 
 // engineDo runs the engine with args in root. A failure prints the command and its output and
 // exits 1, after removing each path in cleanup.
-func engineDo(cleanup []string, args ...string) {
-	cmd := exec.Command(engine, args...)
+func engineDo(ctx context.Context, cleanup []string, args ...string) {
+	cmd := exec.CommandContext(ctx, engine, args...)
 	cmd.Dir = root
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -178,13 +179,13 @@ func engineDo(cleanup []string, args ...string) {
 // and the Dockerfile in pkg's folder, in a temporary folder that it removes when the image is
 // built. The image of the fixture service is rollproof-fixture:VERSION, and that of the fixture
 // probe rollproof-fixture-probe:dev.
-func buildImage(tag, pkg, ldflags, bin string) {
+func buildImage(ctx context.Context, tag, pkg, ldflags, bin string) {
 	dir, err := os.MkdirTemp("", "rollproof-image-")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "e2e: a temporary folder for %s: %v\n", tag, err)
 		os.Exit(1)
 	}
-	if err := goBuild("build", "-trimpath", "-ldflags", ldflags, "-o", filepath.Join(dir, bin), pkg); err != nil {
+	if err := goBuild(ctx, "build", "-trimpath", "-ldflags", ldflags, "-o", filepath.Join(dir, bin), pkg); err != nil {
 		os.RemoveAll(dir)
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -198,14 +199,14 @@ func buildImage(tag, pkg, ldflags, bin string) {
 		fmt.Fprintf(os.Stderr, "e2e: the Dockerfile of %s: %v\n", pkg, err)
 		os.Exit(1)
 	}
-	engineDo([]string{dir}, "build", "-t", tag, dir)
+	engineDo(ctx, []string{dir}, "build", "-t", tag, dir)
 	os.RemoveAll(dir)
 }
 
 // fetchBusybox puts busybox 1.37.0 for linux/amd64 at busyboxArchive unless a whole image
 // archive is there: it pulls busyboxRef, tags it rollproof-fixture-busybox:1.37.0, and saves it to
 // a temporary name beside the archive, renamed into place once the save succeeded.
-func fetchBusybox() {
+func fetchBusybox(ctx context.Context) {
 	err := readableArchive(busyboxArchive)
 	if err == nil {
 		return
@@ -214,10 +215,10 @@ func fetchBusybox() {
 		fmt.Fprintf(os.Stderr, "e2e: %s cannot be used (%v); making it again\n", busyboxArchive, err)
 	}
 	const tag = "rollproof-fixture-busybox:1.37.0"
-	engineDo(nil, "pull", "--platform", "linux/amd64", busyboxRef)
-	engineDo(nil, "tag", busyboxRef, tag)
+	engineDo(ctx, nil, "pull", "--platform", "linux/amd64", busyboxRef)
+	engineDo(ctx, nil, "tag", busyboxRef, tag)
 	tmp := busyboxArchive + ".partial"
-	engineDo([]string{tmp}, "save", "-o", tmp, tag)
+	engineDo(ctx, []string{tmp}, "save", "-o", tmp, tag)
 	if err := os.Rename(tmp, busyboxArchive); err != nil {
 		os.Remove(tmp)
 		fmt.Fprintf(os.Stderr, "e2e: busybox's archive: %v\n", err)
@@ -245,7 +246,7 @@ func readableArchive(path string) error {
 // saveArchives saves rollproof-fixture:previous and :candidate as archives into a new temporary
 // folder, records their paths in archives and their digests in archiveDigests, and returns the
 // folder. A failure removes the folder and exits 1.
-func saveArchives() string {
+func saveArchives(ctx context.Context) string {
 	dir, err := os.MkdirTemp("", "rollproof-fixture-archives-")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "e2e: a temporary folder for the archives: %v\n", err)
@@ -253,7 +254,7 @@ func saveArchives() string {
 	}
 	for _, entry := range []string{"previous", "candidate"} {
 		path := filepath.Join(dir, entry+".tar")
-		engineDo([]string{dir}, "save", "-o", path, "rollproof-fixture:"+entry)
+		engineDo(ctx, []string{dir}, "save", "-o", path, "rollproof-fixture:"+entry)
 		var digest v1.Hash
 		img, err := tarball.ImageFromPath(path, nil)
 		if err == nil {
@@ -545,7 +546,7 @@ func renderManifests(t *testing.T, f fixture, dir string, env []string) {
 		if err := os.WriteFile(valuesFile, b, 0o644); err != nil {
 			t.Fatalf("%s: the values of %s: %v", f.name, m.file, err)
 		}
-		cmd := exec.Command(filepath.Join(root, ".tools", f.helm, "helm"), "template", "orders",
+		cmd := exec.CommandContext(t.Context(), filepath.Join(root, ".tools", f.helm, "helm"), "template", "orders",
 			filepath.Join(root, "fixtures", "chart"), "-f", valuesFile)
 		cmd.Dir = root
 		cmd.Env = env
@@ -565,7 +566,7 @@ func renderManifests(t *testing.T, f fixture, dir string, env []string) {
 // made. It only reads: the harness removes nothing.
 func checkClusterGone(t *testing.T, f fixture) {
 	t.Helper()
-	out, err := exec.Command(engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s: %s ps -a: %v\n%s", f.name, engine, err, out)
 	}
@@ -586,7 +587,7 @@ func checkClusterGone(t *testing.T, f fixture) {
 // started.
 func checkClusterKept(t *testing.T, f fixture) {
 	t.Helper()
-	out, err := exec.Command(engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s: %s ps -a: %v\n%s", f.name, engine, err, out)
 	}
@@ -614,7 +615,9 @@ func checkClusterKept(t *testing.T, f fixture) {
 // rollproof-e2e-, and then the run folder of the cluster rollproof-e2e. It removes nothing else.
 func removeKeptCluster(t *testing.T) {
 	t.Helper()
-	out, err := exec.Command(engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
+	// A clean-up runs after the test's context has ended, so its commands run without its cancellation.
+	ctx := context.WithoutCancel(t.Context())
+	out, err := exec.CommandContext(ctx, engine, "ps", "-a", "--format", "{{.Names}}").CombinedOutput()
 	if err != nil {
 		t.Errorf("%s ps -a: %v\n%s", engine, err, out)
 		return
@@ -623,7 +626,7 @@ func removeKeptCluster(t *testing.T) {
 		if !strings.HasPrefix(name, "rollproof-e2e-") {
 			continue
 		}
-		if out, err := exec.Command(engine, "rm", "-f", "-v", name).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, engine, "rm", "-f", "-v", name).CombinedOutput(); err != nil {
 			t.Errorf("%s rm -f -v %s: %v\n%s", engine, name, err, out)
 		}
 	}

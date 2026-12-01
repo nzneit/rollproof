@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -97,11 +98,11 @@ func lines(t *testing.T, o *output) []map[string]any {
 }
 
 // start runs the probe with env in a goroutine. It returns the output, term, and run's result.
-func start(env map[string]string) (*output, chan struct{}, <-chan error) {
+func start(ctx context.Context, env map[string]string) (*output, chan struct{}, <-chan error) {
 	o := &output{}
 	term := make(chan struct{})
 	done := make(chan error, 1)
-	go func() { done <- run(func(k string) string { return env[k] }, o, term) }()
+	go func() { done <- run(ctx, func(k string) string { return env[k] }, o, term) }()
 	return o, term, done
 }
 
@@ -120,7 +121,7 @@ func returns(t *testing.T, done <-chan error, d time.Duration) {
 
 func TestWritesALinePerCheck(t *testing.T) {
 	s := target(t, 200, "previous\n")
-	o, term, done := start(map[string]string{"TARGET": s.url})
+	o, term, done := start(t.Context(), map[string]string{"TARGET": s.url})
 	time.Sleep(300 * time.Millisecond)
 	close(term)
 	returns(t, done, time.Second)
@@ -138,7 +139,7 @@ func TestWritesALinePerCheck(t *testing.T) {
 
 func TestFailedCheckLines(t *testing.T) {
 	s := target(t, 503, "unavailable\n")
-	o, term, done := start(map[string]string{"TARGET": s.url})
+	o, term, done := start(t.Context(), map[string]string{"TARGET": s.url})
 	time.Sleep(200 * time.Millisecond)
 	close(term)
 	returns(t, done, time.Second)
@@ -156,7 +157,7 @@ func TestFailedCheckLines(t *testing.T) {
 
 func TestSilentOnceItReadsTheVersion(t *testing.T) {
 	s := target(t, 200, "previous\n", "previous\n", "previous\n", "candidate\n")
-	o, term, done := start(map[string]string{"TARGET": s.url, "ON_VERSION": "silent", "VERSION": "candidate"})
+	o, term, done := start(t.Context(), map[string]string{"TARGET": s.url, "ON_VERSION": "silent", "VERSION": "candidate"})
 	time.Sleep(500 * time.Millisecond)
 	if n := len(lines(t, o)); n != 3 {
 		t.Fatalf("%d lines after 500 ms, want 3", n)
@@ -171,7 +172,7 @@ func TestSilentOnceItReadsTheVersion(t *testing.T) {
 
 func TestExitsOnceItReadsTheVersion(t *testing.T) {
 	s := target(t, 200, "previous\n", "previous\n", "previous\n", "candidate\n")
-	o, _, done := start(map[string]string{"TARGET": s.url, "ON_VERSION": "exit", "VERSION": "candidate"})
+	o, _, done := start(t.Context(), map[string]string{"TARGET": s.url, "ON_VERSION": "exit", "VERSION": "candidate"})
 	returns(t, done, 2*time.Second)
 	if n := len(lines(t, o)); n != 3 {
 		t.Errorf("%d lines, want 3", n)
@@ -181,7 +182,7 @@ func TestExitsOnceItReadsTheVersion(t *testing.T) {
 func TestFailsFirstEveryTwoMilliseconds(t *testing.T) {
 	s := target(t, 200, "previous\n")
 	began := time.Now()
-	o, term, done := start(map[string]string{"TARGET": s.url, "FAIL_FIRST": "200ms"})
+	o, term, done := start(t.Context(), map[string]string{"TARGET": s.url, "FAIL_FIRST": "200ms"})
 	time.Sleep(500 * time.Millisecond)
 	close(term)
 	returns(t, done, time.Second)
@@ -208,7 +209,7 @@ func TestFailsFirstEveryTwoMilliseconds(t *testing.T) {
 }
 
 func TestRejectsAnUnknownOnVersion(t *testing.T) {
-	o, _, done := start(map[string]string{"TARGET": "http://127.0.0.1:1", "ON_VERSION": "bogus"})
+	o, _, done := start(t.Context(), map[string]string{"TARGET": "http://127.0.0.1:1", "ON_VERSION": "bogus"})
 	select {
 	case err := <-done:
 		if err == nil || !strings.Contains(err.Error(), "ON_VERSION") {
@@ -225,7 +226,7 @@ func TestRejectsAnUnknownOnVersion(t *testing.T) {
 func TestRejectsABadFailFirst(t *testing.T) {
 	for _, value := range []string{"soon", "-5s"} {
 		t.Run(value, func(t *testing.T) {
-			o, _, done := start(map[string]string{"TARGET": "http://127.0.0.1:1", "FAIL_FIRST": value})
+			o, _, done := start(t.Context(), map[string]string{"TARGET": "http://127.0.0.1:1", "FAIL_FIRST": value})
 			select {
 			case err := <-done:
 				if err == nil || !strings.Contains(err.Error(), "FAIL_FIRST") {

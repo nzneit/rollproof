@@ -382,7 +382,7 @@ func TestLoopbackProblems(t *testing.T) {
 }
 
 func TestCutScript(t *testing.T) {
-	if out, err := exec.Command("sh", "-n", "-c", cutScript).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "sh", "-n", "-c", cutScript).CombinedOutput(); err != nil {
 		t.Fatalf("sh -n rejected the cut: %v\n%s", err, out)
 	}
 	for _, want := range []string{"-I OUTPUT 1 -j ROLLPROOF-CUT", "-I FORWARD 1 -j ROLLPROOF-CUT"} {

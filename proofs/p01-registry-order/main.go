@@ -203,7 +203,7 @@ func prove(ctx context.Context, c *checks, dir string) {
 		return
 	}
 	info("run: Push %s, Node %s; real: Push %s, Node %s", p.run.Push, p.run.Node, p.real.Push, p.real.Node)
-	if log, err := p.run.Logs(); err == nil {
+	if log, err := p.run.Logs(ctx); err == nil {
 		for line := range strings.Lines(log) {
 			if strings.Contains(line, "version=") {
 				info("run's log: %s", strings.TrimSpace(line))
@@ -454,14 +454,14 @@ func hasSuffix(reqs []request, suffix string, status int) bool {
 // settledLogs returns the registry's log once two reads 500 ms apart agree,
 // or the last read after 5 seconds: a line may reach the log a moment after
 // the request it records was answered.
-func settledLogs(r lab.Registry) (string, error) {
-	prev, err := r.Logs()
+func settledLogs(ctx context.Context, r lab.Registry) (string, error) {
+	prev, err := r.Logs(ctx)
 	if err != nil {
 		return "", err
 	}
 	for range 10 {
 		time.Sleep(500 * time.Millisecond)
-		cur, err := r.Logs()
+		cur, err := r.Logs(ctx)
 		if err != nil {
 			return "", err
 		}
@@ -477,11 +477,11 @@ func settledLogs(r lab.Registry) (string, error) {
 // requests under /v2/ that each registry logged since. It prints each of
 // them as an info line labelled label.
 func (p *proof) observe(label string, act func()) (inRun, inReal []request, err error) {
-	runBefore, err := settledLogs(p.run)
+	runBefore, err := settledLogs(p.ctx, p.run)
 	if err != nil {
 		return nil, nil, err
 	}
-	realBefore, err := settledLogs(p.real)
+	realBefore, err := settledLogs(p.ctx, p.real)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -492,7 +492,7 @@ func (p *proof) observe(label string, act func()) (inRun, inReal []request, err 
 		before int
 		into   *[]request
 	}{{"run", p.run, len(runBefore), &inRun}, {"real", p.real, len(realBefore), &inReal}} {
-		log, err := settledLogs(r.reg)
+		log, err := settledLogs(p.ctx, r.reg)
 		if err != nil {
 			return nil, nil, err
 		}

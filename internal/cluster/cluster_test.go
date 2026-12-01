@@ -80,9 +80,9 @@ func testEngine(t *testing.T) Engine {
 }
 
 // engine runs the engine's command line on the runner and returns its combined output, trimmed.
-func engine(t *testing.T, e Engine, args ...string) (string, error) {
+func engine(ctx context.Context, t *testing.T, e Engine, args ...string) (string, error) {
 	t.Helper()
-	out, err := exec.Command(e.Binary, args...).CombinedOutput()
+	out, err := exec.CommandContext(ctx, e.Binary, args...).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -241,7 +241,7 @@ func TestCreateAndDelete(t *testing.T) {
 	if err := c.Delete(ctx); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	names, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+	names, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	if err := os.WriteFile(old, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := engine(t, e, "run", "-d", "--name", s.Name+"-registry", DefaultRegistryImage); err != nil {
+	if out, err := engine(t.Context(), t, e, "run", "-d", "--name", s.Name+"-registry", DefaultRegistryImage); err != nil {
 		t.Fatalf("start a leftover registry: %v\n%s", err, out)
 	}
 
@@ -283,7 +283,7 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 	created := func() map[string]time.Time {
 		m := map[string]time.Time{}
 		for _, n := range c.Nodes() {
-			out, err := engine(t, e, "inspect", "--format", "{{.Created}}", n)
+			out, err := engine(t.Context(), t, e, "inspect", "--format", "{{.Created}}", n)
 			if err != nil {
 				t.Fatalf("inspect %s: %v\n%s", n, err, out)
 			}
@@ -311,10 +311,11 @@ func TestCreateReplacesLeftovers(t *testing.T) {
 func TestRefusesANameWithoutThePrefix(t *testing.T) {
 	ctx := context.Background()
 	e := testEngine(t)
-	if out, err := engine(t, e, "run", "-d", "--name", "other-registry", DefaultRegistryImage); err != nil {
+	if out, err := engine(t.Context(), t, e, "run", "-d", "--name", "other-registry", DefaultRegistryImage); err != nil {
 		t.Fatalf("start other-registry: %v\n%s", err, out)
 	}
-	t.Cleanup(func() { engine(t, e, "rm", "-f", "-v", "other-registry") })
+	// A clean-up runs after the test's context has ended, so its command runs without its cancellation.
+	t.Cleanup(func() { engine(context.WithoutCancel(t.Context()), t, e, "rm", "-f", "-v", "other-registry") })
 
 	_, err := Create(ctx, Spec{Name: "other", RunDir: RunDir("other"), Workers: 1, Namespace: "app", Timeout: time.Minute}, e)
 	if err == nil {
@@ -323,7 +324,7 @@ func TestRefusesANameWithoutThePrefix(t *testing.T) {
 	if c := verdict.AsCondition(err); c.Code != verdict.InternalError {
 		t.Fatalf("Create(other) = %v, want internal-error", err)
 	}
-	if out, err := engine(t, e, "inspect", "--format", "{{.State.Running}}", "other-registry"); err != nil || out != "true" {
+	if out, err := engine(t.Context(), t, e, "inspect", "--format", "{{.State.Running}}", "other-registry"); err != nil || out != "true" {
 		t.Errorf("other-registry: running %q, %v; want true", out, err)
 	}
 }
@@ -371,7 +372,7 @@ func TestKeepAfterFailure(t *testing.T) {
 	e := testEngine(t)
 	const missing = "rollproof.test/no-such-registry@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	containers := func(name string) []string {
-		out, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+		out, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -569,7 +570,7 @@ func TestAnAbandonedCreateIsRemovedByTheNextRun(t *testing.T) {
 
 	abandoned := func() []string {
 		t.Helper()
-		out, err := engine(t, e, "ps", "-a", "--format", "{{.Names}}")
+		out, err := engine(t.Context(), t, e, "ps", "-a", "--format", "{{.Names}}")
 		if err != nil {
 			t.Fatalf("%s ps: %v\n%s", e.Binary, err, out)
 		}

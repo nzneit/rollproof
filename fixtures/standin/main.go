@@ -292,7 +292,7 @@ func main() {
 
 	out := &syncWriter{w: os.Stdout}
 	reg := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
-	plain, err := net.Listen("tcp", "127.0.0.1:0")
+	plain, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		fatal(err)
 	}

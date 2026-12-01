@@ -10,6 +10,7 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"flag"
@@ -95,7 +96,11 @@ func fetchOne(base string, sums map[key]string, dir, version, major string) erro
 		return nil
 	}
 
-	resp, err := http.Get(fmt.Sprintf("%s/helm-v%s-linux-%s.tar.gz", base, version, arch))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, fmt.Sprintf("%s/helm-v%s-linux-%s.tar.gz", base, version, arch), nil)
+	if err != nil {
+		return fmt.Errorf("helm %s: %w", version, err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("helm %s: %w", version, err)
 	}
@@ -152,7 +157,11 @@ func fetchKubectl(base, arch, sum, dir string) error {
 		return nil
 	}
 
-	resp, err := http.Get(fmt.Sprintf("%s/release/v%s/bin/linux/%s/kubectl", base, kubectlVersion, arch))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, fmt.Sprintf("%s/release/v%s/bin/linux/%s/kubectl", base, kubectlVersion, arch), nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
@@ -294,7 +303,11 @@ func printChecksums(base, kubectlBase string) error {
 }
 
 func hashURL(url string) (string, error) {
-	resp, err := http.Get(url)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -310,7 +323,11 @@ func hashURL(url string) (string, error) {
 }
 
 func getText(url string) (string, error) {
-	resp, err := http.Get(url)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err
 	}
