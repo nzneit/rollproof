@@ -148,9 +148,21 @@ export function sentencesWithLines(block: Block): { text: string; line: number }
   });
 }
 
-// Whether a text opens with a fence, on its first line, and so is code.
-export function opensWithFence(text: string): boolean {
-  return fences(text)[0]?.line === 1;
+// Whether a text is one fenced block and nothing else: its first line
+// opens the fence, and its last line closes it. One newline at the very
+// end is allowed; a blank line before the opening fence or after the
+// closing one makes the text no block, nor does a fence that is not closed.
+export function isOneBlock(text: string): boolean {
+  const lines = text.split("\n");
+  if (text.endsWith("\n")) {
+    lines.pop();
+  }
+  const opening = /^ *(`{3,}|~{3,})/.exec(lines[0]);
+  if (opening === null || lines.length < 2 || fences(text).length !== 1) {
+    return false;
+  }
+  const marker = opening[1];
+  return new RegExp(`^ *${marker[0]}{${marker.length},} *$`).test(lines[lines.length - 1]);
 }
 
 // The lines of the first code block of a text, fences left out, or

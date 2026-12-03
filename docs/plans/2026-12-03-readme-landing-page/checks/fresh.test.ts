@@ -125,3 +125,11 @@ test("fresh short code", () => {
   expect(where([code], [], reader(`# R\n\n${block.replace("a  b", "a b")}\n`)))
     .toEqual(["README.md:3"]);
 });
+
+test("fresh takes a short with words after its block as words", () => {
+  const mixed: Unit = {
+    ...MOVED, kind: "code", text: "```sh\nls\n```", outcome: "short", in: "R",
+    short: "```text\nx\n```\nThen run it.", full: "moves",
+  };
+  expect(where([mixed], [], reader("# R\n\n```text\nx\n```\n"))).toEqual(["README.md:3"]);
+});

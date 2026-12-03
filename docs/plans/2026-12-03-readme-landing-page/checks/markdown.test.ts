@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  blockReader, blocks, codeLines, fences, linksOf, opensWithFence, plain, sentences,
+  blockReader, blocks, codeLines, fences, isOneBlock, linksOf, plain, sentences,
   sentencesWithLines, slug, words,
 } from "./markdown";
 import type { Block } from "./markdown";
@@ -189,8 +189,18 @@ test("blockReader gives a file's blocks, reading it once, and undefined for a fi
   expect(missed).toEqual(["b.md"]);
 });
 
-test("opensWithFence tells a text that opens with a fence", () => {
-  expect(opensWithFence("```text\na\n```")).toBe(true);
-  expect(opensWithFence("Run ls.")).toBe(false);
-  expect(opensWithFence("Run:\n```sh\nls\n```")).toBe(false);
+test("isOneBlock takes one closed fenced block and nothing else", () => {
+  expect(isOneBlock("```text\na\n```")).toBe(true);
+  expect(isOneBlock("```text\na\n```\n")).toBe(true);
+  expect(isOneBlock("```\n```")).toBe(true);
+  expect(isOneBlock("```text\na\n```\nThen run it.")).toBe(false);
+  expect(isOneBlock("```text\na")).toBe(false);
+  expect(isOneBlock("````text\na\n```")).toBe(false);
+  expect(isOneBlock("Run ls.")).toBe(false);
+  expect(isOneBlock("Run:\n```sh\nls\n```")).toBe(false);
+});
+
+test("isOneBlock takes no block with a blank line before or after it", () => {
+  expect(isOneBlock("\n```text\na\n```")).toBe(false);
+  expect(isOneBlock("```text\na\n```\n\n")).toBe(false);
 });

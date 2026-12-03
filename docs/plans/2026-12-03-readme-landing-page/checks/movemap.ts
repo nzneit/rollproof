@@ -1,6 +1,6 @@
 // The move map's rows and loaders, the pages, and a file at BASE.
 import { readFileSync } from "node:fs";
-import { blockReader, plain, sentences } from "./markdown";
+import { blockReader, isOneBlock, plain, sentences } from "./markdown";
 import type { Block } from "./markdown";
 import type { Checked, Finding, Read } from "./result";
 
@@ -145,6 +145,12 @@ export function rowsFor(units: Unit[], news: NewSentence[], path: string):
       unit.page === path || (path === "README.md" && unit.in !== undefined)),
     news: news.filter((sentence) => sentence.file === path),
   };
+}
+
+// Whether the unit's short is code: it is one fenced block and nothing
+// else. Any other short is words, and so is a short that is missing.
+export function shortIsCode(unit: Unit): boolean {
+  return unit.short !== undefined && isOneBlock(unit.short);
 }
 
 // Whether a page gains the unit's words: the unit moves to it, is copied

@@ -159,7 +159,7 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   - `moves`: `page` holds X once, in a block whose `heading` is the row's.
   - `there`: `page` holds `quote` under `heading`.
   - `short`: `README.md` holds `short` once, under `in`, and the full unit is placed as `full` says.
-    A `short` that opens with a fence is code, and is compared by its lines.
+    A `short` that is one fenced block and nothing else is code, and is compared by its lines.
   - `retired`: a non-empty `instead` is in the `plain` text of `README.md`, of `PAGES`, of the
     tool's design, of the workflow or of `hack/actioncheck/main.go`. Other retired units are not
     counted.
@@ -178,8 +178,8 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   `text` of a `NewSentence` of that file. A unit's words in `README.md` are X when its outcome is
   `stays` or `copied`, and its `short` when it is `short`. On a new page they are X when the page is
   its `page` and its outcome is `moves` or `copied`, or `short` with full `moves`. X is `now`, or
-  else `text`. Code is compared as in `placed`. A `short` that opens with a fence is code; any other
-  `short` is words.
+  else `text`. Code is compared as in `placed`. A `short` that is one fenced block and nothing else
+  is code; any other `short` is words.
 
 - [ ] **Step 11: Test `pages`.** `base` holds `docs/testing.md` as
   `"# T\n\n## 2. S\n\nOld one. Kept.\n"`, and `read` as

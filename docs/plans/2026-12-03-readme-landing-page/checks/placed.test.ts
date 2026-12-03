@@ -157,13 +157,22 @@ test("placed citation link", () => {
   expect(whereNow({ ...CITED, now })).toEqual([]);
 });
 
+const CITATION_FAULT = "Its now neither keeps its citation nor is its text without it.";
+
+// The findings of placed for unit, with the README holding its now under "R".
+function findingsNow(unit: Unit) {
+  const read = reader({ "README.md": `# R\n\n${unit.now}\n`, "docs/testing.md": TESTING });
+  return placed([unit], read).findings;
+}
+
 test("placed citation words", () => {
-  expect(whereNow({ ...CITED, now: "It runs the test with one step (design, section 9)." }))
-    .toEqual(["map:1"]);
+  expect(findingsNow({ ...CITED, now: "It runs the test with one step (design, section 9)." }))
+    .toEqual([{ where: "map:1", what: CITATION_FAULT }]);
 });
 
 test("placed citation other", () => {
-  expect(whereNow({ ...CITED, now: "It runs the test with two steps." })).toEqual(["map:1"]);
+  expect(findingsNow({ ...CITED, now: "It runs the test with two steps." }))
+    .toEqual([{ where: "map:1", what: CITATION_FAULT }]);
 });
 
 test("placed citation removed, with a link that is no design citation kept", () => {
@@ -185,4 +194,18 @@ test("placed short code", () => {
   expect(where([SHORT_CODE], `# R\n\n${SHORT_BLOCK.replace("a  b", "a b")}\n`))
     .toEqual(["map:2"]);
   expect(where([SHORT_CODE], `# R\n\n## Other\n\n${SHORT_BLOCK}\n`)).toEqual(["map:2"]);
+});
+
+test("placed takes a short with words after its block as words", () => {
+  const mixed: Unit = { ...SHORT_CODE, short: "```text\nx\n```\nThen run it." };
+  expect(where([mixed], "# R\n\n```text\nx\n```\n")).toEqual(["map:2"]);
+});
+
+test("placed takes the sentence short of a code unit as words", () => {
+  const sentence: Unit = { ...SHORT_CODE, short: "Run ls." };
+  expect(where([sentence], "# R\n\nRun ls.\n")).toEqual([]);
+});
+
+test("placed finds a code short that the README holds twice", () => {
+  expect(where([SHORT_CODE], `# R\n\n${SHORT_BLOCK}\n\n${SHORT_BLOCK}\n`)).toEqual(["map:2"]);
 });

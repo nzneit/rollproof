@@ -1,5 +1,5 @@
-import { blocks, codeLines, opensWithFence, plain, sentencesWithLines } from "./markdown";
-import { movesTo } from "./movemap";
+import { blocks, codeLines, plain, sentencesWithLines } from "./markdown";
+import { movesTo, shortIsCode } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import type { Checked, Finding, Read } from "./result";
 
@@ -10,16 +10,16 @@ const FILES = [README, "docs/first-run.md", "docs/configuration.md", "docs/backg
 
 // The words that a unit has in a file, and whether they are code, or
 // undefined when its row places none there. In README.md: X for stays and
-// copied, and the short of a short, which is code when it opens with a
-// fence and words otherwise, for any unit. On a page: X when it moves or
-// is copied there, or is short with its full form moved there. X is now,
-// or else text, and is code for a code unit.
+// copied, and the short of a short, which is code when it is one fenced
+// block and nothing else, and words otherwise, for any unit. On a page: X
+// when it moves or is copied there, or is short with its full form moved
+// there. X is now, or else text, and is code for a code unit.
 function wordsIn(unit: Unit, file: string): { text: string; code: boolean } | undefined {
   const x = { text: unit.now ?? unit.text, code: unit.kind === "code" };
   if (file === README) {
     return unit.outcome === "stays" || unit.outcome === "copied" ? x
       : unit.outcome === "short" && unit.short !== undefined
-        ? { text: unit.short, code: opensWithFence(unit.short) } : undefined;
+        ? { text: unit.short, code: shortIsCode(unit) } : undefined;
   }
   return movesTo(unit, file) ? x : undefined;
 }

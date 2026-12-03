@@ -3,7 +3,9 @@ import type { Mock } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atBase, loadMap, loadNew, PAGES, readAt, rowsFor, wellFormed } from "./movemap";
+import {
+  atBase, loadMap, loadNew, PAGES, readAt, rowsFor, shortIsCode, wellFormed,
+} from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import type { Read } from "./result";
 
@@ -194,4 +196,12 @@ test("rowsFor gives the units placed in a file and the new sentences of that fil
   expect(numbers("docs/first-run.md")).toEqual([[2], ["docs/first-run.md"]]);
   expect(numbers("docs/testing.md")).toEqual([[3, 5], ["docs/testing.md"]]);
   expect(numbers("docs/registries.md")).toEqual([[], []]);
+});
+
+test("shortIsCode takes a short that is one fenced block as code", () => {
+  const unit: Unit = { n: 1, section: "", kind: "code", text: "```sh\nls\n```", outcome: "short" };
+  expect(shortIsCode({ ...unit, short: "```text\nx\n```" })).toBe(true);
+  expect(shortIsCode({ ...unit, short: "```text\nx\n```\nThen run it." })).toBe(false);
+  expect(shortIsCode({ ...unit, short: "Run ls." })).toBe(false);
+  expect(shortIsCode(unit)).toBe(false);
 });

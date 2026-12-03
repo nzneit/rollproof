@@ -1,6 +1,6 @@
-import { blocks, codeLines, opensWithFence, plain, sentences } from "./markdown";
+import { blocks, codeLines, plain, sentences } from "./markdown";
 import type { Block } from "./markdown";
-import { PAGES } from "./movemap";
+import { PAGES, shortIsCode } from "./movemap";
 import type { Unit } from "./movemap";
 import type { Checked, Finding, Read } from "./result";
 
@@ -114,9 +114,8 @@ function placeFault(unit: Unit, look: Look, read: Read): string | undefined {
     case "there":
       return asThere();
     case "short":
-      // A short that opens with a fence is code, compared by its lines.
-      return look.once(README, unit.short, unit.in,
-        unit.short !== undefined && opensWithFence(unit.short))
+      // A short that is one fenced block is code, compared by its lines.
+      return look.once(README, unit.short, unit.in, shortIsCode(unit))
         ?? (unit.full === "moves" ? asMoves() : unit.full === "there" ? asThere()
           : "Its full is neither moves nor there.");
     case "retired":
