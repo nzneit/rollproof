@@ -13,11 +13,14 @@ import (
 
 // underEachHelm runs f once with each Helm major that ROLLPROOF_E2E_HELM selects
 // (majors), each as a subtest named after its binary, helm-3 or helm-4, and hands
-// each result to check.
+// each result to check. A failure in check, or in the run, is reported at the
+// line of the test that calls underEachHelm, and the subtest's name says which
+// Helm major.
 func underEachHelm(t *testing.T, f fixture, check func(t *testing.T, r result)) {
 	t.Helper()
 	for _, helm := range majors {
 		t.Run(helm, func(t *testing.T) {
+			t.Helper()
 			g := f
 			g.helm = helm
 			check(t, runFixture(t, g))
