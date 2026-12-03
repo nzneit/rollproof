@@ -148,6 +148,11 @@ export function sentencesWithLines(block: Block): { text: string; line: number }
   });
 }
 
+// Whether a text opens with a fence, on its first line, and so is code.
+export function opensWithFence(text: string): boolean {
+  return fences(text)[0]?.line === 1;
+}
+
 // The lines of the first code block of a text, fences left out, or
 // undefined when the text holds no code block.
 export function codeLines(text: string): string | undefined {

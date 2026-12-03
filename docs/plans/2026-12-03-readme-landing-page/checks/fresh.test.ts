@@ -114,3 +114,14 @@ test("fresh takes the short of a code unit as words, as placed does", () => {
   };
   expect(where([code], [], reader("# R\n\nRun ls.\n"))).toEqual([]);
 });
+
+test("fresh short code", () => {
+  const block = "```text\na  b\nc\n```";
+  const code: Unit = {
+    ...MOVED, kind: "code", text: "```sh\nls\n```", outcome: "short", in: "R", short: block,
+    full: "moves",
+  };
+  expect(where([code], [], reader(`# R\n\n${block}\n`))).toEqual([]);
+  expect(where([code], [], reader(`# R\n\n${block.replace("a  b", "a b")}\n`)))
+    .toEqual(["README.md:3"]);
+});

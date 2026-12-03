@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-  blockReader, blocks, codeLines, fences, linksOf, plain, sentences, sentencesWithLines, slug, words,
+  blockReader, blocks, codeLines, fences, linksOf, opensWithFence, plain, sentences,
+  sentencesWithLines, slug, words,
 } from "./markdown";
 import type { Block } from "./markdown";
 
@@ -186,4 +187,10 @@ test("blockReader gives a file's blocks, reading it once, and undefined for a fi
   expect(blocksOf("b.md")).toBeUndefined();
   expect(asked).toEqual(["a.md", "b.md"]);
   expect(missed).toEqual(["b.md"]);
+});
+
+test("opensWithFence tells a text that opens with a fence", () => {
+  expect(opensWithFence("```text\na\n```")).toBe(true);
+  expect(opensWithFence("Run ls.")).toBe(false);
+  expect(opensWithFence("Run:\n```sh\nls\n```")).toBe(false);
 });

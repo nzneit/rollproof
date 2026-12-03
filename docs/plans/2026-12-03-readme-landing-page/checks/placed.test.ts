@@ -135,3 +135,54 @@ test("placed leaves out a retired unit whose instead is white space only", () =>
   };
   expect(placed([retired], () => "")).toEqual({ counted: 0, findings: [] });
 });
+
+const SECTION_8 = "2026-11-13-rollproof-design.md#8-configuration-and-the-action";
+const CITED: Unit = {
+  ...UNIT_1,
+  text: `It runs the test with one step ([design, section 8](docs/specs/${SECTION_8})).`,
+  now: "It runs the test with one step (design, section 8).",
+};
+
+// Where placed finds a fault in unit, with the README holding its now under "R".
+function whereNow(unit: Unit): string[] {
+  return where([unit], `# R\n\n${unit.now}\n`);
+}
+
+test("placed citation kept", () => {
+  expect(whereNow(CITED)).toEqual([]);
+});
+
+test("placed citation link", () => {
+  const now = `It runs the test with one step ([design, section 8](specs/${SECTION_8})).`;
+  expect(whereNow({ ...CITED, now })).toEqual([]);
+});
+
+test("placed citation words", () => {
+  expect(whereNow({ ...CITED, now: "It runs the test with one step (design, section 9)." }))
+    .toEqual(["map:1"]);
+});
+
+test("placed citation other", () => {
+  expect(whereNow({ ...CITED, now: "It runs the test with two steps." })).toEqual(["map:1"]);
+});
+
+test("placed citation removed, with a link that is no design citation kept", () => {
+  expect(whereNow({ ...CITED, now: "It runs the test with one step." })).toEqual([]);
+  const linked: Unit = {
+    ...UNIT_1, text: "It ran, as [the page](p.md) says ([design, section 4](d.md#4)).",
+    now: "It ran, as [the page](p.md) says.",
+  };
+  expect(whereNow(linked)).toEqual([]);
+});
+
+const SHORT_BLOCK = "```text\na  b\nc\n```";
+const SHORT_CODE: Unit = {
+  ...UNIT_3, n: 2, outcome: "short", in: "R", short: SHORT_BLOCK, full: "moves",
+};
+
+test("placed short code", () => {
+  expect(where([SHORT_CODE], `# R\n\n${SHORT_BLOCK}\n`)).toEqual([]);
+  expect(where([SHORT_CODE], `# R\n\n${SHORT_BLOCK.replace("a  b", "a b")}\n`))
+    .toEqual(["map:2"]);
+  expect(where([SHORT_CODE], `# R\n\n## Other\n\n${SHORT_BLOCK}\n`)).toEqual(["map:2"]);
+});

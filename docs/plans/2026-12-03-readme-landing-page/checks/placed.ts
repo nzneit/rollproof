@@ -1,4 +1,4 @@
-import { blocks, codeLines, plain, sentences } from "./markdown";
+import { blocks, codeLines, opensWithFence, plain, sentences } from "./markdown";
 import type { Block } from "./markdown";
 import { PAGES } from "./movemap";
 import type { Unit } from "./movemap";
@@ -25,10 +25,15 @@ function holders(found: Block[], x: string, code: boolean): string[] {
     sentences(block).filter((sentence) => plain(sentence) === words).map(() => block.heading));
 }
 
+// The text with each link as its text.
+function linkless(text: string): string {
+  return text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+}
+
 // The text with each link as its text, and each parenthesis that holds
 // "design" removed with the space before it.
 function uncited(text: string): string {
-  return text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s*\([^()]*design[^()]*\)/g, "");
+  return linkless(text).replace(/\s*\([^()]*design[^()]*\)/g, "");
 }
 
 // The check placed. A finding is a unit whose words are not under the
@@ -109,7 +114,9 @@ function placeFault(unit: Unit, look: Look, read: Read): string | undefined {
     case "there":
       return asThere();
     case "short":
-      return look.once(README, unit.short, unit.in)
+      // A short that opens with a fence is code, compared by its lines.
+      return look.once(README, unit.short, unit.in,
+        unit.short !== undefined && opensWithFence(unit.short))
         ?? (unit.full === "moves" ? asMoves() : unit.full === "there" ? asThere()
           : "Its full is neither moves nor there.");
     case "retired":
@@ -119,14 +126,19 @@ function placeFault(unit: Unit, look: Look, read: Read): string | undefined {
   }
 }
 
-// When changed is citation alone, the fault if text without its citations
-// is not now.
+// When changed is citation alone, the fault if now neither keeps the
+// citation, in the page's form, nor removes it. By plain, with each link
+// read as its text: kept is text equal to now; removed is text without
+// each parenthesis that holds "design" equal to now.
 function citationFault(unit: Unit): string | undefined {
   if (unit.changed?.length !== 1 || unit.changed[0] !== "citation") {
     return undefined;
   }
-  return plain(uncited(unit.text)) === plain(unit.now ?? "") ? undefined
-    : "Its text without its citation is not its now.";
+  const now = plain(linkless(unit.now ?? ""));
+  const kept = plain(linkless(unit.text)) === now;
+  const removed = plain(uncited(unit.text)) === now;
+  return kept || removed ? undefined
+    : "Its now neither keeps its citation nor is its text without it.";
 }
 
 // The fault when no file of ELSEWHERE holds instead, by plain text. It
