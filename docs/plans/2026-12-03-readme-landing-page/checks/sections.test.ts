@@ -120,3 +120,14 @@ test("sections takes no heading whose number only begins with the cited one", ()
   expect(where(readme, PAGE, { "docs/n.md": "# N\n\n## 5. S\n\n## 5.1 T\n\n## 50. U\n" }))
     .toEqual([]);
 });
+
+test("sections link", () => {
+  const readme = "# R\n\nSee [`docs/h.md`](docs/h.md#5-report), section 5.\n";
+  expect(sections(["README.md"], reader({ "docs/h.md": PAGE }),
+    reader({ "README.md": readme, "docs/h.md": PAGE }))).toEqual({ counted: 1, findings: [] });
+});
+
+test("sections link changed", () => {
+  const readme = "# R\n\nSee [`docs/h.md`](docs/h.md#5-the-report), section 5.\n";
+  expect(where(readme, "# H\n\n## 5. The report\n")).toEqual(["README.md:3"]);
+});

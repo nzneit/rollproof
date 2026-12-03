@@ -1,10 +1,10 @@
-import { blocks } from "./markdown";
+import { blockReader, blocks } from "./markdown";
 import type { Checked, Finding, Read } from "./result";
 
-// A citation: a path in code font, a comma, and "section" or "sections"
-// with numbers joined by commas and "and". The path is group 1, and the
-// numbers are in group 2.
-const CITATION = /`([^`\n]+)`,\s+sections?\s+(\d+(?:\s*,\s*\d+)*(?:\s*,?\s+and\s+\d+)?)/gi;
+// A citation: a path in code font, which may be the text of a link, a
+// comma, and "section" or "sections" with numbers joined by commas and
+// "and". The path is group 1, and the numbers are in group 2.
+const CITATION = /`([^`\n]+)`(?:\]\([^)]*\))?,\s+sections?\s+(\d+(?:\s*,\s*\d+)*(?:\s*,?\s+and\s+\d+)?)/gi;
 
 // The check sections. A finding is a citation of a page and a section by
 // number whose heading is not the one of BASE. It counts citations.
@@ -38,19 +38,9 @@ export function sections(files: string[], base: Read, read: Read): Checked {
 // cannot give it; then missing is called, once for the page.
 function headingReader(read: Read, missing: (page: string) => void):
   (page: string) => string[] | undefined {
-  const known = new Map<string, string[] | undefined>();
-  return (page) => {
-    if (!known.has(page)) {
-      try {
-        known.set(page, blocks(read(page)).filter((block) => block.kind === "heading")
-          .map((block) => block.heading));
-      } catch {
-        missing(page);
-        known.set(page, undefined);
-      }
-    }
-    return known.get(page);
-  };
+  const blocksOf = blockReader(read, missing);
+  return (page) => blocksOf(page)?.filter((block) => block.kind === "heading")
+    .map((block) => block.heading);
 }
 
 // The fault of a citation of page and section number, or undefined. Its

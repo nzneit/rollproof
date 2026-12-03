@@ -1,6 +1,7 @@
 // The move map's rows and loaders, the pages, and a file at BASE.
 import { readFileSync } from "node:fs";
-import { blocks, plain, sentences } from "./markdown";
+import { blockReader, plain, sentences } from "./markdown";
+import type { Block } from "./markdown";
 import type { Checked, Finding, Read } from "./result";
 
 // The commit whose README.md the map is made from.
@@ -158,34 +159,19 @@ export function movesTo(unit: Unit, page: string): boolean {
 // page. It counts rows.
 export function wellFormed(units: Unit[], news: NewSentence[], read: Read): Checked {
   const findings: Finding[] = [];
-  const pageText = written(read);
+  const pageBlocks = blockReader(read, (page) => {
+    console.log(`Skipped: the headings of ${page}, which is not written`);
+  });
   for (const unit of units) {
     const add = (what: string) => findings.push({ where: `map:${unit.n}`, what });
     checkFields(unit, add);
-    checkPlace(unit, pageText, add);
+    checkPlace(unit, pageBlocks, add);
   }
   const numbers = new Set(units.map((unit) => String(unit.n)));
   news.forEach((sentence, i) => {
     checkNew(sentence, numbers, (what) => findings.push({ where: `new:${i + 1}`, what }));
   });
   return { counted: units.length + news.length, findings };
-}
-
-// The text of a page by read, or null for a page that read cannot give,
-// for which it prints one Skipped line the first time.
-function written(read: Read): (page: string) => string | null {
-  const texts = new Map<string, string | null>();
-  return (page) => {
-    if (!texts.has(page)) {
-      try {
-        texts.set(page, read(page));
-      } catch {
-        console.log(`Skipped: the headings of ${page}, which is not written`);
-        texts.set(page, null);
-      }
-    }
-    return texts.get(page) ?? null;
-  };
 }
 
 function missing(unit: Unit, field: keyof Unit): boolean {
@@ -223,7 +209,7 @@ function checkFields(unit: Unit, add: (what: string) => void) {
   }
 }
 
-function checkPlace(unit: Unit, pageText: (page: string) => string | null,
+function checkPlace(unit: Unit, pageBlocks: (page: string) => Block[] | undefined,
   add: (what: string) => void) {
   const { page, heading, quote } = unit;
   if (page === undefined) {
@@ -233,17 +219,17 @@ function checkPlace(unit: Unit, pageText: (page: string) => string | null,
     add(`Its page ${page} is not one of the pages.`);
     return;
   }
-  const text = pageText(page);
-  const found = text === null ? [] : blocks(text);
+  const found = pageBlocks(page);
   const isNew = page === NEW_SECTION.page && heading === NEW_SECTION.heading;
-  if (text !== null && heading !== undefined && !isNew
+  if (found !== undefined && heading !== undefined && !isNew
     && !found.some((block) => block.kind === "heading" && block.heading === heading)) {
     add(`Its heading "${heading}" is not a heading of ${page}.`);
   }
   if (quote === undefined) {
     return;
   }
-  const under = found.filter((block) => block.kind !== "heading" && block.heading === heading);
+  const under = (found ?? [])
+    .filter((block) => block.kind !== "heading" && block.heading === heading);
   if (!under.flatMap(sentences).some((sentence) => plain(sentence) === plain(quote))) {
     add(`Its quote is not a sentence under "${heading}" on ${page}.`);
   }

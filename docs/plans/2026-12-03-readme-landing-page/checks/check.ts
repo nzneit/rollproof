@@ -65,7 +65,13 @@ const checks: Record<string, (args: string[]) => Checked> = {
   },
   top: () => top(readFile(README)),
   links: () => links([README, ...PAGES], readFile),
-  sections: () => sections([README, ...PAGES], atBase, readFile),
+  sections: () => {
+    // README.md is read at BASE first, so that a base that cannot be read
+    // throws here and the check is not verified. sections takes a page
+    // that its base cannot give as one that was not there at BASE.
+    atBase(README);
+    return sections([README, ...PAGES], atBase, readFile);
+  },
   style: () => style(loadMap(MAP), readFile),
 };
 

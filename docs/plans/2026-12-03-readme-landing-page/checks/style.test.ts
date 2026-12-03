@@ -129,8 +129,11 @@ test("style wants the last line of the closing paragraph to begin More: or Sourc
   expect(where(readme().replace("More: [x](x.md)", "More: [x](x.md)\nand more."))).toEqual(["README.md:5"]);
 });
 
-test("style holds a sentence on docs/first-run.md that is not from First run to no limit", () => {
-  expect(where(readme(), [], `# F\n\n${w(30)}\n`)).toEqual([]);
+test("style limits every sentence of docs/first-run.md", () => {
+  expect(where(readme(), [], `# F\n\n${w(26)}\n`)).toEqual(["docs/first-run.md:3"]);
+  expect(where(readme(), [], `# F\n\n${w(25)}\n`)).toEqual([]);
+  expect(where(readme(), [firstRun({ text: w(21) })], `# F\n\n${w(21)}\n`))
+    .toEqual(["docs/first-run.md:3"]);
 });
 
 test("style finds a section with nothing under its heading", () => {

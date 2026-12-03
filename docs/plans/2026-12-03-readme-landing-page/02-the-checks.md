@@ -306,10 +306,10 @@ commit is made.
   | `sections new` | cites `docs/n.md`, held by `read` alone as `"# N\n\n## 5. S\n"` | no finding |
 
 - [ ] **Step 8: Write `sections`,** with its interface comment from the Interfaces block. A
-  citation is a path from the root in code font, a comma, and "section" or "sections" with
-  numbers joined by commas and "and"; each page and number is one. Its heading is the page's
-  heading whose words begin `<number>. `. If `base` has it, `read` has the same words; if not,
-  or the page was not there, `read` has one.
+  citation is a path from the root in code font, which may be the text of a link, a comma, and
+  "section" or "sections" with numbers joined by commas and "and"; each page and number is one.
+  Its heading is the page's heading whose words begin `<number>. `. If `base` has it, `read` has
+  the same words; if not, or the page was not there, `read` has one.
 
 - [ ] **Step 9: Test `style`.** `read` holds `docs/first-run.md` as `"# F\n"` and `README.md` as
   `"# R\n\nIt ran.\n\n## A\n\nIt ran.\n\nMore: [x](x.md)\n\n## Documentation\n\nx\n"`. W(k) is
@@ -324,15 +324,16 @@ commit is made.
   | `style listed` | it made `"Not in the first release."` | no finding; prints `Listed: README.md:7: Not in the first release.` |
 
 - [ ] **Step 10: Write `style`,** with its interface comment from the Interfaces block. Sentences
-  come from paragraphs and items. In `README.md` one has 25 `words` at most; one whose `plain`
-  text is the `now`, `short` or `text` of a unit of the section "First run" has 20, there and in
-  `docs/first-run.md`. A paragraph or an item of `README.md` has three sentences at most. Each
-  `## ` section of `README.md` but "Documentation" has as its last line that is not blank one that
-  begins `More:` or `Sources:`. Each sentence there with "first release", in any case, prints
-  `Listed: README.md:<line>: <sentence>`.
+  come from paragraphs and items. In `README.md` and in `docs/first-run.md` one has 25 `words` at
+  most; one whose `plain` text is the `now`, `short` or `text` of a unit of the section
+  "First run" has 20, in both. A paragraph or an item of `README.md` has three sentences at most.
+  Each `## ` section of `README.md` but "Documentation" has as its last line that is not blank
+  one that begins `More:` or `Sources:`. Each sentence there with "first release", in any case,
+  prints `Listed: README.md:<line>: <sentence>`.
 
 - [ ] **Step 11: Name the checks in `check.ts`.** `top` gets `README.md`'s text; `links` gets
-  `README.md` and `PAGES`; `sections` too, with `atBase`; `style` the units.
+  `README.md` and `PAGES`; `sections` too, with `atBase`. It reads `README.md` with `atBase`
+  first, so that a base that cannot be read stops the check. `style` gets the units.
 
 - [ ] **Step 12: Record each check on today's files.** For each of `map`, `cover`, `placed`,
   `fresh`, `pages`, `top`, `links`, `sections` and `style`, in that order:

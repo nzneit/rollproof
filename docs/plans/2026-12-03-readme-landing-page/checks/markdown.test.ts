@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  blocks, codeLines, fences, linksOf, plain, sentences, sentencesWithLines, slug, words,
+  blockReader, blocks, codeLines, fences, linksOf, plain, sentences, sentencesWithLines, slug, words,
 } from "./markdown";
 import type { Block } from "./markdown";
 
@@ -168,4 +168,22 @@ test("linksOf gives each link's target and line, a title left out", () => {
   expect(linksOf({ kind: "paragraph", line: 4, text, heading: "" })).toEqual([
     { target: "a.md#x", line: 4 }, { target: "b.png", line: 5 }, { target: "c.md", line: 5 }]);
   expect(linksOf({ kind: "code", line: 1, text: "```\n[d](d.md)\n```", heading: "" })).toEqual([]);
+});
+
+test("blockReader gives a file's blocks, reading it once, and undefined for a file read cannot give", () => {
+  const asked: string[] = [];
+  const missed: string[] = [];
+  const blocksOf = blockReader((path) => {
+    asked.push(path);
+    if (path !== "a.md") {
+      throw new Error(`${path} is not there`);
+    }
+    return "# A\n\nIt ran.\n";
+  }, (path) => missed.push(path));
+  expect(blocksOf("a.md")?.map((block) => block.kind)).toEqual(["heading", "paragraph"]);
+  expect(blocksOf("a.md")).toHaveLength(2);
+  expect(blocksOf("b.md")).toBeUndefined();
+  expect(blocksOf("b.md")).toBeUndefined();
+  expect(asked).toEqual(["a.md", "b.md"]);
+  expect(missed).toEqual(["b.md"]);
 });

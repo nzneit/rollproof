@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { blocks, linksOf, slug } from "./markdown";
+import { blockReader, blocks, linksOf, slug } from "./markdown";
 import type { Checked, Finding, Read } from "./result";
 
 // The check links. A finding is a relative link or an anchor that names no
@@ -29,23 +29,13 @@ export function links(files: string[], read: Read): Checked {
 }
 
 // For a path, the anchors of its headings in order, or undefined when read
-// cannot give the file. It reads each file once.
+// cannot give the file.
 function anchorReader(read: Read): (path: string) => string[] | undefined {
-  const known = new Map<string, string[] | undefined>();
+  const blocksOf = blockReader(read, () => {});
   return (path) => {
-    if (!known.has(path)) {
-      let text: string | undefined;
-      try {
-        text = read(path);
-      } catch {
-        text = undefined;
-      }
-      const seen = new Map<string, number>();
-      known.set(path, text === undefined ? undefined : blocks(text)
-        .filter((block) => block.kind === "heading")
-        .map((block) => slug(block.heading, seen)));
-    }
-    return known.get(path);
+    const seen = new Map<string, number>();
+    return blocksOf(path)?.filter((block) => block.kind === "heading")
+      .map((block) => slug(block.heading, seen));
   };
 }
 

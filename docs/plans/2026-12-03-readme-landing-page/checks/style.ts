@@ -9,7 +9,7 @@ const FIRST_RUN_PAGE = "docs/first-run.md";
 // The section of the README at BASE whose sentences keep their own limit.
 const FIRST_RUN = "First run";
 
-// The most words of a sentence of the README, and of one from "First run".
+// The most words of a sentence of either file, and of one from "First run".
 const LIMIT = 25;
 const FIRST_RUN_LIMIT = 20;
 
@@ -41,8 +41,7 @@ export function style(units: Unit[], read: Read): Checked {
           + ` ${MOST_SENTENCES} at most are wanted.`);
       }
       for (const { text, line } of each) {
-        const limit = fromFirstRun.has(plain(text)) ? FIRST_RUN_LIMIT
-          : file === README ? LIMIT : Infinity;
+        const limit = fromFirstRun.has(plain(text)) ? FIRST_RUN_LIMIT : LIMIT;
         const count = words(text);
         if (count > limit) {
           add(line, `The sentence ${JSON.stringify(plain(text))} has ${count} words, where`

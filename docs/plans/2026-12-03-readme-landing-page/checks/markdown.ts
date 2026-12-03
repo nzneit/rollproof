@@ -1,3 +1,5 @@
+import type { Read } from "./result";
+
 // One fenced code block of a Markdown text. lang is the first word after
 // the opening fence, or "". line is the opening fence's line, from 1.
 // body is the lines between the fences, without the fence's indentation.
@@ -193,4 +195,23 @@ export function linksOf(block: Block): Link[] {
     target: match[2].trim().split(/\s+/)[0],
     line: block.line + block.text.slice(0, match.index).split("\n").length - 1,
   }));
+}
+
+// The blocks of a file through read, each file read once, or undefined
+// for a file that read cannot give; missing is then called, once for
+// that file.
+export function blockReader(read: Read, missing: (path: string) => void):
+  (path: string) => Block[] | undefined {
+  const known = new Map<string, Block[] | undefined>();
+  return (path) => {
+    if (!known.has(path)) {
+      try {
+        known.set(path, blocks(read(path)));
+      } catch {
+        missing(path);
+        known.set(path, undefined);
+      }
+    }
+    return known.get(path);
+  };
 }
