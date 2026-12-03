@@ -1,0 +1,59 @@
+name: rollproof go install
+
+# The test of a job without the action (docs/specs/2026-12-03-readme-landing-page-design.md,
+# section 5, "The verifying workflow"), started by hand only, on the default branch only. The
+# job builds the fixture's images as the suite's harness builds them, installs the tool with
+# go install at the commit of its own run, and starts it with a plain step on the first run's
+# file. hack/actioncheck then checks the step's outputs, its results folder and its job
+# summary. The checkout, the set-up of Go, the install, the start and the upload carry the keys
+# and the values of that section's job. No default and no variable is set for the whole job.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollproof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      - name: The fixture's images, built as the suite's harness builds them
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for version in previous candidate; do
+            dir=$(mktemp -d "$RUNNER_TEMP/rollproof-image-XXXXXX")
+            go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$dir/svc" ./fixtures/service
+            cp fixtures/service/Dockerfile "$dir/Dockerfile"
+            docker build -t "rollproof-fixture:$version" "$dir"
+          done
+      - run: go install github.com/nzneit/rollproof/cmd/rollproof@${{ github.sha }}
+        env:
+          CGO_ENABLED: "0"
+          GOBIN: ${{ runner.temp }}/bin
+      - id: rollproof
+        run: exec "$RUNNER_TEMP/bin/rollproof" run -f docs/examples/first-run.yaml
+      - name: Check the step's outputs, its results folder and its job summary
+        env:
+          VERDICT: ${{ steps.rollproof.outputs.verdict }}
+          OUT: ${{ steps.rollproof.outputs.out }}
+        run: |
+          if [ -z "$OUT" ]; then echo "the step's output out is empty" >&2; exit 1; fi
+          case $OUT in
+            "$RUNNER_TEMP"/*) ;;
+            *) echo "the step's output out is $OUT; want a folder under $RUNNER_TEMP" >&2; exit 1 ;;
+          esac
+          go run ./hack/actioncheck -verdict "$VERDICT" -out "$OUT" -want-verdict pass -want-out "$OUT" -step-files "$RUNNER_TEMP/_runner_file_commands"
+      - if: always() && steps.rollproof.outputs.out != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rollproof-results
+          path: ${{ steps.rollproof.outputs.out }}
