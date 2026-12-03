@@ -119,6 +119,8 @@ function sidesOf(unit: Unit, look: Look, read: Read): Side[] {
   const code = unit.kind === "code";
   const readme = (words: string | undefined, isCode: boolean): Side =>
     ({ file: README, fault: () => look.once(README, words, unit.in, isCode) });
+  // A row with no page has a page side in no file: a run for a page never
+  // sees it, as rowsFor leaves it out and map names it.
   const page = (fault: () => string | undefined): Side => ({ file: unit.page, fault });
   const asMoves = page(() => look.once(unit.page, x, unit.heading, code));
   const asThere = page(() => look.quoted(unit.page, unit.heading, unit.quote));

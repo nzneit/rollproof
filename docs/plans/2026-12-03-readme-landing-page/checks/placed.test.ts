@@ -230,6 +230,8 @@ test("placed only readme", () => {
     .toEqual({ counted: 1, findings: [] });
   expect(only([COPIED], "# R\n\nIt stopped.\n", lacking, ONLY_PAGE).findings
     .map((finding) => finding.where)).toEqual(["map:2"]);
+  expect(only([COPIED], "# R\n\nIt stopped.\n", lacking).findings
+    .map((finding) => finding.where)).toEqual(["map:2"]);
 });
 
 test("placed only short", () => {
