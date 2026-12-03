@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { fences } from "./markdown";
+import { blocks, codeLines, fences, plain, sentences, sentencesWithLines } from "./markdown";
+import type { Block } from "./markdown";
 
 test("fences finds each block in order, with its language and line", () => {
   expect(fences("# T\n\n```yaml\na: 1\n```\n\ntext\n\n```\nb\nc\n```\n")).toEqual([
@@ -14,4 +15,71 @@ test("fences keeps a fence inside a longer fence as part of the body", () => {
 test("fences takes the indentation of an indented fence off its body", () => {
   expect(fences("- item\n\n  ```yaml\n  a: 1\n  ```\n")).toEqual([
     { lang: "yaml", line: 3, body: "a: 1" }]);
+});
+
+test("blocks", () => {
+  const found = blocks("# T\n\nOne. Two.\n\n- a\n  b\n\n| x |\n| --- |\n| 1 |\n\n```sh\nls\n```\n");
+  expect(found.map((block) => block.kind))
+    .toEqual(["heading", "paragraph", "item", "row", "row", "code"]);
+  expect(found.map((block) => block.line)).toEqual([1, 3, 5, 8, 10, 12]);
+  expect(found[2].text).toBe("- a\n  b");
+  expect(found[3].text).toBe("| x |\n| --- |");
+  expect(found[5].text).toBe("```sh\nls\n```");
+  expect(found.map((block) => block.heading)).toEqual(["T", "T", "T", "T", "T", "T"]);
+});
+
+test("blocks quote", () => {
+  const found = blocks("> A a. B b.\n>\n> C c.\n");
+  expect(found.map((block) => [block.kind, block.line]))
+    .toEqual([["paragraph", 1], ["paragraph", 3]]);
+});
+
+test("blocks keeps a heading inside a code block out of the headings", () => {
+  const found = blocks("# T\n\n```md\n# Not\n```\n\nIt ran.\n\n## U\n\n```\n\n```\n");
+  expect(found.map((block) => [block.kind, block.line, block.heading])).toEqual([
+    ["heading", 1, "T"], ["code", 3, "T"], ["paragraph", 7, "T"], ["heading", 9, "U"],
+    ["code", 11, "U"]]);
+  expect(found[4].text).toBe("```\n\n```");
+});
+
+test("blocks ends an item at the next marker", () => {
+  const found = blocks("- a\n- b\n1. c\nd\n");
+  expect(found.map((block) => block.text)).toEqual(["- a", "- b", "1. c\nd"]);
+});
+
+test("sentences", () => {
+  const block: Block = {
+    kind: "paragraph", line: 1, text: "It ran. `go` builds it. See 1.27. Done", heading: "",
+  };
+  expect(sentences(block)).toEqual(["It ran.", "`go` builds it.", "See 1.27.", "Done"]);
+});
+
+test("sentences gives a heading, a row or a code block whole", () => {
+  for (const kind of ["heading", "row", "code"] as const) {
+    expect(sentences({ kind, line: 1, text: "A. B.", heading: "" })).toEqual(["A. B."]);
+  }
+});
+
+test("plain", () => {
+  expect(plain("  - a   b")).toBe("a b");
+  expect(plain("| x | y |")).toBe("x y");
+  expect(plain("1. Set up.")).toBe("Set up.");
+  expect(plain("> A a.")).toBe("A a.");
+});
+
+test("sentencesWithLines gives the line on which each sentence begins", () => {
+  const block: Block = { kind: "paragraph", line: 3, text: "A a. B b.\nC c.", heading: "" };
+  expect(sentencesWithLines(block)).toEqual(
+    [{ text: "A a.", line: 3 }, { text: "B b.", line: 3 }, { text: "C c.", line: 4 }]);
+});
+
+test("codeLines gives a code block's lines without its fences", () => {
+  expect(codeLines("  ```sh\n  ls\n  ```")).toBe("ls");
+  expect(codeLines("No code.")).toBeUndefined();
+});
+
+test("blocks runs a code block that is not closed to the end of the text", () => {
+  expect(blocks("# T\n\n```sh\nls\n")).toEqual([
+    { kind: "heading", line: 1, text: "# T", heading: "T" },
+    { kind: "code", line: 3, text: "```sh\nls", heading: "T" }]);
 });
