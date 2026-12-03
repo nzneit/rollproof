@@ -38,8 +38,9 @@ function uncited(text: string): string {
 
 // The check placed. A finding is a unit whose words are not under the
 // heading that its row names, in the README or on its page, or are in that
-// file twice. It counts the units looked for.
-export function placed(units: Unit[], read: Read): Checked {
+// file twice. It counts the units looked for. With only, it looks at that
+// file's side of each row alone.
+export function placed(units: Unit[], read: Read, only?: string): Checked {
   const look = looker(read);
   const findings: Finding[] = [];
   let counted = 0;
@@ -48,8 +49,16 @@ export function placed(units: Unit[], read: Read): Checked {
     if (unit.outcome === "retired" && plain(unit.instead ?? "") === "") {
       continue;
     }
+    const sides = sidesOf(unit, look, read)
+      .filter((side) => only === undefined || side.file === only);
+    if (sides.length === 0) {
+      continue;
+    }
     counted++;
-    const fault = citationFault(unit) ?? placeFault(unit, look, read);
+    let fault = citationFault(unit);
+    for (const side of sides) {
+      fault ??= side.fault();
+    }
     if (fault !== undefined) {
       findings.push({ where: `map:${unit.n}`, what: fault });
     }
@@ -98,30 +107,41 @@ function looker(read: Read): Look {
   };
 }
 
-// The fault when the unit is not where its outcome puts it, or undefined.
-function placeFault(unit: Unit, look: Look, read: Read): string | undefined {
+// One side of the place that a row gives a unit: the file it is in, and
+// the fault there, or undefined. file is undefined for a side in no one
+// file: the instead of a retired unit, which may stand in many.
+type Side = { file: string | undefined; fault: () => string | undefined };
+
+// The sides of the unit's place, in the order looked at: the README's
+// side, then the page's.
+function sidesOf(unit: Unit, look: Look, read: Read): Side[] {
   const x = unit.now ?? unit.text;
   const code = unit.kind === "code";
-  const asMoves = () => look.once(unit.page, x, unit.heading, code);
-  const asThere = () => look.quoted(unit.page, unit.heading, unit.quote);
+  const readme = (words: string | undefined, isCode: boolean): Side =>
+    ({ file: README, fault: () => look.once(README, words, unit.in, isCode) });
+  const page = (fault: () => string | undefined): Side => ({ file: unit.page, fault });
+  const asMoves = page(() => look.once(unit.page, x, unit.heading, code));
+  const asThere = page(() => look.quoted(unit.page, unit.heading, unit.quote));
   switch (unit.outcome) {
     case "stays":
-      return look.once(README, x, unit.in, code);
+      return [readme(x, code)];
     case "copied":
-      return look.once(README, x, unit.in, code) ?? asMoves();
+      return [readme(x, code), asMoves];
     case "moves":
-      return asMoves();
+      return [asMoves];
     case "there":
-      return asThere();
+      return [asThere];
     case "short":
       // A short that is one fenced block is code, compared by its lines.
-      return look.once(README, unit.short, unit.in, shortIsCode(unit))
-        ?? (unit.full === "moves" ? asMoves() : unit.full === "there" ? asThere()
-          : "Its full is neither moves nor there.");
+      return [readme(unit.short, shortIsCode(unit)), unit.full === "moves" ? asMoves
+        : unit.full === "there" ? asThere : page(() => "Its full is neither moves nor there.")];
     case "retired":
-      return insteadFault(unit.instead as string, read);
-    default:
-      return "It has no outcome that places it.";
+      return [{ file: undefined, fault: () => insteadFault(unit.instead as string, read) }];
+    default: {
+      // A unit with no outcome is a finding on either side that a path names.
+      const fault = () => "It has no outcome that places it.";
+      return [{ file: README, fault }, page(fault)];
+    }
   }
 }
 

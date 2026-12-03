@@ -209,3 +209,55 @@ test("placed takes the sentence short of a code unit as words", () => {
 test("placed finds a code short that the README holds twice", () => {
   expect(where([SHORT_CODE], `# R\n\n${SHORT_BLOCK}\n\n${SHORT_BLOCK}\n`)).toEqual(["map:2"]);
 });
+
+const ONLY_PAGE = "docs/testing.md";
+const COPIED: Unit = { ...UNIT_2, outcome: "copied", in: "R" };
+
+// placed with only, on the given README and page.
+function only(units: Unit[], readme: string, testing: string, file?: string) {
+  return placed(units, reader({ "README.md": readme, "docs/testing.md": testing }), file);
+}
+
+test("placed only page", () => {
+  expect(only([COPIED], README, TESTING, ONLY_PAGE)).toEqual({ counted: 1, findings: [] });
+  expect(only([COPIED], README, TESTING).findings.map((finding) => finding.where))
+    .toEqual(["map:2"]);
+});
+
+test("placed only readme", () => {
+  const lacking = TESTING.replace("It stopped.", "");
+  expect(only([COPIED], "# R\n\nIt stopped.\n", lacking, "README.md"))
+    .toEqual({ counted: 1, findings: [] });
+  expect(only([COPIED], "# R\n\nIt stopped.\n", lacking, ONLY_PAGE).findings
+    .map((finding) => finding.where)).toEqual(["map:2"]);
+});
+
+test("placed only short", () => {
+  const short: Unit = { ...UNIT_2, outcome: "short", in: "R", short: "Ran.", full: "moves" };
+  const lacking = TESTING.replace("It stopped.", "");
+  expect(only([short], README, TESTING, ONLY_PAGE)).toEqual({ counted: 1, findings: [] });
+  expect(only([short], "# R\n\nRan.\n", lacking, "README.md"))
+    .toEqual({ counted: 1, findings: [] });
+  expect(only([short], "# R\n\nRan.\n", lacking, ONLY_PAGE).findings
+    .map((finding) => finding.where)).toEqual(["map:2"]);
+  expect(only([short], README, TESTING, "README.md").findings.map((finding) => finding.where))
+    .toEqual(["map:2"]);
+});
+
+test("placed only there", () => {
+  const short: Unit = {
+    ...UNIT_2, outcome: "short", in: "R", short: "Ran.", full: "there", heading: "2. S",
+    quote: "It went.",
+  };
+  expect(only([short], README, TESTING, ONLY_PAGE)).toEqual({ counted: 1, findings: [] });
+  expect(only([{ ...short, quote: "It flew." }], README, TESTING, ONLY_PAGE).findings
+    .map((finding) => finding.where)).toEqual(["map:2"]);
+});
+
+test("placed only counts no row whose side in that file is nothing to look for", () => {
+  expect(only([UNIT_1], README, TESTING, ONLY_PAGE)).toEqual({ counted: 0, findings: [] });
+  expect(only([UNIT_2], README, TESTING, "README.md")).toEqual({ counted: 0, findings: [] });
+  const { outcome: _, ...noOutcome } = UNIT_2;
+  expect(only([noOutcome], README, TESTING, ONLY_PAGE).findings.map((finding) => finding.where))
+    .toEqual(["map:2"]);
+});

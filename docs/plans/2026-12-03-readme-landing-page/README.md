@@ -259,7 +259,7 @@ function of its own file that returns `Checked`:
 | `job` | `job(markdown: string, workflow: string): Checked` | A difference between the job in the Markdown's block and the workflow's job that is not one of the five of the spec's section 5; a workflow with no check step | Steps compared |
 | `map` | `wellFormed(units: Unit[], news: NewSentence[], read: Read): Checked` | A row with a field missing for its outcome, a place that is not a heading of its page, or a `quote` that is not on its page | Rows |
 | `cover` | `cover(units: Unit[], base: string): Checked` | The first place where the units, joined in order, differ from the README at `BASE` | Units |
-| `placed` | `placed(units: Unit[], read: Read): Checked` | A unit whose words are not under the heading that its row names, in the README or on its page, or are in that file twice | Units looked for |
+| `placed` | `placed(units: Unit[], read: Read, only?: string): Checked` | A unit whose words are not under the heading that its row names, in the README or on its page, or are in that file twice | Units looked for |
 | `fresh` | `fresh(units: Unit[], news: NewSentence[], read: Read): Checked` | A sentence or a code block of the README or of a new page that no row of either file of the map places in that file | Sentences and code blocks |
 | `pages` | `pages(units: Unit[], news: NewSentence[], base: Read, read: Read): Checked` | A difference between a page and its text at `BASE` that neither file of the map holds | Sentences that differ |
 | `top` | `top(readme: string): Checked` | A contents list that ends after line 25, or lacks a link for a section | Sections |

@@ -54,7 +54,7 @@ const checks: Record<string, (args: string[]) => Checked> = {
   },
   map: () => wellFormed(loadMap(MAP), loadNew(NEW), readFile),
   cover: () => cover(loadMap(MAP), atBase("README.md")),
-  placed: (args) => placed(scope(args[0]).units, readFile),
+  placed: (args) => placed(scope(args[0]).units, readFile, args[0]),
   fresh: (args) => {
     const { units, news, narrow } = scope(args[0]);
     return fresh(units, news, narrow(readFile));

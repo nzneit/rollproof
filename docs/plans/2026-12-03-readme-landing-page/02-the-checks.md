@@ -62,10 +62,11 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
 - Produces: `cover(units: Unit[], base: string): Checked`
   The check cover. A finding is the first place where the units, joined in
   order, differ from the README at BASE. It counts units.
-- Produces: `placed(units: Unit[], read: Read): Checked`
+- Produces: `placed(units: Unit[], read: Read, only?: string): Checked`
   The check placed. A finding is a unit whose words are not under the
   heading that its row names, in the README or on its page, or are in that
-  file twice. It counts the units looked for.
+  file twice. It counts the units looked for. With only, it looks at that
+  file's side of each row alone.
 - Produces: `fresh(units: Unit[], news: NewSentence[], read: Read): Checked`
   The check fresh. A finding is a sentence or a code block of the README
   or of a new page that no row of either file of the map places in that
@@ -204,8 +205,9 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   `PLAN/new-sentences.jsonl`; `cover` gets `atBase("README.md")`, `pages` gets `atBase`. Given a
   path, `placed`, `fresh` and `pages` get the units placed in that file and its news, `fresh`
   and `pages` a `Read` that gives `""` for other paths, and `check.ts` prints
-  `Skipped: every file but <path>`. `bun test PLAN/checks` passes; `check.ts map` ends
-  `Result: NOT VERIFIED`, as the map is not made yet.
+  `Skipped: every file but <path>`. `placed` also gets the path, and looks at that file's side of
+  each row alone. `bun test PLAN/checks` passes; `check.ts map` ends `Result: NOT VERIFIED`, as
+  the map is not made yet.
 
 - [ ] **Step 14: Commit.** `go tool floor fix`, then `go tool floor check`, which ends
   `Result: PASS`.
