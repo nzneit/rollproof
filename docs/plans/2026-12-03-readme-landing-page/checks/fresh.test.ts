@@ -106,3 +106,11 @@ test("fresh reads the new pages, and compares code by its lines where the map pl
   expect(counted).toBe(4);
   expect(findings.map((finding) => finding.where)).toEqual(["README.md:3", "docs/first-run.md:11"]);
 });
+
+test("fresh takes the short of a code unit as words, as placed does", () => {
+  const code: Unit = {
+    ...MOVED, kind: "code", text: "```sh\nls\n```", outcome: "short", in: "R", short: "Run ls.",
+    full: "moves",
+  };
+  expect(where([code], [], reader("# R\n\nRun ls.\n"))).toEqual([]);
+});

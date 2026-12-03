@@ -8,15 +8,17 @@ const README = "README.md";
 // The README and the three new pages, whose every sentence the map holds.
 const FILES = [README, "docs/first-run.md", "docs/configuration.md", "docs/background.md"];
 
-// The words that a unit has in a file, or undefined when its row places
-// none there. In README.md: X for stays and copied, and the short of a
-// short. On a page: X when it moves or is copied there, or is short with
-// its full form moved there. X is now, or else text.
-function wordsIn(unit: Unit, file: string): string | undefined {
-  const x = unit.now ?? unit.text;
+// The words that a unit has in a file, and whether they are code, or
+// undefined when its row places none there. In README.md: X for stays and
+// copied, and the short of a short, which is words for any unit. On a
+// page: X when it moves or is copied there, or is short with its full form
+// moved there. X is now, or else text, and is code for a code unit.
+function wordsIn(unit: Unit, file: string): { text: string; code: boolean } | undefined {
+  const x = { text: unit.now ?? unit.text, code: unit.kind === "code" };
   if (file === README) {
     return unit.outcome === "stays" || unit.outcome === "copied" ? x
-      : unit.outcome === "short" ? unit.short : undefined;
+      : unit.outcome === "short" && unit.short !== undefined
+        ? { text: unit.short, code: false } : undefined;
   }
   return movesTo(unit, file) ? x : undefined;
 }
@@ -38,10 +40,10 @@ export function fresh(units: Unit[], news: NewSentence[], read: Read): Checked {
     };
     for (const unit of units) {
       const placed = wordsIn(unit, file);
-      if (placed !== undefined && unit.kind === "code") {
-        addCode(placed);
+      if (placed?.code === true) {
+        addCode(placed.text);
       } else if (placed !== undefined) {
-        words.add(plain(placed));
+        words.add(plain(placed.text));
       }
     }
     for (const sentence of news.filter((row) => row.file === file)) {
