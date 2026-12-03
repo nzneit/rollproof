@@ -284,7 +284,7 @@ out prints one line that begins `Skipped:` and says what.
 | `section` | The heading of the old README that the unit stands under, and `""` above the first |
 | `kind` | `heading`, `sentence`, `item`, `row` or `code` |
 | `text` | The unit's words in the old README, with its marker: the `-` of an item, the bars of a row, the fences of a code block |
-| `lead` | For an item that is no sentence by itself: the `n` of the unit that leads into it |
+| `lead` | For an item that is no sentence by itself, or whose list a line that ends in a colon leads into: the `n` of the unit that leads into it |
 | `outcome` | `stays`, `short`, `moves`, `copied`, `there` or `retired` (spec, 6) |
 | `in` | For `stays`, `short` and `copied`: the words of the heading of the new README that the unit stands under, and `rollproof` for the top of the page |
 | `page`, `heading` | The named place: a path, and the words of a heading on it. For `short`, the place of the full unit |

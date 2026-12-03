@@ -90,19 +90,19 @@
 {"n":90,"section":"How one run works","kind":"sentence","text":"In the steady window, a failed check makes the run not verified, because the run had no clean start ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
 {"n":91,"section":"How one run works","kind":"sentence","text":"In a transition's window, a failed check fails the run ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
 {"n":92,"section":"How one run works","kind":"sentence","text":"With the defaults, which the first run below uses ([design, section 8, \"Defaults, and the reason for each\"](docs/specs/2026-11-13-rollproof-design.md#defaults-and-the-reason-for-each)):"}
-{"n":93,"section":"How one run works","kind":"item","text":"- The steady window lasts `limits.steady`, 10 s."}
-{"n":94,"section":"How one run works","kind":"item","text":"- Every settle time is `limits.settle`, 15 s."}
-{"n":95,"section":"How one run works","kind":"item","text":"- The probe sends 200 requests a second, each with a timeout of `probe.http.timeout`, 2 s."}
-{"n":96,"section":"How one run works","kind":"item","text":"- A transition has `limits.timeout`, 5 minutes, in which to finish."}
-{"n":97,"section":"How one run works","kind":"item","text":"- No silence of the probe may last longer than `limits.silence`, 5 s."}
+{"n":93,"section":"How one run works","kind":"item","text":"- The steady window lasts `limits.steady`, 10 s.","lead":92}
+{"n":94,"section":"How one run works","kind":"item","text":"- Every settle time is `limits.settle`, 15 s.","lead":92}
+{"n":95,"section":"How one run works","kind":"item","text":"- The probe sends 200 requests a second, each with a timeout of `probe.http.timeout`, 2 s.","lead":92}
+{"n":96,"section":"How one run works","kind":"item","text":"- A transition has `limits.timeout`, 5 minutes, in which to finish.","lead":92}
+{"n":97,"section":"How one run works","kind":"item","text":"- No silence of the probe may last longer than `limits.silence`, 5 s.","lead":92}
 {"n":98,"section":"How one run works","kind":"sentence","text":"`docs/how-it-works.md` walks through one run and says what each part takes care of."}
 {"n":99,"section":"How one run works","kind":"sentence","text":"Its parts are Kubernetes, the workload, Helm or your own commands, kind and the container engine, and the probe."}
 {"n":100,"section":"The three verdicts","kind":"heading","text":"## The three verdicts"}
 {"n":101,"section":"The three verdicts","kind":"item","text":"- **Pass.** The four conditions below are all true ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
 {"n":102,"section":"The three verdicts","kind":"item","text":"- **Fail.** One of the following happened ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
-{"n":103,"section":"The three verdicts","kind":"item","text":"- Downtime was seen in a transition's window."}
-{"n":104,"section":"The three verdicts","kind":"item","text":"- A transition stalled."}
-{"n":105,"section":"The three verdicts","kind":"item","text":"- The command that performs a deploy or a rollback failed."}
+{"n":103,"section":"The three verdicts","kind":"item","text":"- Downtime was seen in a transition's window.","lead":102}
+{"n":104,"section":"The three verdicts","kind":"item","text":"- A transition stalled.","lead":102}
+{"n":105,"section":"The three verdicts","kind":"item","text":"- The command that performs a deploy or a rollback failed.","lead":102}
 {"n":106,"section":"The three verdicts","kind":"item","text":"- **Not verified.** The run could not judge."}
 {"n":107,"section":"The three verdicts","kind":"item","text":"Among the causes ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
 {"n":108,"section":"The three verdicts","kind":"item","text":"- the configuration was rejected;","lead":107}
@@ -124,11 +124,11 @@
 {"n":124,"section":"The three verdicts","kind":"sentence","text":"There is no failure budget."}
 {"n":125,"section":"The three verdicts","kind":"sentence","text":"One failed request in a transition's window keeps a run from passing ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
 {"n":126,"section":"The three verdicts","kind":"sentence","text":"A run passes only when all four conditions are true ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
-{"n":127,"section":"The three verdicts","kind":"item","text":"1. Every transition finished inside `limits.timeout`, and its command succeeded."}
-{"n":128,"section":"The three verdicts","kind":"item","text":"2. The probe reported no failure in the steady window or in a transition's window."}
-{"n":129,"section":"The three verdicts","kind":"item","text":"3. The probe kept to its contract and ran until the tool stopped it."}
+{"n":127,"section":"The three verdicts","kind":"item","text":"1. Every transition finished inside `limits.timeout`, and its command succeeded.","lead":126}
+{"n":128,"section":"The three verdicts","kind":"item","text":"2. The probe reported no failure in the steady window or in a transition's window.","lead":126}
+{"n":129,"section":"The three verdicts","kind":"item","text":"3. The probe kept to its contract and ran until the tool stopped it.","lead":126}
 {"n":130,"section":"The three verdicts","kind":"item","text":"It produced observations in every window, with no silence longer than `limits.silence`."}
-{"n":131,"section":"The three verdicts","kind":"item","text":"4. Every transition replaced at least one pod."}
+{"n":131,"section":"The three verdicts","kind":"item","text":"4. Every transition replaced at least one pod.","lead":126}
 {"n":132,"section":"The three verdicts","kind":"sentence","text":"In the third condition, an observation is one line of the probe that reports one check or several."}
 {"n":133,"section":"The three verdicts","kind":"sentence","text":"Log text is not an observation ([design, section 6](docs/specs/2026-11-13-rollproof-design.md#6-the-probe-contract))."}
 {"n":134,"section":"The three verdicts","kind":"sentence","text":"`rollproof run` exits with 0 for pass, 1 for fail and 2 for not verified ([design, section 8, \"The command line\"](docs/specs/2026-11-13-rollproof-design.md#the-command-line))."}
@@ -139,37 +139,37 @@
 {"n":139,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"The built-in probe sends HTTP GET requests."}
 {"n":140,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"Anything else is a custom probe, which `docs/probe-contract.md` describes ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose))."}
 {"n":141,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"To make the first run below you need:"}
-{"n":142,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`)."}
+{"n":142,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`).","lead":141}
 {"n":143,"section":"What you need, and what it cannot test yet","kind":"item","text":"The module names `go1.27.4` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-11-29)."}
-{"n":144,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A container engine**, Docker or nerdctl."}
+{"n":144,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A container engine**, Docker or nerdctl.","lead":141}
 {"n":145,"section":"What you need, and what it cannot test yet","kind":"item","text":"The design calls Docker the supported engine, and nerdctl expected to work and not promised ([design, section 9](docs/specs/2026-11-13-rollproof-design.md#9-cluster-images-and-enterprise-settings))."}
 {"n":146,"section":"What you need, and what it cannot test yet","kind":"item","text":"The status above says where each has run, and that Podman is not promised."}
 {"n":147,"section":"What you need, and what it cannot test yet","kind":"item","text":"On a machine with Podman alone, the tool finds Podman."}
-{"n":148,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **No `kind` of your own.** `kind` runs a Kubernetes cluster as containers on one machine ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose); `docs/how-it-works.md`, section 3)."}
+{"n":148,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **No `kind` of your own.** `kind` runs a Kubernetes cluster as containers on one machine ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose); `docs/how-it-works.md`, section 3).","lead":141}
 {"n":149,"section":"What you need, and what it cannot test yet","kind":"item","text":"The tool carries kind as a library."}
 {"n":150,"section":"What you need, and what it cannot test yet","kind":"item","text":"So the `kind` program is not needed ([design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design))."}
-{"n":151,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **One of the two drivers.** A driver is what performs the install, the deploy and the rollback."}
+{"n":151,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **One of the two drivers.** A driver is what performs the install, the deploy and the rollback.","lead":141}
 {"n":152,"section":"What you need, and what it cannot test yet","kind":"item","text":"The Helm driver runs `helm`."}
 {"n":153,"section":"What you need, and what it cannot test yet","kind":"item","text":"The commands driver runs three commands of yours, named `install`, `deploy` and `rollback` ([design, section 7](docs/specs/2026-11-13-rollproof-design.md#7-the-deploy-contract))."}
-{"n":154,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Helm, for the Helm driver.** The driver starts one `helm` process per transition."}
+{"n":154,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Helm, for the Helm driver.** The driver starts one `helm` process per transition.","lead":141}
 {"n":155,"section":"What you need, and what it cannot test yet","kind":"item","text":"The tool checks for `helm` on the `PATH` before it creates the cluster."}
 {"n":156,"section":"What you need, and what it cannot test yet","kind":"item","text":"Without `helm`, a run ends at once as not verified, with `could not test: helm is not on the PATH` (run on 2026-11-28)."}
 {"n":157,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite runs under Helm 3.22.1 and under Helm 4.3.2."}
 {"n":158,"section":"What you need, and what it cannot test yet","kind":"item","text":"The project's records name no other version it has run under."}
-{"n":159,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **What your commands call.** When a run uses the commands driver, your commands can call other programs, `kubectl` for example."}
+{"n":159,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **What your commands call.** When a run uses the commands driver, your commands can call other programs, `kubectl` for example.","lead":141}
 {"n":160,"section":"What you need, and what it cannot test yet","kind":"item","text":"Those programs have to be on the runner ([design, section 7](docs/specs/2026-11-13-rollproof-design.md#7-the-deploy-contract))."}
-{"n":161,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A processor and a Kubernetes version to trust.** The project's records name amd64 alone."}
+{"n":161,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A processor and a Kubernetes version to trust.** The project's records name amd64 alone.","lead":141}
 {"n":162,"section":"What you need, and what it cannot test yet","kind":"item","text":"The design says: \"The first release is built for amd64 and arm64, and its suite runs on amd64\" ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
 {"n":163,"section":"What you need, and what it cannot test yet","kind":"item","text":"The default node image gives Kubernetes v1.37.0."}
 {"n":164,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite also ran its first fixture on v1.34.11."}
 {"n":165,"section":"What you need, and what it cannot test yet","kind":"item","text":"The versions v1.36.4 and v1.35.8 are expected to work and not promised (`docs/proofs/README.md`, the row for point 9)."}
-{"n":166,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Memory and disk.** The design does not say how much memory or disk a run needs."}
+{"n":166,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Memory and disk.** The design does not say how much memory or disk a run needs.","lead":141}
 {"n":167,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite's first fixture has the shape of the first run below."}
 {"n":168,"section":"What you need, and what it cannot test yet","kind":"item","text":"It passed on GitHub's hosted runner (`docs/proofs/p24-hosted-runner.md`, read and not run)."}
 {"n":169,"section":"What you need, and what it cannot test yet","kind":"item","text":"GitHub's documentation gives that runner as 2 CPUs and 8 GB for a private repository (`docs/proofs/p24-hosted-runner.md`)."}
 {"n":170,"section":"What you need, and what it cannot test yet","kind":"item","text":"On the machine of the first run, the engine held kind's node image at 953.5 MB."}
 {"n":171,"section":"What you need, and what it cannot test yet","kind":"item","text":"It held the registry image at 67.6 MB (read from the engine's list on 2026-11-28)."}
-{"n":172,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Inotify limits.** kind's documentation lists one more need ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":172,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Inotify limits.** kind's documentation lists one more need ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action)).","lead":141}
 {"n":173,"section":"What you need, and what it cannot test yet","kind":"item","text":"If the kernel's inotify limits are at their low default, pods in a cluster of several nodes fail with \"too many open files\"."}
 {"n":174,"section":"What you need, and what it cannot test yet","kind":"item","text":"When set-up fails, the tool's message names those limits."}
 {"n":175,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"It cannot be used, in the first release of the tool ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)):"}
@@ -190,19 +190,19 @@
 {"n":190,"section":"What a pass shows, and what it does not","kind":"sentence","text":"It is not sufficient."}
 {"n":191,"section":"What a pass shows, and what it does not","kind":"sentence","text":"Every pass lists what the run exercised and what it did not."}
 {"n":192,"section":"What a pass shows, and what it does not","kind":"sentence","text":"The main limits ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)):"}
-{"n":193,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The test cluster is small.** It has a handful of Services, and its nodes stop sending new connections to a stopping pod within about a second."}
+{"n":193,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The test cluster is small.** It has a handful of Services, and its nodes stop sending new connections to a stopping pod within about a second.","lead":192}
 {"n":194,"section":"What a pass shows, and what it does not","kind":"item","text":"A production cluster can take longer, and an ingress controller or a cloud load balancer learns of the change on a path of its own."}
 {"n":195,"section":"What a pass shows, and what it does not","kind":"item","text":"A pod that stops sooner than its real cluster stops routing to it refuses connections there and passes here."}
-{"n":196,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The built-in probe opens a new connection for every request.** The probe sees a pod that takes traffic before that pod can serve."}
+{"n":196,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The built-in probe opens a new connection for every request.** The probe sees a pod that takes traffic before that pod can serve.","lead":192}
 {"n":197,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe also sees a pod that stops while the cluster still routes to that pod."}
 {"n":198,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe does not see a connection that a client kept open."}
 {"n":199,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe does not see a request still in flight on a pod after new connections have moved away from that pod."}
-{"n":200,"section":"What a pass shows, and what it does not","kind":"item","text":"- **Nodes are containers on one machine.** There is no real network between them, no real node capacity and no cloud load balancer."}
+{"n":200,"section":"What a pass shows, and what it does not","kind":"item","text":"- **Nodes are containers on one machine.** There is no real network between them, no real node capacity and no cloud load balancer.","lead":192}
 {"n":201,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe's load is too small to need the capacity that a rollout takes away."}
-{"n":202,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The probe has one place.** The probe runs on one node of the cluster."}
+{"n":202,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The probe has one place.** The probe runs on one node of the cluster.","lead":192}
 {"n":203,"section":"What a pass shows, and what it does not","kind":"item","text":"That node has no zone."}
 {"n":204,"section":"What a pass shows, and what it does not","kind":"item","text":"The run does not show routing that depends on where the client is."}
-{"n":205,"section":"What a pass shows, and what it does not","kind":"item","text":"- **A custom probe is your own.** The tool makes sure of only two things: the probe ran, and it reported."}
+{"n":205,"section":"What a pass shows, and what it does not","kind":"item","text":"- **A custom probe is your own.** The tool makes sure of only two things: the probe ran, and it reported.","lead":192}
 {"n":206,"section":"What a pass shows, and what it does not","kind":"item","text":"The tool vouches for nothing that the probe checks."}
 {"n":207,"section":"What a pass shows, and what it does not","kind":"sentence","text":"The figure of about a second is a reading of the cluster's settings."}
 {"n":208,"section":"What a pass shows, and what it does not","kind":"sentence","text":"No run has timed it (`docs/how-it-works.md`, section 3)."}
