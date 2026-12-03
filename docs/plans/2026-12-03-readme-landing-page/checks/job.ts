@@ -160,6 +160,9 @@ function compareOtherSteps(
     }
     findings.push({ where: `markdown step ${i + 1}`, what: "It is a step of no allowed kind." });
   });
+  if (!built) {
+    findings.push({ where: "markdown", what: "It has no step whose run begins docker build." });
+  }
   const check = rollproof === undefined ? -1 : rollproof + 1;
   let checked = false;
   got.forEach((step, i) => {
