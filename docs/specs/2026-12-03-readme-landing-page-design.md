@@ -6,9 +6,9 @@ Status: the maintainer agreed this design section by section, in conversation wi
 on a Fable model, on 2026-12-03. A review followed the same day: eleven AI agents on an Opus
 model, at high effort, each with one section of the text. The session checked their most serious
 findings against the repository. This text carries the corrections. Where the text gave no lead,
-the session took the smaller choice, and section 12 lists those choices. Section 12 also holds
-two questions that are the maintainer's to answer. This written form waits for the maintainer's
-review. Nothing is built from it yet. A plan follows the review, under
+the session took the smaller choice, and section 12 lists those choices. The maintainer answered
+the two questions that the review left, the same day (section 12). This written form waits for
+the maintainer's review. Nothing is built from it yet. A plan follows the review, under
 `docs/plans/2026-12-03-readme-landing-page/`.
 
 ## 1. Purpose
@@ -149,7 +149,7 @@ The sizes are guides. No check holds the README to them.
 - **The headings of the first four sections name tasks.** "Use it in CI" replaces "Ways to adopt
   it" and "On GitHub Actions". The two merge into that one section.
 - **The local run comes before CI.** The contents list puts the CI section one click from the
-  top. Whether the CI section should come first is the maintainer's question (section 12).
+  top. The maintainer kept this order after the review, on 2026-12-03 (section 12).
 - **The status note is a plain blockquote.** GitHub's `[!NOTE]` form may show as literal text on
   another renderer. No renderer was tried.
 - **The contents are a list of links** under the status note. The list replaces the run-in line
@@ -439,7 +439,7 @@ for it. The plan's folder holds a record of each run, as the plan for the qualit
   that is not in the map's first list. Each must be in the second list, with a source.
 - **A page changes only as the map says.** A script compares each page that exists today with its
   text at `cfd7e76`. Each difference must be a unit of the map, or a correction that section 6
-  names.
+  names. The tool's design may differ by the amendment of section 10 alone.
 - **The contents are near the top.** A script confirms that the contents list ends within the
   first 25 lines of the README, and that it has one link for each section, "Use it in CI" among
   them.
@@ -509,13 +509,15 @@ The check must be able to fail. So it has an answer key, a baseline and two stag
   plan, `rollproof-go-install.yml`, the workflow's line in section 4 of `docs/testing.md`, and a
   correction of one sentence of today's README. That sentence says that no workflow installs the
   tool with `go install`. The line and the correction say what the workflow does, and that it has
-  not run yet.
+  not run yet. It also carries the first sentence of the amendment to the tool's design, on the
+  workflow (section 10).
 - **The run.** After the merge, the maintainer starts the workflow once on the default branch, or
   tells the session to. Section 5 says what follows a run that fails.
 - **Pull request 2** comes from a branch that starts at the default branch after that run. It
   carries the README, the three new pages, the units that moved, the sentences on other pages
   that section 6 corrects, the move map, the scripts and their records, and the record of the
-  run. It carries the comment that section 11 names.
+  run. It carries the comment that section 11 names, and the second sentence of the amendment to
+  the tool's design, on the follow-up.
 - **The record of the run** is in `docs/github-actions.md`: the run's number, its date, its
   commit, the version of the runner's image, its conclusion and what `actioncheck` printed. The
   logs of a hosted run do not last. The README carries one dated sentence that names the record.
@@ -543,10 +545,16 @@ The check must be able to fail. So it has an answer key, a baseline and two stag
 - The plan's folder, which is new, and this design's own status.
 - The first comment of `hack/actioncheck/main.go`, which says that the program checks the
   action's own test. It gains the second workflow that calls it.
+- The tool's design, by one amendment of two sentences. The maintainer allowed it on 2026-12-03
+  (section 12). The first sentence names the new workflow in section 13, where that design lists
+  the workflows and says which start by hand. The second records the follow-up of section 11 in
+  section 14, point 34, which holds the rulings for the first release. The amendment adds its
+  date to the design's first lines, as each amendment has.
 
-**Everything else stays as it is.** That includes the tool's design, `docs/probe-contract.md`,
-`action.yml`, `action.sh`, the six workflows that exist, the fixtures, `docs/examples/`,
-`go.mod` and `floor.json`. No Go code is added, and none changes but that one comment.
+**Everything else stays as it is.** That includes the rest of the tool's design,
+`docs/probe-contract.md`, `action.yml`, `action.sh`, the six workflows that exist, the fixtures,
+`docs/examples/`, `go.mod` and `floor.json`. No Go code is added, and none changes but that one
+comment.
 
 **No claim is new, but for these:**
 
@@ -597,9 +605,10 @@ that the job builds. It does not show this.
 - If the name changes at the release, the module's path and every page change with it.
 
 **Where the follow-up is recorded.** The first release has a design of its own to come. So the
-plan's README lists this follow-up under "Left for a later design", as the earlier plans do. A
-comment in the README's source marks the two blocks that change places, and names that row.
-Whether the tool's design also records it is the maintainer's question (section 12).
+follow-up stands in three places. The tool's design records it in section 14, point 34, where
+the release's designer reads the rulings for the first release (section 10). The plan's README
+lists it under "Left for a later design", as the earlier plans do. A comment in the README's
+source marks the two blocks that change places, and names both.
 
 ## 12. What the review left
 
@@ -637,15 +646,16 @@ each. The maintainer may strike any of them.
     GitHub Action works from the first release". It points to "Use it in CI" (section 4).
 16. The job in the README names its runner, and its checkout keeps no token (section 5).
 
-### Questions for the maintainer
+### The maintainer's rulings after the review
 
-1. **Which comes first, the local run or the CI section?** The agreed order puts the local run
-   first, on the belief that the CI section would still begin on the second screen. Nobody
-   measured that. On the repository's page, a list of 20 files stands above the README. Then
-   come about 20 lines of top and about 40 of "Try it on your machine". So the CI section may
-   begin on the third screen. The contents list reaches it in one click in either order.
-2. **May this work add two sentences to the tool's design?** Section 13 of that design lists the
-   workflows and says which start by hand. After pull request 1 it lacks one. Section 14, point
-   34, holds the rulings for the first release, and the follow-up of section 11 would stand
-   there for the release's designer. The text above leaves the tool's design as it is, and
-   records the follow-up in the plan.
+The review left two questions. The maintainer answered both on 2026-12-03.
+
+1. **The local run stays before the CI section.** The first belief was that the CI section would
+   still begin on the second screen. Nobody measured that. On the repository's page, a list of 20
+   files stands above the README. Then come about 20 lines of top and about 40 of "Try it on your
+   machine". So the CI section may begin on the third screen. The maintainer kept the order with
+   that known. The contents list reaches the CI section in one click, and the look of section 8
+   records where it begins.
+2. **The tool's design gains two sentences.** One names the new workflow where that design lists
+   the workflows. The other records the follow-up of section 11 under point 34. Section 10 gives
+   the amendment, and section 9 says which pull request carries each sentence.
