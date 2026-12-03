@@ -1,0 +1,435 @@
+{"n":1,"section":"","kind":"heading","text":"# rollproof"}
+{"n":2,"section":"","kind":"sentence","text":"It tests, in a CI job or on a laptop, whether deploying a new version of a Kubernetes workload, and rolling it back, causes downtime."}
+{"n":3,"section":"","kind":"sentence","text":"It is one command-line tool, with a thin GitHub Action around it that does little more than start the tool ([design, sections 2 and 8](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design))."}
+{"n":4,"section":"","kind":"sentence","text":"It is for any team that deploys to Kubernetes."}
+{"n":5,"section":"","kind":"sentence","text":"It is public, open-source work under the Apache-2.0 licence, and the licence is in `LICENSE` ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose))."}
+{"n":6,"section":"","kind":"sentence","text":"**Five words.** A *transition* is a deploy, a rollback or a restart ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":7,"section":"","kind":"sentence","text":"*A window* is one of the spans of a run."}
+{"n":8,"section":"","kind":"sentence","text":"A run has an install window, a steady window and one window for each transition, with no gap between them ([design, section 4, \"Windows\"](docs/specs/2026-11-13-rollproof-design.md#windows))."}
+{"n":9,"section":"","kind":"sentence","text":"Each window is judged apart from the others ([design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report))."}
+{"n":10,"section":"","kind":"sentence","text":"The settle time after a transition is part of its window ([design, section 4, \"Windows\"](docs/specs/2026-11-13-rollproof-design.md#windows))."}
+{"n":11,"section":"","kind":"sentence","text":"*The probe* is rollproof's own client, not one of the workload's probes."}
+{"n":12,"section":"","kind":"sentence","text":"It sends requests to the workload during the run (`docs/probe-contract.md`, section 2)."}
+{"n":13,"section":"","kind":"sentence","text":"*The candidate* is the release under test, the one that is deployed."}
+{"n":14,"section":"","kind":"sentence","text":"*The evidence* is the folder of what a run kept as the run went."}
+{"n":15,"section":"","kind":"sentence","text":"It holds the probe's raw lines, pod events and logs, and the commands with their output ([design, section 10, \"What a run writes\"](docs/specs/2026-11-13-rollproof-design.md#what-a-run-writes))."}
+{"n":16,"section":"","kind":"sentence","text":"\"How one run works\" and `docs/how-it-works.md` say more."}
+{"n":17,"section":"","kind":"sentence","text":"`docs/how-it-works.md` describes one run and what each part takes care of."}
+{"n":18,"section":"","kind":"sentence","text":"It also says what a pass shows, what it does not show, and how to read the report of a fail."}
+{"n":19,"section":"","kind":"sentence","text":"**On this page.** [Status](#status) · [Why it exists](#why-it-exists) · [How one run works](#how-one-run-works) · [The three verdicts](#the-three-verdicts) · [What you need](#what-you-need-and-what-it-cannot-test-yet) · [What a pass shows](#what-a-pass-shows-and-what-it-does-not) · [Before you run it](#before-you-run-it) · [First run](#first-run) · [Ways to adopt it](#ways-to-adopt-it) · [On GitHub Actions](#on-github-actions) · [Where to read next](#where-to-read-next) · [Project records](#project-records)"}
+{"n":20,"section":"Status","kind":"heading","text":"## Status"}
+{"n":21,"section":"Status","kind":"sentence","text":"Nothing is released; the design is docs/specs/2026-11-13-rollproof-design.md."}
+{"n":22,"section":"Status","kind":"sentence","text":"The first release, with its image and binaries, is to be made from this repository ([design, section 13](docs/specs/2026-11-13-rollproof-design.md#13-layout-incubation-and-graduation))."}
+{"n":23,"section":"Status","kind":"sentence","text":"\"Where to read next\" below says which parts of the design to read first."}
+{"n":24,"section":"Status","kind":"sentence","text":"Put plainly: on Docker, on GitHub's hosted runners, the whole suite has run, under both Helm majors."}
+{"n":25,"section":"Status","kind":"sentence","text":"The whole suite has also run on rootless nerdctl, on one workstation."}
+{"n":26,"section":"Status","kind":"sentence","text":"The record in full:"}
+{"n":27,"section":"Status","kind":"sentence","text":"What works now, on Linux."}
+{"n":28,"section":"Status","kind":"sentence","text":"`rollproof run`:"}
+{"n":29,"section":"Status","kind":"item","text":"- creates its own kind cluster","lead":28}
+{"n":30,"section":"Status","kind":"item","text":"- deploys through Helm, with or without a previous release (a run with none tests a restart), or through the commands driver","lead":28}
+{"n":31,"section":"Status","kind":"item","text":"- runs the `setup` commands","lead":28}
+{"n":32,"section":"Status","kind":"item","text":"- judges with the built-in HTTP probe or with a custom probe that `docs/probe-contract.md` describes","lead":28}
+{"n":33,"section":"Status","kind":"item","text":"- takes images from the engine or from an archive","lead":28}
+{"n":34,"section":"Status","kind":"item","text":"- writes `result.json`, the console report and the evidence folder, and, on GitHub Actions, the step's outputs and its job summary","lead":28}
+{"n":35,"section":"Status","kind":"sentence","text":"The whole suite has run on rootless nerdctl."}
+{"n":36,"section":"Status","kind":"sentence","text":"On Docker, on GitHub's hosted runners, the following have run (`docs/proofs/p24-hosted-runner.md`, `docs/proofs/p32-step6-workflows.md`, `docs/proofs/p34-graduation-runs.md`):"}
+{"n":37,"section":"Status","kind":"item","text":"- the tests under the build tag `cluster` of five packages","lead":36}
+{"n":38,"section":"Status","kind":"item","text":"- the whole suite under both Helm majors","lead":36}
+{"n":39,"section":"Status","kind":"item","text":"- the mirror job","lead":36}
+{"n":40,"section":"Status","kind":"item","text":"- and the action's own test.","lead":36}
+{"n":41,"section":"Status","kind":"sentence","text":"Podman is not promised: one test has run through it."}
+{"n":42,"section":"Status","kind":"sentence","text":"A release promises what the suite ran on ([design, section 12](docs/specs/2026-11-13-rollproof-design.md#12-how-the-project-tests-itself))."}
+{"n":43,"section":"Why it exists","kind":"heading","text":"## Why it exists"}
+{"n":44,"section":"Why it exists","kind":"sentence","text":"Two experiments on 2026-11-12 replaced the pods of a small Go HTTP service under load in a kind cluster."}
+{"n":45,"section":"Why it exists","kind":"sentence","text":"One ran on a workstation, and one ran in 160 jobs on GitHub-hosted runners."}
+{"n":46,"section":"Why it exists","kind":"sentence","text":"The design takes these results from them ([design, section 3](docs/specs/2026-11-13-rollproof-design.md#3-background))."}
+{"n":47,"section":"Why it exists","kind":"sentence","text":"In them, a variant is one configuration of the service and of its cluster that an experiment tried ([design, section 3](docs/specs/2026-11-13-rollproof-design.md#3-background))."}
+{"n":48,"section":"Why it exists","kind":"item","text":"- **The gate needs two signals.** A run passed only when no request failed and `kubectl rollout status` exited 0."}
+{"n":49,"section":"Why it exists","kind":"item","text":"A variant with no node free for the extra pod failed no request."}
+{"n":50,"section":"Why it exists","kind":"item","text":"Its rollout stalled, and only the exit code showed it."}
+{"n":51,"section":"Why it exists","kind":"item","text":"- **The client decides what is caught.** A client that opened a new connection per request saw failed requests in every run of every variant that fails requests."}
+{"n":52,"section":"Why it exists","kind":"item","text":"A client that kept connections alive passed a service with no readiness probe in 15 of 15 runs."}
+{"n":53,"section":"Why it exists","kind":"item","text":"- **Failures continue after the rollout reports done.** For the variants that failed, about half or more of the failed requests began after `kubectl rollout status` had returned."}
+{"n":54,"section":"Why it exists","kind":"item","text":"That command does not wait for old pods to finish terminating."}
+{"n":55,"section":"Why it exists","kind":"item","text":"For some variants, the process exits as soon as it is told to stop."}
+{"n":56,"section":"Why it exists","kind":"item","text":"In those variants, requests on new connections kept timing out until the load ended."}
+{"n":57,"section":"Why it exists","kind":"item","text":"This continued for up to about 40 s after the rollout had finished."}
+{"n":58,"section":"Why it exists","kind":"sentence","text":"A web search on 2026-11-13 found no reusable tool, action or workflow that tests whether a deploy or a rollback causes downtime."}
+{"n":59,"section":"Why it exists","kind":"sentence","text":"It found four small demonstration repositories that run the same test once for their own sample application."}
+{"n":60,"section":"Why it exists","kind":"sentence","text":"It also found Helm's chart-testing, whose upgrade test runs `helm test` after an upgrade and sends no traffic during it."}
+{"n":61,"section":"Why it exists","kind":"sentence","text":"The search has gaps that its report lists."}
+{"n":62,"section":"Why it exists","kind":"sentence","text":"The verdict is the absence of a finding ([design, section 3](docs/specs/2026-11-13-rollproof-design.md#3-background))."}
+{"n":63,"section":"Why it exists","kind":"sentence","text":"The name check of 2026-11-24 found one repository for this purpose that the search had not: `ch0992/rollout-proof`."}
+{"n":64,"section":"Why it exists","kind":"sentence","text":"Its README describes one Go binary that waits for a Deployment's new revision while an HTTP probe checks the Service."}
+{"n":65,"section":"Why it exists","kind":"sentence","text":"The repository was created on 2026-08-18 and has no release."}
+{"n":66,"section":"Why it exists","kind":"sentence","text":"The maintainer ruled that day that it changes neither the design nor the name ([design, section 3](docs/specs/2026-11-13-rollproof-design.md#3-background); `docs/proofs/p14-name.md`)."}
+{"n":67,"section":"How one run works","kind":"heading","text":"## How one run works"}
+{"n":68,"section":"How one run works","kind":"sentence","text":"One run is one cluster, one workload under test and one Kubernetes version."}
+{"n":69,"section":"How one run works","kind":"sentence","text":"Testing several versions is your job matrix ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":70,"section":"How one run works","kind":"code","text":"```text\nset up     cluster, namespaces, registry, images, charts, setup commands\ninstall    previous release, wait until ready\nprobe on   : install window | steady | deploy and settle | roll back and settle |\n              failures      | failures judged from here on                      |\n              counted, not judged\nverdict    report, evidence, exit code\n```"}
+{"n":71,"section":"How one run works","kind":"item","text":"1. **Set up.** The tool creates a kind cluster with several nodes and waits until every node is ready."}
+{"n":72,"section":"How one run works","kind":"item","text":"It creates the probe's namespace and the workload's."}
+{"n":73,"section":"How one run works","kind":"item","text":"It starts a registry container, puts your images into it and pulls them into the nodes."}
+{"n":74,"section":"How one run works","kind":"item","text":"It fetches the charts that the configuration names and runs your `setup` commands."}
+{"n":75,"section":"How one run works","kind":"item","text":"2. **Install.** The tool installs the previous release and waits until it is ready."}
+{"n":76,"section":"How one run works","kind":"item","text":"3. **Start the probe.** The tool starts the probe and lets the install settle under it."}
+{"n":77,"section":"How one run works","kind":"item","text":"Then it holds a steady window before anything changes."}
+{"n":78,"section":"How one run works","kind":"item","text":"4. **Deploy the candidate.** The tool waits for the transition to finish, under a timeout."}
+{"n":79,"section":"How one run works","kind":"item","text":"It keeps the probe running for the settle time after the transition ends."}
+{"n":80,"section":"How one run works","kind":"item","text":"5. **Roll back.** The tool rolls back to the previous release, with the same wait and the same settle time."}
+{"n":81,"section":"How one run works","kind":"item","text":"This step runs only when the deploy passed."}
+{"n":82,"section":"How one run works","kind":"item","text":"6. **Decide and report.** The next section gives the three verdicts ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":83,"section":"How one run works","kind":"sentence","text":"The install is not a transition."}
+{"n":84,"section":"How one run works","kind":"sentence","text":"The probe starts only when the install is ready."}
+{"n":85,"section":"How one run works","kind":"sentence","text":"A failed check in the install window is not judged ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":86,"section":"How one run works","kind":"sentence","text":"The `setup` commands are your own."}
+{"n":87,"section":"How one run works","kind":"sentence","text":"They run before the install, to add to the cluster what a probe or the workload needs (`docs/probe-contract.md`, section 9)."}
+{"n":88,"section":"How one run works","kind":"sentence","text":"A check is one request of the built-in probe."}
+{"n":89,"section":"How one run works","kind":"sentence","text":"A failed check is judged from the steady window on."}
+{"n":90,"section":"How one run works","kind":"sentence","text":"In the steady window, a failed check makes the run not verified, because the run had no clean start ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":91,"section":"How one run works","kind":"sentence","text":"In a transition's window, a failed check fails the run ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":92,"section":"How one run works","kind":"sentence","text":"With the defaults, which the first run below uses ([design, section 8, \"Defaults, and the reason for each\"](docs/specs/2026-11-13-rollproof-design.md#defaults-and-the-reason-for-each)):"}
+{"n":93,"section":"How one run works","kind":"item","text":"- The steady window lasts `limits.steady`, 10 s."}
+{"n":94,"section":"How one run works","kind":"item","text":"- Every settle time is `limits.settle`, 15 s."}
+{"n":95,"section":"How one run works","kind":"item","text":"- The probe sends 200 requests a second, each with a timeout of `probe.http.timeout`, 2 s."}
+{"n":96,"section":"How one run works","kind":"item","text":"- A transition has `limits.timeout`, 5 minutes, in which to finish."}
+{"n":97,"section":"How one run works","kind":"item","text":"- No silence of the probe may last longer than `limits.silence`, 5 s."}
+{"n":98,"section":"How one run works","kind":"sentence","text":"`docs/how-it-works.md` walks through one run and says what each part takes care of."}
+{"n":99,"section":"How one run works","kind":"sentence","text":"Its parts are Kubernetes, the workload, Helm or your own commands, kind and the container engine, and the probe."}
+{"n":100,"section":"The three verdicts","kind":"heading","text":"## The three verdicts"}
+{"n":101,"section":"The three verdicts","kind":"item","text":"- **Pass.** The four conditions below are all true ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":102,"section":"The three verdicts","kind":"item","text":"- **Fail.** One of the following happened ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
+{"n":103,"section":"The three verdicts","kind":"item","text":"- Downtime was seen in a transition's window."}
+{"n":104,"section":"The three verdicts","kind":"item","text":"- A transition stalled."}
+{"n":105,"section":"The three verdicts","kind":"item","text":"- The command that performs a deploy or a rollback failed."}
+{"n":106,"section":"The three verdicts","kind":"item","text":"- **Not verified.** The run could not judge."}
+{"n":107,"section":"The three verdicts","kind":"item","text":"Among the causes ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
+{"n":108,"section":"The three verdicts","kind":"item","text":"- the configuration was rejected;","lead":107}
+{"n":109,"section":"The three verdicts","kind":"item","text":"- set-up broke;","lead":107}
+{"n":110,"section":"The three verdicts","kind":"item","text":"- a chart could not be fetched;","lead":107}
+{"n":111,"section":"The three verdicts","kind":"item","text":"- a `setup` command failed;","lead":107}
+{"n":112,"section":"The three verdicts","kind":"item","text":"- the previous release never became ready;","lead":107}
+{"n":113,"section":"The three verdicts","kind":"item","text":"- the install left nothing to watch;","lead":107}
+{"n":114,"section":"The three verdicts","kind":"item","text":"- a workload or the probe's target has a form the tool cannot judge;","lead":107}
+{"n":115,"section":"The three verdicts","kind":"item","text":"- the probe never started;","lead":107}
+{"n":116,"section":"The three verdicts","kind":"item","text":"- the steady window was not clean;","lead":107}
+{"n":117,"section":"The three verdicts","kind":"item","text":"- the probe gave no verdict for a window;","lead":107}
+{"n":118,"section":"The three verdicts","kind":"item","text":"- a transition replaced no pod;","lead":107}
+{"n":119,"section":"The three verdicts","kind":"item","text":"- or the run was interrupted.","lead":107}
+{"n":120,"section":"The three verdicts","kind":"sentence","text":"The table of reasons in [section 10 of the design](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report) is the full list."}
+{"n":121,"section":"The three verdicts","kind":"sentence","text":"Not verified fails the job, as fail does."}
+{"n":122,"section":"The three verdicts","kind":"sentence","text":"It is reported apart from fail, as \"could not test\" ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":123,"section":"The three verdicts","kind":"sentence","text":"The reason is that nobody reads a broken test as downtime, or a skipped test as a pass."}
+{"n":124,"section":"The three verdicts","kind":"sentence","text":"There is no failure budget."}
+{"n":125,"section":"The three verdicts","kind":"sentence","text":"One failed request in a transition's window keeps a run from passing ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":126,"section":"The three verdicts","kind":"sentence","text":"A run passes only when all four conditions are true ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does)):"}
+{"n":127,"section":"The three verdicts","kind":"item","text":"1. Every transition finished inside `limits.timeout`, and its command succeeded."}
+{"n":128,"section":"The three verdicts","kind":"item","text":"2. The probe reported no failure in the steady window or in a transition's window."}
+{"n":129,"section":"The three verdicts","kind":"item","text":"3. The probe kept to its contract and ran until the tool stopped it."}
+{"n":130,"section":"The three verdicts","kind":"item","text":"It produced observations in every window, with no silence longer than `limits.silence`."}
+{"n":131,"section":"The three verdicts","kind":"item","text":"4. Every transition replaced at least one pod."}
+{"n":132,"section":"The three verdicts","kind":"sentence","text":"In the third condition, an observation is one line of the probe that reports one check or several."}
+{"n":133,"section":"The three verdicts","kind":"sentence","text":"Log text is not an observation ([design, section 6](docs/specs/2026-11-13-rollproof-design.md#6-the-probe-contract))."}
+{"n":134,"section":"The three verdicts","kind":"sentence","text":"`rollproof run` exits with 0 for pass, 1 for fail and 2 for not verified ([design, section 8, \"The command line\"](docs/specs/2026-11-13-rollproof-design.md#the-command-line))."}
+{"n":135,"section":"What you need, and what it cannot test yet","kind":"heading","text":"## What you need, and what it cannot test yet"}
+{"n":136,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"The tool runs on Linux only in the first release of the tool."}
+{"n":137,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"Systems other than Linux are not in it ([design, section 15](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release))."}
+{"n":138,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"It tests Deployments, and StatefulSets and DaemonSets that update by rolling."}
+{"n":139,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"The built-in probe sends HTTP GET requests."}
+{"n":140,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"Anything else is a custom probe, which `docs/probe-contract.md` describes ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose))."}
+{"n":141,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"To make the first run below you need:"}
+{"n":142,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`)."}
+{"n":143,"section":"What you need, and what it cannot test yet","kind":"item","text":"The module names `go1.27.4` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-11-29)."}
+{"n":144,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A container engine**, Docker or nerdctl."}
+{"n":145,"section":"What you need, and what it cannot test yet","kind":"item","text":"The design calls Docker the supported engine, and nerdctl expected to work and not promised ([design, section 9](docs/specs/2026-11-13-rollproof-design.md#9-cluster-images-and-enterprise-settings))."}
+{"n":146,"section":"What you need, and what it cannot test yet","kind":"item","text":"The status above says where each has run, and that Podman is not promised."}
+{"n":147,"section":"What you need, and what it cannot test yet","kind":"item","text":"On a machine with Podman alone, the tool finds Podman."}
+{"n":148,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **No `kind` of your own.** `kind` runs a Kubernetes cluster as containers on one machine ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose); `docs/how-it-works.md`, section 3)."}
+{"n":149,"section":"What you need, and what it cannot test yet","kind":"item","text":"The tool carries kind as a library."}
+{"n":150,"section":"What you need, and what it cannot test yet","kind":"item","text":"So the `kind` program is not needed ([design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design))."}
+{"n":151,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **One of the two drivers.** A driver is what performs the install, the deploy and the rollback."}
+{"n":152,"section":"What you need, and what it cannot test yet","kind":"item","text":"The Helm driver runs `helm`."}
+{"n":153,"section":"What you need, and what it cannot test yet","kind":"item","text":"The commands driver runs three commands of yours, named `install`, `deploy` and `rollback` ([design, section 7](docs/specs/2026-11-13-rollproof-design.md#7-the-deploy-contract))."}
+{"n":154,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Helm, for the Helm driver.** The driver starts one `helm` process per transition."}
+{"n":155,"section":"What you need, and what it cannot test yet","kind":"item","text":"The tool checks for `helm` on the `PATH` before it creates the cluster."}
+{"n":156,"section":"What you need, and what it cannot test yet","kind":"item","text":"Without `helm`, a run ends at once as not verified, with `could not test: helm is not on the PATH` (run on 2026-11-28)."}
+{"n":157,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite runs under Helm 3.22.1 and under Helm 4.3.2."}
+{"n":158,"section":"What you need, and what it cannot test yet","kind":"item","text":"The project's records name no other version it has run under."}
+{"n":159,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **What your commands call.** When a run uses the commands driver, your commands can call other programs, `kubectl` for example."}
+{"n":160,"section":"What you need, and what it cannot test yet","kind":"item","text":"Those programs have to be on the runner ([design, section 7](docs/specs/2026-11-13-rollproof-design.md#7-the-deploy-contract))."}
+{"n":161,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **A processor and a Kubernetes version to trust.** The project's records name amd64 alone."}
+{"n":162,"section":"What you need, and what it cannot test yet","kind":"item","text":"The design says: \"The first release is built for amd64 and arm64, and its suite runs on amd64\" ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":163,"section":"What you need, and what it cannot test yet","kind":"item","text":"The default node image gives Kubernetes v1.37.0."}
+{"n":164,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite also ran its first fixture on v1.34.11."}
+{"n":165,"section":"What you need, and what it cannot test yet","kind":"item","text":"The versions v1.36.4 and v1.35.8 are expected to work and not promised (`docs/proofs/README.md`, the row for point 9)."}
+{"n":166,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Memory and disk.** The design does not say how much memory or disk a run needs."}
+{"n":167,"section":"What you need, and what it cannot test yet","kind":"item","text":"The suite's first fixture has the shape of the first run below."}
+{"n":168,"section":"What you need, and what it cannot test yet","kind":"item","text":"It passed on GitHub's hosted runner (`docs/proofs/p24-hosted-runner.md`, read and not run)."}
+{"n":169,"section":"What you need, and what it cannot test yet","kind":"item","text":"GitHub's documentation gives that runner as 2 CPUs and 8 GB for a private repository (`docs/proofs/p24-hosted-runner.md`)."}
+{"n":170,"section":"What you need, and what it cannot test yet","kind":"item","text":"On the machine of the first run, the engine held kind's node image at 953.5 MB."}
+{"n":171,"section":"What you need, and what it cannot test yet","kind":"item","text":"It held the registry image at 67.6 MB (read from the engine's list on 2026-11-28)."}
+{"n":172,"section":"What you need, and what it cannot test yet","kind":"item","text":"- **Inotify limits.** kind's documentation lists one more need ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":173,"section":"What you need, and what it cannot test yet","kind":"item","text":"If the kernel's inotify limits are at their low default, pods in a cluster of several nodes fail with \"too many open files\"."}
+{"n":174,"section":"What you need, and what it cannot test yet","kind":"item","text":"When set-up fails, the tool's message names those limits."}
+{"n":175,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"It cannot be used, in the first release of the tool ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)):"}
+{"n":176,"section":"What you need, and what it cannot test yet","kind":"item","text":"- on a runner that is an unprivileged pod or container, or with a container engine on another machine;","lead":175}
+{"n":177,"section":"What you need, and what it cannot test yet","kind":"item","text":"- from a job that itself runs inside a container;","lead":175}
+{"n":178,"section":"What you need, and what it cannot test yet","kind":"item","text":"- for pods that no Deployment, StatefulSet or DaemonSet manages;","lead":175}
+{"n":179,"section":"What you need, and what it cannot test yet","kind":"item","text":"- with a change that begins later than the settle time after the transition looked finished.","lead":175}
+{"n":180,"section":"What you need, and what it cannot test yet","kind":"item","text":"A controller that polls a Git repository can make such a change."}
+{"n":181,"section":"What you need, and what it cannot test yet","kind":"sentence","text":"[Section 15 of the design](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release) lists the rest of what is not in the first release of the tool."}
+{"n":182,"section":"What a pass shows, and what it does not","kind":"heading","text":"## What a pass shows, and what it does not"}
+{"n":183,"section":"What a pass shows, and what it does not","kind":"sentence","text":"A pass shows the following, in each transition that the report names ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose))."}
+{"n":184,"section":"What a pass shows, and what it does not","kind":"sentence","text":"The test cluster is the kind cluster that the tool creates."}
+{"n":185,"section":"What a pass shows, and what it does not","kind":"sentence","text":"It has a real Kubernetes control plane and real kubelets."}
+{"n":186,"section":"What a pass shows, and what it does not","kind":"sentence","text":"In the test cluster, the workloads that the probe reaches kept the probe free of failures while their pods were replaced."}
+{"n":187,"section":"What a pass shows, and what it does not","kind":"sentence","text":"Their manifests, probes and shutdown behaviour did that."}
+{"n":188,"section":"What a pass shows, and what it does not","kind":"sentence","text":"Here \"the probe\" is rollproof's own client, and \"probes\" are the workload's."}
+{"n":189,"section":"What a pass shows, and what it does not","kind":"sentence","text":"A pass is necessary."}
+{"n":190,"section":"What a pass shows, and what it does not","kind":"sentence","text":"It is not sufficient."}
+{"n":191,"section":"What a pass shows, and what it does not","kind":"sentence","text":"Every pass lists what the run exercised and what it did not."}
+{"n":192,"section":"What a pass shows, and what it does not","kind":"sentence","text":"The main limits ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)):"}
+{"n":193,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The test cluster is small.** It has a handful of Services, and its nodes stop sending new connections to a stopping pod within about a second."}
+{"n":194,"section":"What a pass shows, and what it does not","kind":"item","text":"A production cluster can take longer, and an ingress controller or a cloud load balancer learns of the change on a path of its own."}
+{"n":195,"section":"What a pass shows, and what it does not","kind":"item","text":"A pod that stops sooner than its real cluster stops routing to it refuses connections there and passes here."}
+{"n":196,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The built-in probe opens a new connection for every request.** The probe sees a pod that takes traffic before that pod can serve."}
+{"n":197,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe also sees a pod that stops while the cluster still routes to that pod."}
+{"n":198,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe does not see a connection that a client kept open."}
+{"n":199,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe does not see a request still in flight on a pod after new connections have moved away from that pod."}
+{"n":200,"section":"What a pass shows, and what it does not","kind":"item","text":"- **Nodes are containers on one machine.** There is no real network between them, no real node capacity and no cloud load balancer."}
+{"n":201,"section":"What a pass shows, and what it does not","kind":"item","text":"The probe's load is too small to need the capacity that a rollout takes away."}
+{"n":202,"section":"What a pass shows, and what it does not","kind":"item","text":"- **The probe has one place.** The probe runs on one node of the cluster."}
+{"n":203,"section":"What a pass shows, and what it does not","kind":"item","text":"That node has no zone."}
+{"n":204,"section":"What a pass shows, and what it does not","kind":"item","text":"The run does not show routing that depends on where the client is."}
+{"n":205,"section":"What a pass shows, and what it does not","kind":"item","text":"- **A custom probe is your own.** The tool makes sure of only two things: the probe ran, and it reported."}
+{"n":206,"section":"What a pass shows, and what it does not","kind":"item","text":"The tool vouches for nothing that the probe checks."}
+{"n":207,"section":"What a pass shows, and what it does not","kind":"sentence","text":"The figure of about a second is a reading of the cluster's settings."}
+{"n":208,"section":"What a pass shows, and what it does not","kind":"sentence","text":"No run has timed it (`docs/how-it-works.md`, section 3)."}
+{"n":209,"section":"What a pass shows, and what it does not","kind":"sentence","text":"`docs/how-it-works.md` gives the nine lines of \"not exercised\" that end every pass, each with its reason."}
+{"n":210,"section":"What a pass shows, and what it does not","kind":"sentence","text":"It also says what to do after a fail."}
+{"n":211,"section":"Before you run it","kind":"heading","text":"## Before you run it"}
+{"n":212,"section":"Before you run it","kind":"item","text":"- **Where the tool may run.** The change under test is what the configuration brings."}
+{"n":213,"section":"Before you run it","kind":"item","text":"Its parts are the commands, the chart and its hooks, the images and a custom probe."}
+{"n":214,"section":"Before you run it","kind":"item","text":"Run the tool only where all of it is trusted, or on a runner that is thrown away after the job ([design, section 11](docs/specs/2026-11-13-rollproof-design.md#11-security))."}
+{"n":215,"section":"Before you run it","kind":"item","text":"Do not run the tool on a pull request's code with the base repository's secrets."}
+{"n":216,"section":"Before you run it","kind":"item","text":"The configuration's commands and the chart run with the job's power, its secrets included (design, section 11)."}
+{"n":217,"section":"Before you run it","kind":"item","text":"- **The one secret.** The one secret the tool handles is a registry password ([design, section 8, \"Secrets\"](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":218,"section":"Before you run it","kind":"item","text":"Give credentials that can only read and expire soon."}
+{"n":219,"section":"Before you run it","kind":"item","text":"`username` and `password` go into a credentials file that every node mounts."}
+{"n":220,"section":"Before you run it","kind":"item","text":"Any pod that mounts that path of its node can therefore read it."}
+{"n":221,"section":"Before you run it","kind":"item","text":"A registry password is masked as `***` in the console, in `result.json` and in the evidence folder."}
+{"n":222,"section":"Before you run it","kind":"item","text":"It is masked in its plain form and in its JSON spellings (with and without HTML escaping)."}
+{"n":223,"section":"Before you run it","kind":"item","text":"It is masked in its Go-quoted spelling and in the base64 of `USERNAME:PASSWORD` (padded and not)."}
+{"n":224,"section":"Before you run it","kind":"item","text":"Nothing else is masked."}
+{"n":225,"section":"Before you run it","kind":"item","text":"- **The evidence folder.** The evidence holds the chart's values and the probe's header values as they were given; only a registry password is masked."}
+{"n":226,"section":"Before you run it","kind":"item","text":"On GitHub, your job uploads it with a step of its own."}
+{"n":227,"section":"Before you run it","kind":"item","text":"`docs/github-actions.md` shows the step."}
+{"n":228,"section":"Before you run it","kind":"item","text":"Keep the uploaded folder to yourself when those values are secret."}
+{"n":229,"section":"Before you run it","kind":"sentence","text":"`docs/registries.md` has the rest on registries, mirrors, certificate authorities, credentials and proxies."}
+{"n":230,"section":"First run","kind":"heading","text":"## First run"}
+{"n":231,"section":"First run","kind":"sentence","text":"The first run uses the chart and the two images of the project's test suite (`fixtures/chart`, `fixtures/service`; [design, section 12](docs/specs/2026-11-13-rollproof-design.md#12-how-the-project-tests-itself))."}
+{"n":232,"section":"First run","kind":"sentence","text":"So every command runs from a clone as it is."}
+{"n":233,"section":"First run","kind":"sentence","text":"The commands build the service twice, with a different version in each image."}
+{"n":234,"section":"First run","kind":"sentence","text":"So the candidate is another image than the previous release."}
+{"n":235,"section":"First run","kind":"sentence","text":"The run installs the previous release, deploys the candidate and rolls back."}
+{"n":236,"section":"First run","kind":"sentence","text":"Run the commands from the root of a clone."}
+{"n":237,"section":"First run","kind":"sentence","text":"The commands use `docker`."}
+{"n":238,"section":"First run","kind":"sentence","text":"The first five need `go` and the engine's command on the `PATH`."}
+{"n":239,"section":"First run","kind":"sentence","text":"If your container engine is nerdctl, write `nerdctl build` in the place of `docker build`."}
+{"n":240,"section":"First run","kind":"sentence","text":"The tool takes the engine that `KIND_EXPERIMENTAL_PROVIDER` names ([design, section 8, \"The action\"](docs/specs/2026-11-13-rollproof-design.md#the-action))."}
+{"n":241,"section":"First run","kind":"sentence","text":"When the variable names none, the tool takes the first of `docker`, `nerdctl` and `podman` that answers."}
+{"n":242,"section":"First run","kind":"sentence","text":"If your machine has two engines, build the images with the engine that you want the tool to use."}
+{"n":243,"section":"First run","kind":"sentence","text":"Then put `env KIND_EXPERIMENTAL_PROVIDER=docker` or `env KIND_EXPERIMENTAL_PROVIDER=nerdctl` before the last command, with the name of that engine."}
+{"n":244,"section":"First run","kind":"sentence","text":"The six commands do this."}
+{"n":245,"section":"First run","kind":"sentence","text":"The first builds the tool into `bin/rollproof`."}
+{"n":246,"section":"First run","kind":"sentence","text":"The next two build the image `rollproof-fixture:previous`."}
+{"n":247,"section":"First run","kind":"sentence","text":"The two after them build `rollproof-fixture:candidate`."}
+{"n":248,"section":"First run","kind":"sentence","text":"The last runs the test with the Helm driver."}
+{"n":249,"section":"First run","kind":"sentence","text":"For it, `helm` must be on the `PATH`."}
+{"n":250,"section":"First run","kind":"sentence","text":"That command took 2 min 18.2 s on the machine described after the block (run on 2026-11-28)."}
+{"n":251,"section":"First run","kind":"sentence","text":"The engine also pulls kind's node image and the registry image ([design, sections 8 and 11](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":252,"section":"First run","kind":"code","text":"```sh\nenv CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w\" -o bin/rollproof ./cmd/rollproof\nenv CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w -X main.version=previous\" -o bin/svc ./fixtures/service\ndocker build -t rollproof-fixture:previous -f fixtures/service/Dockerfile bin\nenv CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w -X main.version=candidate\" -o bin/svc ./fixtures/service\ndocker build -t rollproof-fixture:candidate -f fixtures/service/Dockerfile bin\n./bin/rollproof run -f docs/examples/first-run.yaml\n```"}
+{"n":253,"section":"First run","kind":"sentence","text":"git ignores `bin/`."}
+{"n":254,"section":"First run","kind":"sentence","text":"So nothing these commands build shows in `git status`."}
+{"n":255,"section":"First run","kind":"sentence","text":"The last command reads `docs/examples/first-run.yaml`:"}
+{"n":256,"section":"First run","kind":"code","text":"```yaml\n# The first run of the README: the chart and the two images of the project's own test suite.\n# Every path is relative to this file (design, section 8, \"Paths\").\nversion: 1                  # required\nimages:                     # images that are in the container engine and not in a registry yet\n  previous:  { local: rollproof-fixture:previous }\n  candidate: { local: rollproof-fixture:candidate }\ndeploy:\n  namespace: orders        # where the release goes, and what the tool watches\n  helm:\n    release: orders        # the tool installs previous, upgrades to candidate and rolls back\n    previous:\n      chart: ../../fixtures/chart\n      values:              # the chart requires image.repository and image.digest\n        - image:\n            repository: \"${images.previous.repository}\"\n            digest: \"${images.previous.digest}\"\n    candidate:\n      chart: ../../fixtures/chart\n      values:\n        - image:\n            repository: \"${images.candidate.repository}\"\n            digest: \"${images.candidate.digest}\"\nprobe:\n  http:                    # the built-in probe sends HTTP GET requests, from inside the cluster\n    url: http://orders.orders.svc/work?ms=20\n```"}
+{"n":257,"section":"First run","kind":"sentence","text":"In the file, `${images.NAME.digest}` and `${images.NAME.repository}` are the digest and the repository of an image under `images`."}
+{"n":258,"section":"First run","kind":"sentence","text":"The tool stores each image in the run's registry and records its digest ([design, section 9](docs/specs/2026-11-13-rollproof-design.md#9-cluster-images-and-enterprise-settings))."}
+{"n":259,"section":"First run","kind":"sentence","text":"`${env.NAME}` is an environment variable ([design, section 8, \"Substitution\"](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":260,"section":"First run","kind":"sentence","text":"The probe's URL gives the namespace, `orders.orders.svc`."}
+{"n":261,"section":"First run","kind":"sentence","text":"The reason is that a probe pod runs in a namespace of its own (`docs/probe-contract.md`, section 9)."}
+{"n":262,"section":"First run","kind":"sentence","text":"The run creates a cluster of one control-plane node and three workers ([design, sections 8 and 9](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":263,"section":"First run","kind":"sentence","text":"It removes the cluster when the run ends."}
+{"n":264,"section":"First run","kind":"sentence","text":"It prints a report, and its last line gives the folder of the results."}
+{"n":265,"section":"First run","kind":"sentence","text":"After the run, these things stay on the machine (run on 2026-11-28):"}
+{"n":266,"section":"First run","kind":"item","text":"- the folder of the results, under the temporary directory;","lead":265}
+{"n":267,"section":"First run","kind":"item","text":"- the two `rollproof-fixture` images, in the engine;","lead":265}
+{"n":268,"section":"First run","kind":"item","text":"- kind's node image and the registry image, in the engine ([design, sections 8 and 9](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action));","lead":265}
+{"n":269,"section":"First run","kind":"item","text":"- `bin/`, in the clone.","lead":265}
+{"n":270,"section":"First run","kind":"sentence","text":"This is the report of the run of 2026-11-28, with the path of the clone cut to `…`:"}
+{"n":271,"section":"First run","kind":"code","text":"```text\nrollproof: PASS   orders (Helm) on Kubernetes v1.37.0 in kind\n\nreleases    previous   orders 0.1.0, …/fixtures/chart; values: inline (image)\n            candidate  orders 0.1.0, …/fixtures/chart; values: inline (image)\nimages      candidate  run by deployment/orders, in pods the deploy created\n            previous   run by deployment/orders, in pods the install created\n                       run by deployment/orders, in pods the rollback created\nprobe       built-in HTTP: GET http://orders.orders.svc/work?ms=20\n            200 a second (one check every 5 ms), timeout 2 s, status 200-299\ninstall     settled after 15.0 s under the probe; failures not judged\n            3,196 checks, 8 failed (refused 6, timeout 2), the last 14.3 s before the steady window\n            slowest 1085 ms, behind 2 ms\n\nwindow     length   checks   failed   after finish   slowest   behind   result\nsteady     10.0 s    2,000        0              -     23 ms     2 ms   pass\ndeploy     26.3 s    5,200        0              0     23 ms     2 ms   pass\nrollback   26.0 s    5,139        0              0     23 ms     2 ms   pass\n\ntransition  workload            probed   pods replaced   quickest stop\ndeploy      deployment/orders   yes      2 of 2          5.8 s\nrollback    deployment/orders   yes      2 of 2          5.4 s\n```"}
+{"n":272,"section":"First run","kind":"sentence","text":"The eight failures of the install window all came within its first second."}
+{"n":273,"section":"First run","kind":"sentence","text":"The report shows when the last one came."}
+{"n":274,"section":"First run","kind":"sentence","text":"The last failure came 14.3 s before the steady window."}
+{"n":275,"section":"First run","kind":"sentence","text":"The install window had settled after 15.0 s."}
+{"n":276,"section":"First run","kind":"sentence","text":"A cluster may need a moment before it routes to a Service that has just been created."}
+{"n":277,"section":"First run","kind":"sentence","text":"A failed check in that window is counted and not judged ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":278,"section":"First run","kind":"sentence","text":"The report's \"values: inline (image)\" says where the release's values came from."}
+{"n":279,"section":"First run","kind":"sentence","text":"Here they came from the configuration itself, for the key `image`, and from no values file ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":280,"section":"First run","kind":"sentence","text":"Three columns of the table of windows need a word ([design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report)):"}
+{"n":281,"section":"First run","kind":"item","text":"- \"after finish\" counts the failures that fell in the settle time.","lead":280}
+{"n":282,"section":"First run","kind":"item","text":"- \"slowest\" is the slowest check that passed.","lead":280}
+{"n":283,"section":"First run","kind":"item","text":"- \"behind\" is the furthest that the probe ran behind its schedule.","lead":280}
+{"n":284,"section":"First run","kind":"sentence","text":"The report goes on to list what the run exercised and what it did not."}
+{"n":285,"section":"First run","kind":"sentence","text":"Its last line names the folder that holds `result.json` and an `evidence` folder."}
+{"n":286,"section":"First run","kind":"sentence","text":"In the run of 2026-11-28, `result.json` held the verdict and whether the file was final."}
+{"n":287,"section":"First run","kind":"sentence","text":"The tool writes the file a first time before the verdict exists."}
+{"n":288,"section":"First run","kind":"sentence","text":"It writes the file again when the verdict exists (`docs/how-it-works.md`, section 5)."}
+{"n":289,"section":"First run","kind":"sentence","text":"The file also held:"}
+{"n":290,"section":"First run","kind":"item","text":"- the reasons;","lead":289}
+{"n":291,"section":"First run","kind":"item","text":"- each window, with its checks and its failures;","lead":289}
+{"n":292,"section":"First run","kind":"item","text":"- the install;","lead":289}
+{"n":293,"section":"First run","kind":"item","text":"- each transition, with the pods it replaced;","lead":289}
+{"n":294,"section":"First run","kind":"item","text":"- the probe;","lead":289}
+{"n":295,"section":"First run","kind":"item","text":"- the releases;","lead":289}
+{"n":296,"section":"First run","kind":"item","text":"- the images;","lead":289}
+{"n":297,"section":"First run","kind":"item","text":"- the settings;","lead":289}
+{"n":298,"section":"First run","kind":"item","text":"- the tool's version;","lead":289}
+{"n":299,"section":"First run","kind":"item","text":"- and the cluster's provider, Kubernetes version, node image and number of workers.","lead":289}
+{"n":300,"section":"First run","kind":"sentence","text":"These commands ran on 2026-11-28 from a clone on a machine of 16 CPUs."}
+{"n":301,"section":"First run","kind":"sentence","text":"The machine had Go 1.27.3, rootless nerdctl 2.4.2 in the place of `docker`, and Helm 4.3.2 on the `PATH`."}
+{"n":302,"section":"First run","kind":"sentence","text":"The last command, as it stands above, gave `pass` and exited with 0, in 2 min 18.2 s."}
+{"n":303,"section":"First run","kind":"sentence","text":"All six commands also ran under fish, with Helm 3.22.1 on the `PATH` instead of 4.3.2."}
+{"n":304,"section":"First run","kind":"sentence","text":"So they run in bash and in fish."}
+{"n":305,"section":"First run","kind":"sentence","text":"They took 2 min 49 s together, and gave `pass` again."}
+{"n":306,"section":"First run","kind":"sentence","text":"On GitHub's hosted runner with 2 CPUs, the suite's first fixture also ran."}
+{"n":307,"section":"First run","kind":"sentence","text":"It took 166.16 s under Helm 3.22.1 and 137.92 s under Helm 4.3.2 (`docs/proofs/p24-hosted-runner.md`)."}
+{"n":308,"section":"First run","kind":"sentence","text":"That fixture makes the same run from the same chart, images and probe."}
+{"n":309,"section":"First run","kind":"sentence","text":"The form for a machine with two engines is `env KIND_EXPERIMENTAL_PROVIDER=nerdctl ./bin/rollproof run -f docs/examples/first-run.yaml`."}
+{"n":310,"section":"First run","kind":"sentence","text":"On the same machine, which has nerdctl alone, it gave `pass` in 2 min 17.9 s."}
+{"n":311,"section":"First run","kind":"sentence","text":"On a machine with two engines, it was not run."}
+{"n":312,"section":"First run","kind":"sentence","text":"The run needs kind's node image and the registry image in the engine ([design, sections 8 and 11](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":313,"section":"First run","kind":"sentence","text":"The engine pulls them."}
+{"n":314,"section":"First run","kind":"sentence","text":"`rollproof version` prints both references."}
+{"n":315,"section":"First run","kind":"sentence","text":"For a service of your own, do three things to the file ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":316,"section":"First run","kind":"sentence","text":"Name your chart under `deploy.helm`."}
+{"n":317,"section":"First run","kind":"sentence","text":"List the image you built under `images`."}
+{"n":318,"section":"First run","kind":"sentence","text":"Give the probe an address that answers when the service can serve."}
+{"n":319,"section":"First run","kind":"sentence","text":"Do not list under `images` an image that is already in a registry."}
+{"n":320,"section":"First run","kind":"sentence","text":"Do list an image archive file there, as `archive: PATH` ([design, section 9, \"How the caller's image gets in\"](docs/specs/2026-11-13-rollproof-design.md#how-the-callers-image-gets-in))."}
+{"n":321,"section":"First run","kind":"sentence","text":"Within version 1 of the file, keys are only added."}
+{"n":322,"section":"First run","kind":"sentence","text":"A tool rejects a key that it does not know ([design, section 8, \"Version\"](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":323,"section":"First run","kind":"sentence","text":"For this, the tool alone is enough, and you need no clone."}
+{"n":324,"section":"First run","kind":"sentence","text":"This command puts `rollproof` in Go's bin folder."}
+{"n":325,"section":"First run","kind":"sentence","text":"It ran on 2026-11-28, under bash and under fish: `env CGO_ENABLED=0 go install github.com/nzneit/rollproof/cmd/rollproof@main`."}
+{"n":326,"section":"First run","kind":"sentence","text":"`@main` builds the tip of the default branch, which is not a release."}
+{"n":327,"section":"First run","kind":"sentence","text":"A commit hash can replace `main`, and it pins what is built."}
+{"n":328,"section":"Ways to adopt it","kind":"heading","text":"## Ways to adopt it"}
+{"n":329,"section":"Ways to adopt it","kind":"sentence","text":"These are suggestions, not a complete list."}
+{"n":330,"section":"Ways to adopt it","kind":"sentence","text":"Each names the part of the tool that makes that way possible."}
+{"n":331,"section":"Ways to adopt it","kind":"item","text":"- **On a laptop, before you push.** If a job made a run, you can make the same run again with one command on a Linux laptop."}
+{"n":332,"section":"Ways to adopt it","kind":"item","text":"You use the same file ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":333,"section":"Ways to adopt it","kind":"item","text":"`--keep-cluster` leaves the cluster and its registry for debugging."}
+{"n":334,"section":"Ways to adopt it","kind":"item","text":"The next run replaces them ([design, section 9](docs/specs/2026-11-13-rollproof-design.md#9-cluster-images-and-enterprise-settings))."}
+{"n":335,"section":"Ways to adopt it","kind":"item","text":"- **As a job after the image build.** A repository's workflow builds its image, then runs the test with one step ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":336,"section":"Ways to adopt it","kind":"item","text":"On GitHub Actions that step is the action, once it is released."}
+{"n":337,"section":"Ways to adopt it","kind":"item","text":"Until then, a job with Go 1.27 can install the tool with the `go install` command above."}
+{"n":338,"section":"Ways to adopt it","kind":"item","text":"It can then run the tool with a step whose script is `exec rollproof run`."}
+{"n":339,"section":"Ways to adopt it","kind":"item","text":"For that name to resolve, Go's bin folder has to be on the runner's `PATH`."}
+{"n":340,"section":"Ways to adopt it","kind":"item","text":"`go install` does not add it."}
+{"n":341,"section":"Ways to adopt it","kind":"item","text":"That step must not carry `if: always()`."}
+{"n":342,"section":"Ways to adopt it","kind":"item","text":"The reason is under [On GitHub Actions](#on-github-actions)."}
+{"n":343,"section":"Ways to adopt it","kind":"item","text":"Inside the action, the step that starts the tool uses `exec` in the same way (`docs/github-actions.md`, section 2)."}
+{"n":344,"section":"Ways to adopt it","kind":"item","text":"The action's test ran on GitHub on 2026-11-27 (`docs/proofs/p34-graduation-runs.md`)."}
+{"n":345,"section":"Ways to adopt it","kind":"item","text":"But no workflow that installs the tool with `go install` is in this repository."}
+{"n":346,"section":"Ways to adopt it","kind":"item","text":"None was run for this page."}
+{"n":347,"section":"Ways to adopt it","kind":"item","text":"- **As a gate before a deploy.** `rollproof run` exits with 0, 1 or 2."}
+{"n":348,"section":"Ways to adopt it","kind":"item","text":"Not verified fails the job as fail does."}
+{"n":349,"section":"Ways to adopt it","kind":"item","text":"So a broken test is not read as a pass ([design, sections 4 and 8](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":350,"section":"Ways to adopt it","kind":"item","text":"- **In a chart's repository.** Both releases name a chart, from a registry by version or from a path."}
+{"n":351,"section":"Ways to adopt it","kind":"item","text":"Both also name their own values ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":352,"section":"Ways to adopt it","kind":"item","text":"So a change to a chart is tested before the chart's version is published."}
+{"n":353,"section":"Ways to adopt it","kind":"item","text":"- **Across Kubernetes versions.** One run is one Kubernetes version."}
+{"n":354,"section":"Ways to adopt it","kind":"item","text":"Testing several versions is your job matrix ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":355,"section":"Ways to adopt it","kind":"item","text":"`cluster.node-image` names the image of the nodes ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":356,"section":"Ways to adopt it","kind":"item","text":"- **For a service that is broken today.** A configuration that names no previous release gets a run that installs the candidate and restarts it under the probe ([design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does))."}
+{"n":357,"section":"Ways to adopt it","kind":"item","text":"- **With a probe of your own.** A custom probe is a container image that prints one JSON line per check."}
+{"n":358,"section":"Ways to adopt it","kind":"item","text":"`docs/probe-contract.md` gives the contract."}
+{"n":359,"section":"Ways to adopt it","kind":"item","text":"- **Inside your own network.** An organization may fork the tool and run the fork inside its own network ([design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose))."}
+{"n":360,"section":"Ways to adopt it","kind":"item","text":"`registries` names mirrors and certificate authorities, and `rollproof version` prints the images to mirror ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":361,"section":"The case the design is shaped for","kind":"heading","text":"### The case the design is shaped for"}
+{"n":362,"section":"The case the design is shaped for","kind":"sentence","text":"A repository's workflow builds its image, then runs the test with one step."}
+{"n":363,"section":"The case the design is shaped for","kind":"sentence","text":"A developer reproduces that run on a Linux laptop with one command ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":364,"section":"The case the design is shaped for","kind":"sentence","text":"The design gives this configuration for that case:"}
+{"n":365,"section":"The case the design is shaped for","kind":"code","text":"```yaml\n# rollproof.yaml\nversion: 1\nimages:\n  orders: { local: orders:candidate, as: registry.example/team/orders }\ndeploy:\n  namespace: orders\n  helm:\n    release: orders\n    previous:  { chart: oci://registry.example/charts/orders, version: \"${env.PREVIOUS_VERSION}\" }\n    candidate: { chart: ./chart, values: [{ image: { digest: \"${images.orders.digest}\" } }] }\nprobe:\n  http: { url: http://orders.orders.svc/api/orders/latest }\n```"}
+{"n":366,"section":"The case the design is shaped for","kind":"sentence","text":"There the previous release is a chart in an OCI registry, named by `oci://` and fetched by its version."}
+{"n":367,"section":"The case the design is shaped for","kind":"sentence","text":"`as:` stores the built image under the repository that the chart's manifests name (`docs/registries.md`)."}
+{"n":368,"section":"The case the design is shaped for","kind":"sentence","text":"That chart names the image's repository itself and is given only the digest."}
+{"n":369,"section":"The case the design is shaped for","kind":"sentence","text":"The fixture chart of the first run requires both (`fixtures/chart/values.yaml`)."}
+{"n":370,"section":"The case the design is shaped for","kind":"sentence","text":"The previous release's image is already in its registry, so do not list it under `images`."}
+{"n":371,"section":"The case the design is shaped for","kind":"sentence","text":"On the laptop, the same file runs with `env PREVIOUS_VERSION=1.4.2 rollproof run` ([design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action))."}
+{"n":372,"section":"The case the design is shaped for","kind":"sentence","text":"This needs Go's bin folder on the `PATH`."}
+{"n":373,"section":"The case the design is shaped for","kind":"sentence","text":"`go install` puts the binary there, in `GOBIN` if it is set and else in `$(go env GOPATH)/bin`."}
+{"n":374,"section":"The case the design is shaped for","kind":"sentence","text":"It does not change the `PATH` (`go help install`)."}
+{"n":375,"section":"The case the design is shaped for","kind":"sentence","text":"The command reads `rollproof.yaml` in the current folder unless `-f` names another file ([design, section 8, \"The config file\"](docs/specs/2026-11-13-rollproof-design.md#the-config-file))."}
+{"n":376,"section":"On GitHub Actions","kind":"heading","text":"## On GitHub Actions"}
+{"n":377,"section":"On GitHub Actions","kind":"item","text":"- **The action.** `action.yml` is a composite action with three inputs."}
+{"n":378,"section":"On GitHub Actions","kind":"item","text":"`config` is the configuration file, with `rollproof.yaml` as the default."}
+{"n":379,"section":"On GitHub Actions","kind":"item","text":"`image` is the tool's image."}
+{"n":380,"section":"On GitHub Actions","kind":"item","text":"`out` is the results folder."}
+{"n":381,"section":"On GitHub Actions","kind":"item","text":"Its default is a new folder under the runner's temporary directory."}
+{"n":382,"section":"On GitHub Actions","kind":"item","text":"- **From another repository.** It cannot yet be used from another repository: nothing is released, so the action carries no digest and `image` must name a reference with `@sha256:`."}
+{"n":383,"section":"On GitHub Actions","kind":"item","text":"An action pulls its `image` by digest."}
+{"n":384,"section":"On GitHub Actions","kind":"item","text":"The digest is written into `action.yml` at a release."}
+{"n":385,"section":"On GitHub Actions","kind":"item","text":"Before the first release of the tool, you must therefore name a reference that already carries one (`action.yml`)."}
+{"n":386,"section":"On GitHub Actions","kind":"item","text":"What a job can do until then is under [Ways to adopt it](#ways-to-adopt-it)."}
+{"n":387,"section":"On GitHub Actions","kind":"item","text":"- **The calling step.** The step that calls the action must not carry `if: always()`."}
+{"n":388,"section":"On GitHub Actions","kind":"item","text":"GitHub's runner does not cancel a running step whose condition still holds after a cancel (read in the runner's source, not run)."}
+{"n":389,"section":"On GitHub Actions","kind":"item","text":"So the tool would not learn of the cancel."}
+{"n":390,"section":"On GitHub Actions","kind":"item","text":"- **A runner that holds the binary.** The tool writes the step's outputs and the job summary itself, with no help from the action (`docs/github-actions.md`, section 7)."}
+{"n":391,"section":"On GitHub Actions","kind":"item","text":"So a runner that already holds the binary needs no action."}
+{"n":392,"section":"On GitHub Actions","kind":"item","text":"A step whose script is `exec rollproof run` gives the same outputs and the same summary."}
+{"n":393,"section":"On GitHub Actions","kind":"item","text":"The same caution about `if: always()` holds."}
+{"n":394,"section":"On GitHub Actions","kind":"item","text":"Without `exec`, the step's shell gets GitHub's signals and the tool does not."}
+{"n":395,"section":"On GitHub Actions","kind":"item","text":"- **The upload step.** The action uploads nothing."}
+{"n":396,"section":"On GitHub Actions","kind":"item","text":"Your job uploads the folder with a step of its own."}
+{"n":397,"section":"On GitHub Actions","kind":"item","text":"That step carries `if: always()`."}
+{"n":398,"section":"On GitHub Actions","kind":"item","text":"So it runs after a fail, after a run that was not verified and after a cancel."}
+{"n":399,"section":"On GitHub Actions","kind":"sentence","text":"`docs/github-actions.md` shows that step."}
+{"n":400,"section":"On GitHub Actions","kind":"sentence","text":"It says what the two outputs mean."}
+{"n":401,"section":"On GitHub Actions","kind":"sentence","text":"It says what a cancel or a time limit does to a run."}
+{"n":402,"section":"On GitHub Actions","kind":"sentence","text":"And it says how the tool keeps its own output from being read as a workflow command."}
+{"n":403,"section":"Where to read next","kind":"heading","text":"## Where to read next"}
+{"n":404,"section":"Where to read next","kind":"sentence","text":"The design is the document the tool was built from."}
+{"n":405,"section":"Where to read next","kind":"sentence","text":"It is one long document, with the reason for each rule."}
+{"n":406,"section":"Where to read next","kind":"sentence","text":"A new reader needs three sections first:"}
+{"n":407,"section":"Where to read next","kind":"item","text":"- [Section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose), the purpose and the limits;","lead":406}
+{"n":408,"section":"Where to read next","kind":"item","text":"- [section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does), what one run does;","lead":406}
+{"n":409,"section":"Where to read next","kind":"item","text":"- [section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report), the verdict and the report.","lead":406}
+{"n":410,"section":"Where to read next","kind":"sentence","text":"The rest is reference, and the reasons behind those three sections."}
+{"n":411,"section":"Where to read next","kind":"sentence","text":"How to read the citations: a bracketed \"design, section N\" is a link into the design."}
+{"n":412,"section":"Where to read next","kind":"sentence","text":"\"Run\" marks a statement that was executed."}
+{"n":413,"section":"Where to read next","kind":"sentence","text":"\"Read\" marks a statement that was taken from a source and not executed."}
+{"n":414,"section":"Where to read next","kind":"sentence","text":"A date is the day of the run or of the reading."}
+{"n":415,"section":"Where to read next","kind":"sentence","text":"Each of `docs/probe-contract.md`, `docs/github-actions.md`, `docs/registries.md` and `docs/testing.md` says at its start which sections of the design it is written from."}
+{"n":416,"section":"Where to read next","kind":"sentence","text":"Where a page and the design differ, the design wins."}
+{"n":417,"section":"Where to read next","kind":"row","text":"| To learn | Read |\n| --- | --- |"}
+{"n":418,"section":"Where to read next","kind":"row","text":"| One run part by part: what Kubernetes, the workload, Helm, kind and the probe each take care of; the nine things a pass does not exercise; what to do after a fail | [`docs/how-it-works.md`](docs/how-it-works.md) |"}
+{"n":419,"section":"Where to read next","kind":"row","text":"| How to read a report: its two tables, the pods at the first failure, the quickest stop, and `result.json` | [`docs/how-it-works.md`](docs/how-it-works.md#5-what-the-report-tells-you), section 5 |"}
+{"n":420,"section":"Where to read next","kind":"row","text":"| What a probe of your own must print | [`docs/probe-contract.md`](docs/probe-contract.md) |"}
+{"n":421,"section":"Where to read next","kind":"row","text":"| The configuration file: every key, its type, its default and the reason for it | [The design, section 8](docs/specs/2026-11-13-rollproof-design.md#the-config-file), \"The config file\" and \"Defaults, and the reason for each\" |"}
+{"n":422,"section":"Where to read next","kind":"row","text":"| The action, its outputs, cancels, the job summary and workflow commands | [`docs/github-actions.md`](docs/github-actions.md) |"}
+{"n":423,"section":"Where to read next","kind":"row","text":"| Registries, credentials, mirrors and what is masked | [`docs/registries.md`](docs/registries.md) |"}
+{"n":424,"section":"Where to read next","kind":"row","text":"| What a run writes, with the reason codes: the report, `result.json`, the evidence | [The design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report) |"}
+{"n":425,"section":"Where to read next","kind":"row","text":"| The suite, the mirror job, the workflows, the quality floor, the unit tests, the proofs and the plans | [`docs/testing.md`](docs/testing.md) |"}
+{"n":426,"section":"Where to read next","kind":"row","text":"| Security: what runs with the job's power, and what leaves the runner | [The design, section 11](docs/specs/2026-11-13-rollproof-design.md#11-security) |"}
+{"n":427,"section":"Where to read next","kind":"row","text":"| Why each choice was made, and what it rules out | [The design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design) |"}
+{"n":428,"section":"Where to read next","kind":"row","text":"| Everything else | [The design](docs/specs/2026-11-13-rollproof-design.md) |"}
+{"n":429,"section":"Project records","kind":"heading","text":"## Project records"}
+{"n":430,"section":"Project records","kind":"sentence","text":"`rollproof` is a working name until the first release."}
+{"n":431,"section":"Project records","kind":"sentence","text":"It was checked for collisions on 2026-11-24 (`docs/proofs/p14-name.md`), and the maintainer ruled that it stays."}
+{"n":432,"section":"Project records","kind":"sentence","text":"The project began as a folder in another repository, and was split into this repository with its history on 2026-11-27 (`docs/proofs/p34-split-audit.md`)."}
+{"n":433,"section":"Project records","kind":"sentence","text":"The documents under `docs/` cite commits by the hash each had in the repository before the split of 2026-11-27."}
+{"n":434,"section":"Project records","kind":"sentence","text":"`docs/commit-map.md` gives, for each commit the split carried, that hash and the hash it has here."}
+{"n":435,"section":"Project records","kind":"sentence","text":"`docs/testing.md` says what the proofs under `docs/proofs/` and the plans under `docs/plans/` are."}
