@@ -1,27 +1,53 @@
 import { blocks, codeLines, plain, sentencesWithLines } from "./markdown";
+import { movesTo } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import type { Checked, Finding, Read } from "./result";
 
-// The README and the three new pages, whose every sentence the map holds.
-const FILES = ["README.md", "docs/first-run.md", "docs/configuration.md", "docs/background.md"];
+const README = "README.md";
 
-function given(value: string | undefined): value is string {
-  return value !== undefined;
+// The README and the three new pages, whose every sentence the map holds.
+const FILES = [README, "docs/first-run.md", "docs/configuration.md", "docs/background.md"];
+
+// The words that a unit has in a file, or undefined when its row places
+// none there. In README.md: X for stays and copied, and the short of a
+// short. On a page: X when it moves or is copied there, or is short with
+// its full form moved there. X is now, or else text.
+function wordsIn(unit: Unit, file: string): string | undefined {
+  const x = unit.now ?? unit.text;
+  if (file === README) {
+    return unit.outcome === "stays" || unit.outcome === "copied" ? x
+      : unit.outcome === "short" ? unit.short : undefined;
+  }
+  return movesTo(unit, file) ? x : undefined;
 }
 
 // The check fresh. A finding is a sentence or a code block of the README
-// or of a new page that neither file of the map holds. It counts them.
+// or of a new page that no row of either file of the map places in that
+// file. It counts them.
 export function fresh(units: Unit[], news: NewSentence[], read: Read): Checked {
-  const unitWords = units.flatMap((unit) => [unit.text, unit.now, unit.short])
-    .filter(given).map(plain);
-  const unitCode = units.filter((unit) => unit.kind === "code")
-    .flatMap((unit) => [unit.text, unit.now]).filter(given).map(codeLines).filter(given);
   const findings: Finding[] = [];
   let counted = 0;
   for (const file of FILES) {
-    const own = news.filter((sentence) => sentence.file === file).map((sentence) => sentence.text);
-    const words = new Set([...unitWords, ...own.map(plain)]);
-    const code = new Set([...unitCode, ...own.map(codeLines).filter(given)]);
+    const words = new Set<string>();
+    const code = new Set<string>();
+    const addCode = (text: string) => {
+      const lines = codeLines(text);
+      if (lines !== undefined) {
+        code.add(lines);
+      }
+    };
+    for (const unit of units) {
+      const placed = wordsIn(unit, file);
+      if (placed !== undefined && unit.kind === "code") {
+        addCode(placed);
+      } else if (placed !== undefined) {
+        words.add(plain(placed));
+      }
+    }
+    for (const sentence of news.filter((row) => row.file === file)) {
+      words.add(plain(sentence.text));
+      addCode(sentence.text);
+    }
     for (const block of blocks(read(file))) {
       if (block.kind === "heading") {
         continue;
@@ -32,7 +58,7 @@ export function fresh(units: Unit[], news: NewSentence[], read: Read): Checked {
         if (!code.has(codeLines(block.text) as string)) {
           findings.push({
             where: `${file}:${block.line}`,
-            what: "Neither file of the map holds this code block.",
+            what: "No row of the map places this code block in this file.",
           });
         }
         continue;
@@ -42,7 +68,8 @@ export function fresh(units: Unit[], news: NewSentence[], read: Read): Checked {
         if (!words.has(plain(sentence.text))) {
           findings.push({
             where: `${file}:${sentence.line}`,
-            what: `Neither file of the map holds the sentence ${JSON.stringify(sentence.text)}.`,
+            what: `No row of the map places the sentence ${JSON.stringify(sentence.text)}`
+              + " in this file.",
           });
         }
       }

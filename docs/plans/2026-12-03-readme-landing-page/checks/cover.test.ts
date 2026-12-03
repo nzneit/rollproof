@@ -9,7 +9,7 @@ function units(...texts: string[]): Unit[] {
 
 const BASE = "# T\n\nIt ran. It stopped.\n";
 
-test("cover passes units that join to the README, and counts units", () => {
+test("cover right", () => {
   expect(cover(units("# T", "It ran.", "It stopped."), BASE)).toEqual({ counted: 3, findings: [] });
 });
 
@@ -40,4 +40,8 @@ test("cover puts a difference after the last unit at the last unit", () => {
 
 test("cover counts nothing when there is no unit", () => {
   expect(cover([], BASE).counted).toBe(0);
+});
+
+test("cover empty", () => {
+  expect(cover([], "")).toEqual({ counted: 0, findings: [] });
 });

@@ -115,3 +115,9 @@ test("sentences begins a sentence at a quote or a bracket", () => {
   expect(sentences(block("paragraph", 'It ran. "Go" ran. (Then) it stopped. [See](x) more.')))
     .toEqual(["It ran.", '"Go" ran.', "(Then) it stopped.", "[See](x) more."]);
 });
+
+test("sentences takes the > of the next line of a quotation", () => {
+  const quoted = block("paragraph", "> A a.\n> B b.");
+  expect(sentences(quoted)).toEqual(["> A a.", "B b."]);
+  expect(sentencesWithLines(quoted)).toEqual([{ text: "> A a.", line: 1 }, { text: "B b.", line: 2 }]);
+});

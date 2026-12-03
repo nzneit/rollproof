@@ -3,7 +3,7 @@ import type { Mock } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atBase, loadMap, loadNew, PAGES, wellFormed } from "./movemap";
+import { atBase, loadMap, loadNew, PAGES, readAt, rowsFor, wellFormed } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import type { Read } from "./result";
 
@@ -84,7 +84,7 @@ function findings(units: Unit[], news: NewSentence[] = [NEW_1]): string[] {
   return wellFormed(units, news, read).findings.map((finding) => finding.where);
 }
 
-test("map passes the right rows, and counts rows", () => {
+test("map right", () => {
   expect(wellFormed([UNIT_1, UNIT_2], [NEW_1], read)).toEqual({ counted: 3, findings: [] });
 });
 
@@ -163,4 +163,35 @@ test("map finds a new sentence with a field missing, a corrects with no replaces
   expect(findings([UNIT_1, UNIT_2], [{ ...NEW_1, kind: "restates", source: "2" }])).toEqual([]);
   expect(findings([UNIT_1, UNIT_2], [{ ...NEW_1, kind: "said" } as unknown as NewSentence]))
     .toEqual(["new:1"]);
+});
+
+test("map empty", () => {
+  expect(wellFormed([], [], () => "")).toEqual({ counted: 0, findings: [] });
+});
+
+test("readAt reads a file at a commit, and throws with git's message", () => {
+  expect(readAt("cfd7e76")("README.md")).toStartWith("# rollproof\n");
+  expect(() => readAt("zzz")("README.md")).toThrow("zzz");
+});
+
+test("rowsFor gives the units placed in a file and the new sentences of that file", () => {
+  const unit = (n: number, more: Partial<Unit>): Unit =>
+    ({ n, section: "", kind: "sentence", text: `${n}.`, ...more });
+  const units = [
+    unit(1, { outcome: "stays", in: "R" }),
+    unit(2, { outcome: "moves", page: "docs/first-run.md", heading: "1. Status" }),
+    unit(3, { outcome: "copied", in: "R", page: "docs/testing.md", heading: "2. S" }),
+    unit(4, { outcome: "retired", why: "false", instead: "" }),
+    unit(5, { outcome: "short", in: "R", short: "5", full: "moves", page: "docs/testing.md" }),
+  ];
+  const news = ["README.md", "docs/first-run.md", "docs/testing.md"]
+    .map((file): NewSentence => ({ file, text: file, kind: "connects", source: "" }));
+  const numbers = (path: string) => {
+    const rows = rowsFor(units, news, path);
+    return [rows.units.map((row) => row.n), rows.news.map((row) => row.file)];
+  };
+  expect(numbers("README.md")).toEqual([[1, 3, 5], ["README.md"]]);
+  expect(numbers("docs/first-run.md")).toEqual([[2], ["docs/first-run.md"]]);
+  expect(numbers("docs/testing.md")).toEqual([[3, 5], ["docs/testing.md"]]);
+  expect(numbers("docs/registries.md")).toEqual([[], []]);
 });

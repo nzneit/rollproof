@@ -39,7 +39,8 @@ export function placed(units: Unit[], read: Read): Checked {
   const findings: Finding[] = [];
   let counted = 0;
   for (const unit of units) {
-    if (unit.outcome === "retired" && !unit.instead) {
+    // A retired unit whose instead has no words has nothing to look for.
+    if (unit.outcome === "retired" && plain(unit.instead ?? "") === "") {
       continue;
     }
     counted++;

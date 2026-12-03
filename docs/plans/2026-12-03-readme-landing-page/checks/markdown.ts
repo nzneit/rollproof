@@ -116,7 +116,9 @@ export function sentences(block: Block): string[] {
   }
   // The marker, as written, stays with the first sentence.
   const marker = block.kind === "item" ? (ITEM_MARKER.exec(block.text)?.[0] ?? "") : "";
-  const found = block.text.slice(marker.length).split(/(?<=[.?!])\s+(?=[A-Z`"'“‘[(0-9*])/);
+  // A split at the end of a line of a quotation takes the > of the next.
+  const found = block.text.slice(marker.length)
+    .split(/(?<=[.?!])(?:[ \t]*\n[ \t]*(?:>[ \t]*)+|\s+)(?=[A-Z`"'“‘[(0-9*])/);
   found[0] = marker + found[0];
   return found;
 }

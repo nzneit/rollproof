@@ -34,7 +34,7 @@ function where(units: Unit[], readme = README, testing = TESTING): string[] {
   return placed(units, read).findings.map((finding) => finding.where);
 }
 
-test("placed passes units under their headings, and counts them", () => {
+test("placed right", () => {
   const read = reader({ "README.md": README, "docs/testing.md": TESTING });
   expect(placed([UNIT_1, UNIT_2, UNIT_3], read)).toEqual({ counted: 3, findings: [] });
 });
@@ -122,4 +122,16 @@ test("placed finds a unit with no outcome, or a field its outcome needs", () => 
 
 test("placed gives one finding at most for a unit", () => {
   expect(where([{ ...UNIT_1, now: "It walked.", in: "rollproof" }])).toEqual(["map:1"]);
+});
+
+test("placed empty", () => {
+  expect(placed([], () => "")).toEqual({ counted: 0, findings: [] });
+});
+
+test("placed leaves out a retired unit whose instead is white space only", () => {
+  const retired: Unit = {
+    n: 1, section: "", kind: "heading", text: "## Status", outcome: "retired",
+    why: "heading", instead: " \n ",
+  };
+  expect(placed([retired], () => "")).toEqual({ counted: 0, findings: [] });
 });

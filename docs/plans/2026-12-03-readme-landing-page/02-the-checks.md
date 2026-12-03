@@ -68,7 +68,8 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   file twice. It counts the units looked for.
 - Produces: `fresh(units: Unit[], news: NewSentence[], read: Read): Checked`
   The check fresh. A finding is a sentence or a code block of the README
-  or of a new page that neither file of the map holds. It counts them.
+  or of a new page that no row of either file of the map places in that
+  file. It counts them.
 - Produces: `pages(units: Unit[], news: NewSentence[], base: Read, read: Read): Checked`
   The check pages. A finding is a difference between a page and its text
   at BASE that neither file of the map holds. It counts the sentences that
@@ -171,9 +172,12 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   `README.md:3`.
 
 - [ ] **Step 10: Write `fresh`,** with its interface comment from the Interfaces block. It reads
-  `README.md`, `docs/first-run.md`, `docs/configuration.md` and `docs/background.md`. Each
-  sentence of a block that is no heading is, by `plain` text, the `text`, `now` or `short` of a
-  unit, or the `text` of a `NewSentence` of that file. Code is compared as in `placed`.
+  `README.md`, `docs/first-run.md`, `docs/configuration.md` and `docs/background.md`. Each sentence
+  of a block that is no heading is, by `plain` text, the words that a unit has in that file, or the
+  `text` of a `NewSentence` of that file. A unit's words in `README.md` are X when its outcome is
+  `stays` or `copied`, and its `short` when it is `short`. On a new page they are X when the page is
+  its `page` and its outcome is `moves` or `copied`, or `short` with full `moves`. X is `now`, or
+  else `text`. Code is compared as in `placed`.
 
 - [ ] **Step 11: Test `pages`.** `base` holds `docs/testing.md` as
   `"# T\n\n## 2. S\n\nOld one. Kept.\n"`, and `read` as
@@ -189,9 +193,10 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
 - [ ] **Step 12: Write `pages`,** with its interface comment from the Interfaces block. Its pages:
   `docs/how-it-works.md`, `docs/github-actions.md`, `docs/registries.md`, `docs/testing.md`, the
   tool's design. Compare the `plain` sentences of blocks that are no heading, at `base` and at
-  `read`. One added is X of a unit of that page whose outcome is `moves`, `copied`, or `short`
-  with full `moves`, or a `NewSentence` of that file. One removed is the `replaces` of a
-  `NewSentence` of that file. A page with no difference prints `Skipped: <page> has no difference`.
+  `read`. A code block is compared by its lines, byte for byte, as in `placed`. One added is X of a
+  unit of that page whose outcome is `moves`, `copied`, or `short` with full `moves`, or a
+  `NewSentence` of that file. One removed is the `replaces` of a `NewSentence` of that file. A page
+  with no difference prints `Skipped: <page> has no difference`.
 
 - [ ] **Step 13: Name the checks in `check.ts`.** The map is `PLAN/move-map.jsonl` and
   `PLAN/new-sentences.jsonl`; `cover` gets `atBase("README.md")`, `pages` gets `atBase`. Given a

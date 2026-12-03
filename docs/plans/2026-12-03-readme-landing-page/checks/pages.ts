@@ -1,4 +1,5 @@
-import { blocks, plain, sentencesWithLines } from "./markdown";
+import { blocks, codeLines, plain, sentencesWithLines } from "./markdown";
+import { movesTo } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import type { Checked, Finding, Read } from "./result";
 
@@ -8,33 +9,47 @@ const OLD_PAGES = [
   "docs/specs/2026-11-13-rollproof-design.md",
 ];
 
-type Sentence = { text: string; line: number };
+// One part of a page that is compared: a sentence by its plain text, or a
+// code block by its lines, fences left out. id tells the two apart.
+type Part = { id: string; shown: string; line: number; code: boolean };
 
-// The plain sentences of the blocks of a text that are no heading.
-function plainSentences(text: string): Sentence[] {
-  return blocks(text).filter((block) => block.kind !== "heading")
-    .flatMap(sentencesWithLines).map(({ text, line }) => ({ text: plain(text), line }));
+function idOf(code: boolean, key: string): string {
+  return JSON.stringify([code, key]);
 }
 
-// The sentences of from that to lacks, each taken once for each time that
-// it stands in from more often than in to.
-function without(from: Sentence[], to: Sentence[]): Sentence[] {
-  const left = new Map<string, number>();
-  for (const { text } of to) {
-    left.set(text, (left.get(text) ?? 0) + 1);
-  }
-  return from.filter(({ text }) => {
-    const count = left.get(text) ?? 0;
-    left.set(text, count - 1);
-    return count <= 0;
+// The parts of the blocks of a text that are no heading.
+function parts(text: string): Part[] {
+  return blocks(text).filter((block) => block.kind !== "heading").flatMap((block): Part[] => {
+    if (block.kind === "code") {
+      // A code block of blocks opens with its fence, so it has lines.
+      const lines = codeLines(block.text) as string;
+      return [{ id: idOf(true, lines), shown: lines, line: block.line, code: true }];
+    }
+    return sentencesWithLines(block).map(({ text, line }) =>
+      ({ id: idOf(false, plain(text)), shown: plain(text), line, code: false }));
   });
 }
 
-// A unit whose words a page gains: one that moves to it, is copied to it,
-// or is short in the README with its full form moved to it.
-function addsTo(unit: Unit, page: string): boolean {
-  return unit.page === page && (unit.outcome === "moves" || unit.outcome === "copied"
-    || (unit.outcome === "short" && unit.full === "moves"));
+// The ids of a text taken as a sentence, and, when it holds a code
+// block, as that code block.
+function idsOf(text: string): string[] {
+  const lines = codeLines(text);
+  return lines === undefined ? [idOf(false, plain(text))]
+    : [idOf(false, plain(text)), idOf(true, lines)];
+}
+
+// The parts of from that to lacks, each taken once for each time that it
+// stands in from more often than in to.
+function without(from: Part[], to: Part[]): Part[] {
+  const left = new Map<string, number>();
+  for (const { id } of to) {
+    left.set(id, (left.get(id) ?? 0) + 1);
+  }
+  return from.filter(({ id }) => {
+    const count = left.get(id) ?? 0;
+    left.set(id, count - 1);
+    return count <= 0;
+  });
 }
 
 // The check pages. A finding is a difference between a page and its text
@@ -44,8 +59,8 @@ export function pages(units: Unit[], news: NewSentence[], base: Read, read: Read
   const findings: Finding[] = [];
   let counted = 0;
   for (const page of OLD_PAGES) {
-    const before = plainSentences(base(page));
-    const after = plainSentences(read(page));
+    const before = parts(base(page));
+    const after = parts(read(page));
     const added = without(after, before);
     const removed = without(before, after);
     if (added.length + removed.length === 0) {
@@ -55,21 +70,31 @@ export function pages(units: Unit[], news: NewSentence[], base: Read, read: Read
     counted += added.length + removed.length;
     const own = news.filter((sentence) => sentence.file === page);
     const gained = new Set([
-      ...units.filter((unit) => addsTo(unit, page)).map((unit) => plain(unit.now ?? unit.text)),
-      ...own.map((sentence) => plain(sentence.text)),
+      ...units.filter((unit) => movesTo(unit, page)).flatMap((unit) => {
+        const x = unit.now ?? unit.text;
+        if (unit.kind !== "code") {
+          return [idOf(false, plain(x))];
+        }
+        // A code unit with no fence holds no code block, and accepts none.
+        const lines = codeLines(x);
+        return lines === undefined ? [] : [idOf(true, lines)];
+      }),
+      ...own.flatMap((sentence) => idsOf(sentence.text)),
     ]);
-    const replaced = new Set(own.map((sentence) => sentence.replaces).filter(
-      (replaces) => replaces !== undefined).map(plain));
-    for (const { text, line } of added.filter(({ text }) => !gained.has(text))) {
+    const replaced = new Set(own.flatMap((sentence) =>
+      sentence.replaces === undefined ? [] : idsOf(sentence.replaces)));
+    const kind = (part: Part) => (part.code ? "code block" : "sentence");
+    for (const part of added.filter(({ id }) => !gained.has(id))) {
       findings.push({
-        where: `${page}:${line}`,
-        what: `Neither file of the map holds the added sentence ${JSON.stringify(text)}.`,
+        where: `${page}:${part.line}`,
+        what: `Neither file of the map holds the added ${kind(part)} ${JSON.stringify(part.shown)}.`,
       });
     }
-    for (const { text, line } of removed.filter(({ text }) => !replaced.has(text))) {
+    for (const part of removed.filter(({ id }) => !replaced.has(id))) {
       findings.push({
-        where: `${page}:${line} at BASE`,
-        what: `No new sentence of the map replaces the removed sentence ${JSON.stringify(text)}.`,
+        where: `${page}:${part.line} at BASE`,
+        what: `No new sentence of the map replaces the removed ${kind(part)}`
+          + ` ${JSON.stringify(part.shown)}.`,
       });
     }
   }

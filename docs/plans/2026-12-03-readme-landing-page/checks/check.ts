@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { cover } from "./cover";
 import { fresh } from "./fresh";
 import { job } from "./job";
-import { atBase, loadMap, loadNew, wellFormed } from "./movemap";
+import { atBase, loadMap, loadNew, readAt, rowsFor, wellFormed } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import { pages } from "./pages";
 import { placed } from "./placed";
@@ -19,17 +19,6 @@ const MAP = `${PLAN}/move-map.jsonl`;
 const NEW = `${PLAN}/new-sentences.jsonl`;
 
 const readFile: Read = (path) => readFileSync(path, "utf8");
-
-// A Read of the repository as it stood at a commit, through git show.
-function readAt(commit: string): Read {
-  return (path) => {
-    const shown = Bun.spawnSync(["git", "show", `${commit}:${path}`]);
-    if (shown.exitCode !== 0) {
-      throw new Error(shown.stderr.toString().trim());
-    }
-    return shown.stdout.toString();
-  };
-}
 
 // The map's rows that a check looks at, and what it may read. Given a
 // path, the units placed in that file and the new sentences of that file,
@@ -44,9 +33,7 @@ function scope(path: string | undefined): Scope {
   }
   console.log(`Skipped: every file but ${path}`);
   return {
-    units: units.filter((unit) =>
-      unit.page === path || (path === "README.md" && unit.in !== undefined)),
-    news: news.filter((sentence) => sentence.file === path),
+    ...rowsFor(units, news, path),
     narrow: (read) => (wanted) => (wanted === path ? read(wanted) : ""),
   };
 }

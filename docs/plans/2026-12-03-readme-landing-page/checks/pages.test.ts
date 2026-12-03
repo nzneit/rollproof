@@ -47,7 +47,7 @@ afterEach(() => {
   log.mockRestore();
 });
 
-test("pages passes differences that the map holds, and counts them", () => {
+test("pages right", () => {
   expect(pages([UNIT_2], [NEW_1], reader(BASE_TESTING), reader(NOW_TESTING)))
     .toEqual({ counted: 3, findings: [] });
   expect(printed).toEqual(OTHERS.map((page) => `Skipped: ${page} has no difference`));
@@ -95,4 +95,38 @@ test("pages takes a new sentence of that file alone", () => {
 
 test("pages counts nothing when no page differs", () => {
   expect(pages([], [], reader(BASE_TESTING), reader(BASE_TESTING)).counted).toBe(0);
+});
+
+test("pages empty", () => {
+  expect(pages([], [], () => "", () => "")).toEqual({ counted: 0, findings: [] });
+});
+
+const OLD_YAML = "```yaml\na:\n  b: 1\n```";
+const NEW_YAML = "```yaml\na:\nb: 1\n```";
+
+test("pages code", () => {
+  const moved: Unit = { ...UNIT_2, n: 3, kind: "code", text: OLD_YAML };
+  const now = `${NOW_TESTING}\n${NEW_YAML}\n`;
+  const { findings } = pages([UNIT_2, moved], [NEW_1], reader(BASE_TESTING), reader(now));
+  expect(findings.map((finding) => finding.where)).toEqual(["docs/testing.md:7"]);
+  const changed = pages([UNIT_2], [NEW_1], reader(`${BASE_TESTING}\n${OLD_YAML}\n`), reader(now));
+  expect(changed.findings.map((finding) => finding.where))
+    .toEqual(["docs/testing.md:7", "docs/testing.md:7 at BASE"]);
+});
+
+test("pages takes a code block of a unit or a new sentence by its lines", () => {
+  const moved: Unit = { ...UNIT_2, n: 3, kind: "code", text: NEW_YAML };
+  const now = `${NOW_TESTING}\n${NEW_YAML}\n`;
+  expect(pages([UNIT_2, moved], [NEW_1], reader(BASE_TESTING), reader(now)).findings)
+    .toEqual([]);
+  const corrects: NewSentence = { ...NEW_1, text: NEW_YAML, replaces: OLD_YAML };
+  expect(pages([UNIT_2], [NEW_1, corrects], reader(`${BASE_TESTING}\n${OLD_YAML}\n`),
+    reader(now))).toEqual({ counted: 5, findings: [] });
+});
+
+test("pages takes no code block for a code unit with no fence", () => {
+  const unfenced: Unit = { ...UNIT_2, n: 3, kind: "code", text: "a:" };
+  const now = `${NOW_TESTING}\n\`\`\`\n\`\`\`\n`;
+  expect(pages([UNIT_2, unfenced], [NEW_1], reader(BASE_TESTING), reader(now)).findings
+    .map((finding) => finding.where)).toEqual(["docs/testing.md:7"]);
 });

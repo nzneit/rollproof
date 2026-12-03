@@ -119,13 +119,38 @@ export function loadNew(path: string): NewSentence[] {
   return rows(path) as NewSentence[];
 }
 
+// A Read of the repository as it stood at a commit, by git show. It
+// throws with git's message on a non-zero exit.
+export function readAt(commit: string): Read {
+  return (path) => {
+    const shown = Bun.spawnSync(["git", "show", `${commit}:${path}`]);
+    if (shown.exitCode !== 0) {
+      throw new Error(shown.stderr.toString().trim());
+    }
+    return shown.stdout.toString();
+  };
+}
+
 // A Read of the file at commit cfd7e76, by git show.
-export function atBase(path: string): string {
-  const shown = Bun.spawnSync(["git", "show", `${BASE}:${path}`]);
-  if (shown.exitCode !== 0) {
-    throw new Error(shown.stderr.toString().trim());
-  }
-  return shown.stdout.toString();
+export const atBase: (path: string) => string = readAt(BASE);
+
+// The rows of the map that one file is checked against: the units placed
+// in path, by their page or, for README.md, by their in; and the new
+// sentences whose file is path. A path that no row names gives none.
+export function rowsFor(units: Unit[], news: NewSentence[], path: string):
+  { units: Unit[]; news: NewSentence[] } {
+  return {
+    units: units.filter((unit) =>
+      unit.page === path || (path === "README.md" && unit.in !== undefined)),
+    news: news.filter((sentence) => sentence.file === path),
+  };
+}
+
+// Whether a page gains the unit's words: the unit moves to it, is copied
+// to it, or is short in the README with its full form moved to it.
+export function movesTo(unit: Unit, page: string): boolean {
+  return unit.page === page && (unit.outcome === "moves" || unit.outcome === "copied"
+    || (unit.outcome === "short" && unit.full === "moves"));
 }
 
 // The check map. A finding is a row with a field missing for its outcome,
