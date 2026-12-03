@@ -1,8 +1,8 @@
-// Command actioncheck checks one run of the action in the action's own test
-// (.github/workflows/rollproof-action.yml in this repository): the step's two outputs, the
-// results folder's result.json, and the step's job summary, read in the runner's masked copy. It
-// prints one line for each fault and exits 1, or exits 0 when every check holds; a flag it cannot
-// read exits 2.
+// Command actioncheck checks one run of the tool on GitHub Actions, in the action's own test
+// (.github/workflows/rollproof-action.yml) or in the test of a step without the action
+// (.github/workflows/rollproof-go-install.yml): the step's two outputs, the results folder's
+// result.json, and the step's job summary, read in the runner's masked copy. It prints one line
+// for each fault and exits 1, or exits 0 when every check holds; a flag it cannot read exits 2.
 package main
 
 import (
