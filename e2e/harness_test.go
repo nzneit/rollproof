@@ -272,18 +272,6 @@ func saveArchives(ctx context.Context) string {
 	return dir
 }
 
-// transitionResult is one entry of result.json's transitions, as far as the
-// fixtures read it.
-type transitionResult struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Name      string `json:"name"`
-	Workloads []struct {
-		Workload       string `json:"workload"`
-		PodsReplaced   int    `json:"pods_replaced"`
-		Probed         string `json:"probed"`
-		QuickestStopMs *int64 `json:"quickest_stop_ms"`
-	} `json:"workloads"`
-}
-
 // result is what a fixture run gave: the exit code, the verdict, the set of
 // reason codes, the deciding code, each window's result by name, and the
 // signal that ended the tool.
@@ -684,22 +672,6 @@ func checkGitHubFiles(t *testing.T, out, word, value string) (summary string) { 
 	return summary
 }
 
-// readTransitions reads the key transitions of out/result.json.
-func readTransitions(t *testing.T, out string) []transitionResult { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(out, "result.json"))
-	if err != nil {
-		t.Fatalf("result.json: %v", err)
-	}
-	var r struct {
-		Transitions []transitionResult `json:"transitions"`
-	}
-	if err := json.Unmarshal(b, &r); err != nil {
-		t.Fatalf("result.json: %v", err)
-	}
-	return r.Transitions
-}
-
 // installResult is result.json's install, the steady window's times, and each reason's detail,
 // as far as the fixtures read them.
 type installResult struct {
@@ -742,140 +714,4 @@ func readInstall(t *testing.T, out string) installResult {
 		t.Fatalf("result.json's windows do not begin with the steady window: %+v", r.Windows)
 	}
 	return r
-}
-
-// record is out/result.json as the step 4 rows read it.
-type record struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Driver      string             `json:"driver"`
-	Name        string             `json:"name"`
-	Reasons     []recordReason     `json:"reasons"`
-	Windows     []recordWindow     `json:"windows"`
-	Install     *recordInstall     `json:"install"`
-	Transitions []recordTransition `json:"transitions"`
-	Probes      []struct {
-		Kind             string `json:"kind"`
-		StoppedWhenAsked *bool  `json:"stopped_when_asked"`
-	} `json:"probes"`
-	Releases []struct {
-		Role    string `json:"role"`
-		Program string `json:"program"`
-	} `json:"releases"`
-	Images []struct {
-		Name   string `json:"name"`
-		Digest string `json:"digest"`
-	} `json:"images"`
-	Cluster struct {
-		Kubernetes string `json:"kubernetes"`
-		NodeImage  string `json:"node_image"`
-	} `json:"cluster"`
-}
-
-// recordReason is one entry of result.json's reasons, as the step 4 rows read it.
-type recordReason struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Code   string   `json:"code"`
-	Window string   `json:"window"`
-	Text   string   `json:"text"`
-	Detail []string `json:"detail"`
-}
-
-// recordWindow is one entry of result.json's windows, as the step 4 rows read it.
-type recordWindow struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Name              string     `json:"name"`
-	Start             *time.Time `json:"start"`
-	End               *time.Time `json:"end"`
-	Result            string     `json:"result"`
-	Failed            int        `json:"failed"`
-	FailedAfterFinish int        `json:"failed_after_finish"`
-	FirstFailure      *time.Time `json:"first_failure"`
-}
-
-// recordInstall is result.json's install, as the step 4 rows read it.
-type recordInstall struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Ready             time.Time  `json:"ready"`
-	FirstObservation  *time.Time `json:"first_observation"`
-	Settled           *time.Time `json:"settled"`
-	LastFailure       *time.Time `json:"last_failure"`
-	SettleRestartedBy []string   `json:"settle_restarted_by"`
-	Checks            int        `json:"checks"`
-	Failed            int        `json:"failed"`
-}
-
-// recordTransition is one entry of result.json's transitions, as the step 4 rows read it.
-type recordTransition struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Name              string           `json:"name"`
-	Command           json.RawMessage  `json:"command"`
-	Restart           *string          `json:"restart"`
-	SettleRestartedBy []string         `json:"settle_restarted_by"`
-	Workloads         []recordWorkload `json:"workloads"`
-}
-
-// recordWorkload is one workload of a transition in result.json, as the step 4 rows read it.
-type recordWorkload struct { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	Workload     string `json:"workload"`
-	PodsReplaced int    `json:"pods_replaced"`
-	PodsCreated  int    `json:"pods_created"`
-	Probed       string `json:"probed"`
-}
-
-// readRecord reads out/result.json as the step 4 rows read it, and fails the test when the
-// file cannot be read or decoded.
-func readRecord(t *testing.T, out string) record { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(out, "result.json"))
-	if err != nil {
-		t.Fatalf("result.json: %v", err)
-	}
-	var r record
-	if err := json.Unmarshal(b, &r); err != nil {
-		t.Fatalf("result.json: %v", err)
-	}
-	return r
-}
-
-// window returns the record's window name, and fails the test when it has none.
-func (r record) window(t *testing.T, name string) recordWindow { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	for _, w := range r.Windows {
-		if w.Name == name {
-			return w
-		}
-	}
-	t.Fatalf("result.json has no window %s", name)
-	return recordWindow{}
-}
-
-// transition returns the record's transition name, and fails the test when it has none.
-func (r record) transition(t *testing.T, name string) recordTransition { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	for _, tr := range r.Transitions {
-		if tr.Name == name {
-			return tr
-		}
-	}
-	t.Fatalf("result.json has no transition %s", name)
-	return recordTransition{}
-}
-
-// workload returns the workload of the record's transition, and fails the test when either is
-// missing.
-func (r record) workload(t *testing.T, transition, workload string) recordWorkload { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	for _, w := range r.transition(t, transition).Workloads {
-		if w.Workload == workload {
-			return w
-		}
-	}
-	t.Fatalf("result.json's transition %s has no workload %s", transition, workload)
-	return recordWorkload{}
-}
-
-// readConsole returns the console text of the test's last run: the tool's standard output alone,
-// which runFixture keeps in the results folder as console.txt.
-func readConsole(t *testing.T) string { //nolint:unused // used by the e2e tests, which build only under the e2e tag
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(outDir(t), "console.txt"))
-	if err != nil {
-		t.Fatalf("console.txt: %v", err)
-	}
-	return string(b)
 }
