@@ -1,7 +1,8 @@
 # rollproof: design
 
 Date: 2026-11-13. Revised on 2026-11-16. Amended and revised on 2026-11-17. Amended on
-2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27 and 2026-12-01.
+2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27, 2026-12-01 and
+2026-12-03.
 
 Status: the design below was agreed section by section in conversation on 2026-11-13. Three
 reviews followed. The first two:
@@ -2850,10 +2851,12 @@ repository's root workflow folder. Two run on every pull request: `floor.yml`, w
 branch, and its scan of `vulnerabilities` and `compromised` every week and by hand;
 `rollproof-unit.yml` builds the amd64 and the arm64 binary and checks that each is statically
 linked. The cluster suite, the mirror job, the action's own test and the proofs that need a hosted
-runner start by hand only, as they did. `floor.yml` is the one workflow on `ubuntu-latest`: the
-repository keeps it byte for byte as `init` wrote it, and its job runs no Helm and no container
-engine, so the image's versions do not reach it (section 14, point 5). The adoption is the quality
-floor's paragraph of the build order.
+runner start by hand only, as they did. So does `rollproof-go-install.yml`, which installs the tool
+with `go install` and starts it with a plain step, to verify the job that the README shows
+(`docs/specs/2026-12-03-readme-landing-page-design.md`, section 5). `floor.yml` is the one workflow
+on `ubuntu-latest`: the repository keeps it byte for byte as `init` wrote it, and its job runs no
+Helm and no container engine, so the image's versions do not reach it (section 14, point 5). The
+adoption is the quality floor's paragraph of the build order.
 
 ### Build order
 
