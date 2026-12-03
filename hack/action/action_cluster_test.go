@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,10 @@ import (
 	"github.com/nzneit/rollproof/internal/cluster"
 	"github.com/nzneit/rollproof/internal/report"
 )
+
+// toolStopLine is the line by which the tool stops the runner's workflow commands: 26 characters
+// of crypto/rand.Text. scriptStopLine, in action_test.go, is the script's.
+var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`)
 
 // The action's script on this machine's engine: the tool's image built from the Dockerfile, pushed
 // by digest to a registry on the loopback, pulled, taken apart and started by action.sh, which runs

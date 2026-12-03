@@ -253,11 +253,9 @@ const dockerBanner = "Docker version 28.0.4, build b8034c0"
 var ref = "127.0.0.1:5000/rollproof@sha256:" + strings.Repeat("a", 64)
 
 // scriptStopLine is the line by which action.sh stops the runner's workflow commands: its token
-// is the kernel's random UUID.
+// is the kernel's random UUID. The tool's own line is toolStopLine, in action_cluster_test.go,
+// which only the cluster build compiles.
 var scriptStopLine = regexp.MustCompile(`^::stop-commands::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
-// toolStopLine is the line by which the tool stops them: 26 characters of crypto/rand.Text.
-var toolStopLine = regexp.MustCompile(`^::stop-commands::[A-Z2-7]{26}$`) //nolint:unused // read by action_cluster_test.go, which builds only under the cluster tag
 
 // startingRun is a run in which the script starts the fake tool: a fake docker whose export gives
 // toolTar("rollproof", fakeTool), and ROLLPROOF_ACTION_IMAGE set to ref.
