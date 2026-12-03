@@ -45,6 +45,8 @@ export type Block = {
 const BLANK = /^\s*(>\s*)*$/;
 const HEADING = /^#{1,6}(\s|$)/;
 const ITEM = /^\s*([-*]|\d+\.)\s/;
+// The marker that begins an item, with the white space around it.
+const ITEM_MARKER = /^\s*([-*]|\d+\.)\s+/;
 const ROW = /^\s*\|/;
 const DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
@@ -105,13 +107,18 @@ function lastLineOf(fence: Fence, lines: string[]): number {
 }
 
 // A sentence ends at ., ? or ! when white space and then a capital, a
-// backtick, a quote, a bracket or a digit follows. A heading, a row or a
-// code block gives one string.
+// backtick, a quote, a bracket, a digit or an asterisk follows. The
+// marker of an item ends none. A heading, a row or a code block gives one
+// string.
 export function sentences(block: Block): string[] {
   if (block.kind === "heading" || block.kind === "row" || block.kind === "code") {
     return [block.text];
   }
-  return block.text.split(/(?<=[.?!])\s+(?=[A-Z`"'“‘[(0-9])/);
+  // The marker, as written, stays with the first sentence.
+  const marker = block.kind === "item" ? (ITEM_MARKER.exec(block.text)?.[0] ?? "") : "";
+  const found = block.text.slice(marker.length).split(/(?<=[.?!])\s+(?=[A-Z`"'“‘[(0-9*])/);
+  found[0] = marker + found[0];
+  return found;
 }
 
 // The text with white space made uniform, without the marker that begins
@@ -120,7 +127,7 @@ export function sentences(block: Block): string[] {
 export function plain(text: string): string {
   return text
     .replace(/^[ \t]*(>[ \t]?)+/gm, "")
-    .replace(/^\s*([-*]|\d+\.)\s+/, "")
+    .replace(ITEM_MARKER, "")
     .replaceAll("|", " ")
     .replace(/\s+/g, " ")
     .trim();

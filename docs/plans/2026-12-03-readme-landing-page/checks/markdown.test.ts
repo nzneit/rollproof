@@ -83,3 +83,35 @@ test("blocks runs a code block that is not closed to the end of the text", () =>
     { kind: "heading", line: 1, text: "# T", heading: "T" },
     { kind: "code", line: 3, text: "```sh\nls", heading: "T" }]);
 });
+
+// A block of the given kind and text, at line 1, under no heading.
+function block(kind: Block["kind"], text: string): Block {
+  return { kind, line: 1, text, heading: "" };
+}
+
+test("sentences begins a sentence at emphasis", () => {
+  expect(sentences(block("paragraph", "A *transition* is one. *A window* is two.")))
+    .toEqual(["A *transition* is one.", "*A window* is two."]);
+});
+
+test("sentences ends no sentence at the marker of an item", () => {
+  expect(sentences(block("item", "1. Set up. Next one."))).toEqual(["1. Set up.", "Next one."]);
+  expect(sentences(block("item", "1. **Set up.** The tool starts.")))
+    .toEqual(["1. **Set up.** The tool starts."]);
+  expect(sentences(block("item", "- **Pass.** All four hold. The list is below.")))
+    .toEqual(["- **Pass.** All four hold.", "The list is below."]);
+});
+
+test("sentences splits an item with no marker as a paragraph", () => {
+  expect(sentences(block("item", "Set up. Next one."))).toEqual(["Set up.", "Next one."]);
+});
+
+test("sentences ends no sentence at a stop with ** straight after it", () => {
+  expect(sentences(block("paragraph", "**Five words.** A *transition* is one.")))
+    .toEqual(["**Five words.** A *transition* is one."]);
+});
+
+test("sentences begins a sentence at a quote or a bracket", () => {
+  expect(sentences(block("paragraph", 'It ran. "Go" ran. (Then) it stopped. [See](x) more.')))
+    .toEqual(["It ran.", '"Go" ran.', "(Then) it stopped.", "[See](x) more."]);
+});

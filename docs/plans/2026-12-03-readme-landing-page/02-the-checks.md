@@ -48,8 +48,9 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   the > of a quotation is blank.
 - Produces: `sentences(block: Block): string[]`
   A sentence ends at ., ? or ! when white space and then a capital, a
-  backtick, a quote, a bracket or a digit follows. A heading, a row or a
-  code block gives one string.
+  backtick, a quote, a bracket, a digit or an asterisk follows. The
+  marker of an item ends none. A heading, a row or a code block gives one
+  string.
 - Produces: `plain(text: string): string`
   The text with white space made uniform, without the marker that begins
   an item or a line of a quotation, and with each bar of a row made a
