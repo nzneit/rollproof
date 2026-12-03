@@ -6,17 +6,22 @@ import { readFileSync } from "node:fs";
 import { cover } from "./cover";
 import { fresh } from "./fresh";
 import { job } from "./job";
-import { atBase, loadMap, loadNew, readAt, rowsFor, wellFormed } from "./movemap";
+import { links } from "./links";
+import { PAGES, atBase, loadMap, loadNew, readAt, rowsFor, wellFormed } from "./movemap";
 import type { NewSentence, Unit } from "./movemap";
 import { pages } from "./pages";
 import { placed } from "./placed";
 import { report } from "./result";
 import type { Checked, Read } from "./result";
+import { sections } from "./sections";
+import { style } from "./style";
+import { top } from "./top";
 
 const WORKFLOW = ".github/workflows/rollproof-go-install.yml";
 const PLAN = "docs/plans/2026-12-03-readme-landing-page";
 const MAP = `${PLAN}/move-map.jsonl`;
 const NEW = `${PLAN}/new-sentences.jsonl`;
+const README = "README.md";
 
 const readFile: Read = (path) => readFileSync(path, "utf8");
 
@@ -58,6 +63,10 @@ const checks: Record<string, (args: string[]) => Checked> = {
     const { units, news, narrow } = scope(args[0]);
     return pages(units, news, narrow(atBase), narrow(readFile));
   },
+  top: () => top(readFile(README)),
+  links: () => links([README, ...PAGES], readFile),
+  sections: () => sections([README, ...PAGES], atBase, readFile),
+  style: () => style(loadMap(MAP), readFile),
 };
 
 const [name = "", ...args] = process.argv.slice(2);

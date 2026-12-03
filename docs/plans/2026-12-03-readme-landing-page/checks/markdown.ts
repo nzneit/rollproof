@@ -151,3 +151,46 @@ export function sentencesWithLines(block: Block): { text: string; line: number }
 export function codeLines(text: string): string | undefined {
   return fences(text)[0]?.body;
 }
+
+// GitHub's anchor: lower case, each character but a letter, digit, space,
+// hyphen or underscore removed, each space a hyphen. seen counts one
+// file's anchors; a repeat gets -1, then -2.
+export function slug(heading: string, seen: Map<string, number>): string {
+  const first = heading.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replaceAll(" ", "-");
+  let anchor = first;
+  // As GitHub does, a number is added until the anchor is one not yet given.
+  while (seen.has(anchor)) {
+    const repeats = (seen.get(first) ?? 0) + 1;
+    seen.set(first, repeats);
+    anchor = `${first}-${repeats}`;
+  }
+  seen.set(anchor, 0);
+  return anchor;
+}
+
+// The text of each link of a text, as [text](target) or ![text](target).
+const LINK = /!?\[([^\]]*)\]\(([^)]*)\)/g;
+
+// The parts of the plain sentence, a link as its text, that hold a letter
+// or a digit.
+export function words(sentence: string): number {
+  return plain(sentence.replace(LINK, "$1")).split(" ")
+    .filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
+}
+
+// One link of a Markdown text: its target, and the line on which it begins.
+export type Link = { target: string; line: number };
+
+// The links of a block, [text](target) or ![text](target), in order. A
+// title after the target's white space is left out. A code block has
+// none. A link inside a code span is taken as a link, so that no link
+// that renders is lost to a code span read wrong.
+export function linksOf(block: Block): Link[] {
+  if (block.kind === "code") {
+    return [];
+  }
+  return [...block.text.matchAll(LINK)].map((match) => ({
+    target: match[2].trim().split(/\s+/)[0],
+    line: block.line + block.text.slice(0, match.index).split("\n").length - 1,
+  }));
+}

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { blocks, codeLines, fences, plain, sentences, sentencesWithLines } from "./markdown";
+import {
+  blocks, codeLines, fences, linksOf, plain, sentences, sentencesWithLines, slug, words,
+} from "./markdown";
 import type { Block } from "./markdown";
 
 test("fences finds each block in order, with its language and line", () => {
@@ -120,4 +122,50 @@ test("sentences takes the > of the next line of a quotation", () => {
   const quoted = block("paragraph", "> A a.\n> B b.");
   expect(sentences(quoted)).toEqual(["> A a.", "B b."]);
   expect(sentencesWithLines(quoted)).toEqual([{ text: "> A a.", line: 1 }, { text: "B b.", line: 2 }]);
+});
+
+test("slug", () => {
+  expect(slug("What you need, and what it cannot test yet", new Map()))
+    .toBe("what-you-need-and-what-it-cannot-test-yet");
+});
+
+test("slug dash", () => {
+  expect(slug("`rollproof run` — exits", new Map())).toBe("rollproof-run--exits");
+});
+
+test("slug repeats", () => {
+  const seen = new Map<string, number>();
+  expect(["Windows", "Windows", "Windows"].map((heading) => slug(heading, seen)))
+    .toEqual(["windows", "windows-1", "windows-2"]);
+});
+
+test("words", () => {
+  expect(words("It runs [the tool](a.md) now.")).toBe(5);
+  expect(words("- a · b")).toBe(2);
+});
+
+test("slug keeps a letter or a digit of any script", () => {
+  expect(slug("Café № 2 — Привет_1", new Map())).toBe("café--2--привет_1");
+});
+
+test("slug adds a number past an anchor that a heading already gave", () => {
+  const seen = new Map<string, number>();
+  expect(["A", "A 1", "A", "A 1"].map((heading) => slug(heading, seen)))
+    .toEqual(["a", "a-1", "a-2", "a-1-1"]);
+});
+
+test("words takes a link as its text, and a letter or a digit of any script", () => {
+  expect(words("See [→](a.md) now.")).toBe(2);
+  expect(words("Это работает 2 раза.")).toBe(4);
+});
+
+test("words leaves out the marker of an item", () => {
+  expect(words("1. Set it up.")).toBe(3);
+});
+
+test("linksOf gives each link's target and line, a title left out", () => {
+  const text = 'See [a](a.md#x) and\n![b](b.png "B") or `[c](c.md)`.';
+  expect(linksOf({ kind: "paragraph", line: 4, text, heading: "" })).toEqual([
+    { target: "a.md#x", line: 4 }, { target: "b.png", line: 5 }, { target: "c.md", line: 5 }]);
+  expect(linksOf({ kind: "code", line: 1, text: "```\n[d](d.md)\n```", heading: "" })).toEqual([]);
 });
