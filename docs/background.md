@@ -32,6 +32,6 @@ The search has gaps that its report lists. The verdict is the absence of a findi
 
 `rollproof` is a working name until the first release. It was checked for collisions on 2026-11-24 (`docs/proofs/p14-name.md`), and the maintainer ruled that it stays.
 
-The name check of 2026-11-24 found one repository for this purpose that the search had not: `ch0992/rollout-proof`. Its README describes one Go binary that waits for a Deployment's new revision while an HTTP probe checks the Service. The repository was created on 2026-08-18 and has no release.
+The name check of 2026-11-24 found one repository for this purpose that the search had not: `ch0992/rollout-proof`. The maintainer ruled that day that it changes neither the design nor the name (design, section 3; `docs/proofs/p14-name.md`).
 
-The maintainer ruled that day that it changes neither the design nor the name (design, section 3; `docs/proofs/p14-name.md`).
+Its README describes one Go binary that waits for a Deployment's new revision while an HTTP probe checks the Service. The repository was created on 2026-08-18 and has no release.

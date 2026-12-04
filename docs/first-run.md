@@ -23,7 +23,10 @@ It is also written from the README at commit `cfd7e76`. Where the page and the d
 To make the first run below you need:
 
 - **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`). The module names `go1.27.4` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-11-29).
-- **A container engine**, Docker or nerdctl. The design calls Docker the supported engine, and nerdctl expected to work and not promised (design, section 9). On a machine with Podman alone, the tool finds Podman.
+- **A container engine**, Docker or nerdctl. The design calls Docker the supported engine, and nerdctl expected to work and not promised (design, section 9).
+
+  The status in the README says where each has run, and that Podman is not promised. On a machine with Podman alone, the tool finds Podman.
+
 - **No `kind` of your own.** `kind` runs a Kubernetes cluster as containers on one machine (design, section 1; `docs/how-it-works.md`, section 3). The tool carries kind as a library. So the `kind` program is not needed (design, section 2).
 - **One of the two drivers.** A driver is what performs the install, the deploy and the rollback. The Helm driver runs `helm`. The commands driver runs three commands of yours, named `install`, `deploy` and `rollback` (design, section 7).
 - **Helm, for the Helm driver.** The driver starts one `helm` process per transition. The tool checks for `helm` on the `PATH` before it creates the cluster. Without `helm`, a run ends at once as not verified, with `could not test: helm is not on the PATH` (run on 2026-11-28).

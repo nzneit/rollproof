@@ -16,7 +16,7 @@ Section 8 of the design has every key, its type, its default and the reason for 
 
 ## 2. The first run's file
 
-The last command of the first run reads `docs/examples/first-run.yaml`:
+The last command of the first run (`docs/first-run.md`, section 3) reads `docs/examples/first-run.yaml`:
 
 ```yaml
 # The first run of the README: the chart and the two images of the project's own test suite.
@@ -54,8 +54,6 @@ In the file, `${images.NAME.digest}` and `${images.NAME.repository}` are the dig
 
 ## 4. Images
 
-This section says which images to list under `images`, and what `as:` does.
-
 Do not list under `images` an image that is already in a registry. Do list an image archive file there, as `archive: PATH` (design, section 9, "How the caller's image gets in").
 
 `as:` stores the built image under the repository that the chart's manifests name (`docs/registries.md`).
@@ -72,7 +70,7 @@ For this, the tool alone is enough, and you need no clone. This command puts `ro
 
 `@main` builds the tip of the default branch, which is not a release. A commit hash can replace `main`, and it pins what is built.
 
-Two ways to use such a file are these:
+Two of the ways to use such a file are these:
 
 - **On a laptop, before you push.** If a job made a run, you can make the same run again with one command on a Linux laptop.
 - **For a service that is broken today.** A configuration that names no previous release gets a run that installs the candidate and restarts it under the probe (design, section 4).

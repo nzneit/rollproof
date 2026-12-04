@@ -25,8 +25,7 @@
 {"file":"docs/configuration.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
 {"file":"docs/configuration.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
 {"file":"docs/configuration.md","text":"Section 8 of the design has every key, its type, its default and the reason for it.","kind":"opening","source":"421"}
-{"file":"docs/configuration.md","text":"This section says which images to list under `images`, and what `as:` does.","kind":"connects","source":""}
-{"file":"docs/configuration.md","text":"Two ways to use such a file are these:","kind":"connects","source":""}
+{"file":"docs/configuration.md","text":"Two of the ways to use such a file are these:","kind":"connects","source":""}
 {"file":"docs/configuration.md","text":"This section is on where `rollproof run` reads the file from, and on the file's version.","kind":"connects","source":""}
 {"file":"docs/background.md","text":"This page is for a reader who weighs the tool and asks why it exists.","kind":"opening","source":"spec, 6"}
 {"file":"docs/background.md","text":"This page is written from section 3 (\"Background\") of `docs/specs/2026-11-13-rollproof-design.md`.","kind":"opening","source":"design, section 3"}
