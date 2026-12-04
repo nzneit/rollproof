@@ -93,6 +93,8 @@ The configuration's commands and the chart run with the job's power, its secrets
 
 Run 47175441629 of the workflow "rollproof go install" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03. It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1. Its conclusion was `success`.
 
+The workflow installs the tool with `go install` at the commit of its own run, with `GOBIN`. Its run step starts the tool with `exec` on the first run's file. A check step then runs `hack/actioncheck` on that step's outputs, its results folder and its job summary.
+
 The check step exited with 0, so every check of `actioncheck` held. `actioncheck` prints a line only for a fault, so it printed nothing.
 
 The run shows the following:
