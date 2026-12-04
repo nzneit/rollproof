@@ -41,6 +41,9 @@ Testing several versions is your job matrix (design, section 4).
    settle time. This runs only when the deploy passes.
 6. **Verdict.** rollproof stops the probe, decides the verdict and writes the report.
 
+In the set-up, the tool starts a registry container, puts your images into it and pulls them into
+the nodes. It fetches the charts that the configuration names and runs your `setup` commands.
+
 The `setup` commands are your own. They run before the install, to add to the cluster what a probe
 or the workload needs (`docs/probe-contract.md`, section 9).
 
