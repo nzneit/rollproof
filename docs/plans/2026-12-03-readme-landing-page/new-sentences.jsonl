@@ -100,19 +100,21 @@
 {"file":"README.md","text":"[Configure it for your service](#configure-it-for-your-service) says how to write that file.","kind":"job","source":"docs/github-actions.md, section 9"}
 {"file":"README.md","text":"Four rules hold for this job:","kind":"connects","source":""}
 {"file":"README.md","text":"Use a Linux runner.","kind":"restates","source":"136"}
-{"file":"README.md","text":"The tool cannot run on a runner that is an unprivileged pod or container, or with a container engine on another machine.","kind":"restates","source":"176"}
+{"file":"README.md","text":"The tool cannot run from a job that itself runs inside a container.","kind":"restates","source":"177"}
+{"file":"README.md","text":"It also cannot run on a runner that is an unprivileged pod or container, or with a container engine on another machine.","kind":"restates","source":"176"}
 {"file":"README.md","text":"On another CI system, the tool still writes `result.json`, the console report and the evidence folder, but no step outputs and no job summary.","kind":"job","source":"docs/github-actions.md, section 7; row 34"}
 {"file":"README.md","text":"For what the runner must hold, read [Requirements and limits](#requirements-and-limits).","kind":"connects","source":""}
 {"file":"README.md","text":"The job below cannot be used yet.","kind":"job","source":"docs/github-actions.md, section 3"}
 {"file":"README.md","text":"From the first release, a caller's job reads like this, and each `COMMIT` stays a placeholder.","kind":"job","source":"docs/github-actions.md, section 3"}
 {"file":"README.md","text":"```yaml\n- run: docker build -t orders:candidate .\n- id: rollproof\n  uses: nzneit/rollproof@COMMIT\n  env:\n    PREVIOUS_VERSION: 1.4.2\n- if: always() && steps.rollproof.outputs.out != ''\n  uses: actions/upload-artifact@COMMIT\n  with:\n    name: rollproof-results\n    path: ${{ steps.rollproof.outputs.out }}\n```","kind":"job","source":"docs/github-actions.md, section 3"}
-{"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).","kind":"connects","source":""}
-{"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md).","kind":"connects","source":""}
 {"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action).","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md).","kind":"connects","source":""}
 {"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"The diagram shows one run, from the set-up to the verdict.","kind":"connects","source":""}
 {"file":"README.md","text":"| Term | Meaning |\n| --- | --- |","kind":"connects","source":""}
+{"file":"README.md","text":"Why the tool exists:","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/background.md`](docs/background.md), [`docs/how-it-works.md`](docs/how-it-works.md).","kind":"connects","source":""}
 {"file":"README.md","text":"Sources: [design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design); [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 4, \"Windows\"](docs/specs/2026-11-13-rollproof-design.md#windows); [design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report); [design, section 10, \"What a run writes\"](docs/specs/2026-11-13-rollproof-design.md#what-a-run-writes).","kind":"connects","source":""}
 {"file":"README.md","text":"| Verdict | Exit code | Meaning |\n| --- | --- | --- |","kind":"connects","source":""}
@@ -122,7 +124,7 @@
 {"file":"README.md","text":"Sources: [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 8, \"The command line\"](docs/specs/2026-11-13-rollproof-design.md#the-command-line).","kind":"connects","source":""}
 {"file":"README.md","text":"What a run needs, in short:","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md).","kind":"connects","source":""}
-{"file":"README.md","text":"Sources: [design, section 15](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/how-it-works.md`](docs/how-it-works.md).","kind":"connects","source":""}
 {"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
 {"file":"README.md","text":"Three rules hold before you run the tool:","kind":"connects","source":""}

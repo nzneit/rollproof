@@ -119,7 +119,7 @@ Four rules hold for this job:
 - Start the tool with `exec`. The step that starts the tool must not carry `if: always()`.
 - Your job uploads the folder with a step of its own. That step carries `if: always()`. So it runs after a fail, after a run that was not verified and after a cancel.
 - Do not run the tool on a pull request's code with the base repository's secrets.
-- Use a Linux runner. The tool cannot run on a runner that is an unprivileged pod or container, or with a container engine on another machine.
+- Use a Linux runner. The tool cannot run from a job that itself runs inside a container. It also cannot run on a runner that is an unprivileged pod or container, or with a container engine on another machine.
 
 On another CI system, the tool still writes `result.json`, the console report and the evidence folder, but no step outputs and no job summary.
 
@@ -144,7 +144,7 @@ The job below cannot be used yet. From the first release, a caller's job reads l
     path: ${{ steps.rollproof.outputs.out }}
 ```
 
-More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md). Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
+More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).
 
 ## Configure it for your service
 
@@ -197,6 +197,8 @@ More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](do
 
 ## How a run works
 
+The diagram shows one run, from the set-up to the verdict.
+
 ```text
 set up     cluster, namespaces, registry, images, charts, setup commands
 install    previous release, wait until ready
@@ -213,6 +215,8 @@ verdict    report, evidence, exit code
 | The probe | rollproof's own client, not one of the workload's probes. It sends requests to the workload during the run (`docs/probe-contract.md`, section 2). |
 | The candidate | The release under test, the one that is deployed. |
 | The evidence | The folder of what a run kept as the run went. It holds the probe's raw lines, pod events and logs, and the commands with their output. |
+
+Why the tool exists:
 
 In the experiments of 2026-11-12, for the variants that failed, about half or more of the failed requests began after `kubectl rollout status` had returned.
 
@@ -263,7 +267,7 @@ The tool cannot be used, in its first release:
 - for pods that no Deployment, StatefulSet or DaemonSet manages;
 - with a change that begins later than the settle time after the transition looked finished. A controller that polls a Git repository can make such a change.
 
-More: [`docs/first-run.md`](docs/first-run.md). Sources: [design, section 15](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
+More: [`docs/first-run.md`](docs/first-run.md). Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
 
 ## What a pass shows
 
