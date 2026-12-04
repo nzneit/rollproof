@@ -36,3 +36,20 @@
 {"file":"docs/how-it-works.md","text":"`README.md` says what works today, and shows a first run and a job for CI.","kind":"corrects","source":"spec, 6","replaces":"`README.md` describes what works today and how the action runs on GitHub Actions."}
 {"file":"docs/how-it-works.md","text":"`docs/first-run.md` describes the first run in full, and what any run needs.","kind":"row","source":"spec, 6"}
 {"file":"docs/how-it-works.md","text":"`docs/configuration.md` describes how to write `rollproof.yaml` for a service of your own.","kind":"row","source":"spec, 6"}
+{"file":"docs/github-actions.md","text":"The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/github-actions.md","text":"Run 47175441629 of the workflow \"rollproof go install\" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"Its conclusion was `success`.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The check step exited with 0, so every check of `actioncheck` held.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`actioncheck` prints a line only for a fault, so it printed nothing.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The run shows the following:","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`setup-go` gives Go 1.27.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`go install` at a commit, with `GOBIN`, puts the binary where the run step starts it.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"A plain step with `exec` gives the verdict, the outputs and the job summary on that runner, with its own Helm and container engine.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The condition on the upload step holds.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The run does not show the following:","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show a chart from a registry.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show an image under `as:`.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show a variable from the environment.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show the file's default name.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show any step of a caller's own.","kind":"job","source":"run 47175441629, 2026-12-03"}
