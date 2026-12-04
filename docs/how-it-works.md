@@ -18,12 +18,16 @@ kubelets. In it, the workloads that the probe reaches kept the probe free of fai
 pods were replaced. Their manifests, probes and shutdown behaviour did that, in each transition
 that the report names. A pass is necessary, and it is not sufficient. Section 6 lists its limits.
 
+Here "the probe" is rollproof's own client, and "probes" are the workload's.
+
 ## 2. One run, step by step
 
 One run is one cluster, one workload under test and one Kubernetes version. A watched workload is
 one Deployment, StatefulSet or DaemonSet of the workload under test. The transitions follow from
 what the configuration names. With a previous release and a candidate, the run has a deploy and
 then a rollback. With a candidate alone, the run has a restart only.
+
+Testing several versions is your job matrix (design, section 4).
 
 1. **Set up.** rollproof creates a kind cluster and waits until every node is ready. It creates
    the probe's namespace and the workload's. It puts the images of the configuration into a
@@ -36,6 +40,12 @@ then a rollback. With a candidate alone, the run has a restart only.
 5. **Roll back.** rollproof rolls back to the previous release, with the same wait and the same
    settle time. This runs only when the deploy passes.
 6. **Verdict.** rollproof stops the probe, decides the verdict and writes the report.
+
+In the set-up, the tool starts a registry container, puts your images into it and pulls them into
+the nodes. It fetches the charts that the configuration names and runs your `setup` commands.
+
+The `setup` commands are your own. They run before the install, to add to the cluster what a probe
+or the workload needs (`docs/probe-contract.md`, section 9).
 
 The windows of one run:
 
@@ -55,6 +65,14 @@ default. A transition's window runs from the moment rollproof starts the transit
 `limits.settle` after the transition has finished, or at `limits.timeout` when the transition
 stalls. `limits.timeout` is 5 minutes by default. The settle time is part of the window, because
 failures can begin after a rollout reports that it is complete.
+
+With the defaults, which the first run of `docs/first-run.md` uses (design, section 8, "Defaults,
+and the reason for each"):
+
+- Every settle time is `limits.settle`, 15 s.
+- The probe sends 200 requests a second, each with a timeout of `probe.http.timeout`, 2 s.
+- A transition has `limits.timeout`, 5 minutes, in which to finish.
+- No silence of the probe may last longer than `limits.silence`, 5 s.
 
 ## 3. What each part takes care of
 
@@ -142,6 +160,9 @@ window or in a transition's window. The probe keeps to its contract and runs unt
 it. It produces observations in every window, with no silence longer than `limits.silence` (5 s by
 default). Every transition replaces at least one pod.
 
+In the third condition, an observation is one line of the probe that reports one check or several.
+Log text is not an observation (design, section 6).
+
 A run fails in three cases. The probe reports a failure in a transition's window
 (`probe-failures`). A transition does not finish inside `limits.timeout` (`transition-stalled`).
 When a pod cannot be scheduled, rollproof lists `pod-unschedulable` beside it. The command of a
@@ -154,14 +175,23 @@ A run is not verified when it cannot judge. Among the causes are these:
 - an install that leaves nothing to watch, or a workload or a probe target of a form that rollproof
   cannot judge;
 - a probe that never starts or is silent for too long;
+- the probe gave no verdict for a window;
 - a steady window that is not clean, a transition that replaces no pod, or an interrupted run.
 
 Each cause has a code in the report, as `steady-not-clean` and `probe-silent` do. Not verified fails
 the job, as fail does. The report keeps it apart, so that nobody reads a broken test as downtime or
 a skipped test as a pass.
 
+Not verified is reported apart from fail, as "could not test" (design, section 4).
+
 rollproof judges the windows in order: the install window, the steady window and each transition's
 window. The first window that fails or is not verified decides the verdict and ends the run.
+
+A check is one request of the built-in probe. A failed check is judged from the steady window on. In
+the steady window, a failed check makes the run not verified, because the run had no clean start
+(design, section 4).
+
+A failed check in the install window is not judged (design, section 4).
 
 ## 5. What the report tells you
 
@@ -236,6 +266,19 @@ values. A run with a deploy and no rollback does not exercise the candidate's sh
 installed release's start-up. The report says which watched workloads the built-in probe reaches.
 The run does not test a rollout that the probe does not reach.
 
+Every pass lists what the run exercised and what it did not. The main limits (design, section 1):
+
+- **The test cluster is small.** It has a handful of Services, and its nodes stop sending new
+  connections to a stopping pod within about a second. A production cluster can take longer, and an
+  ingress controller or a cloud load balancer learns of the change on a path of its own.
+- **The built-in probe opens a new connection for every request.** The probe sees a pod that takes
+  traffic before that pod can serve.
+- **Nodes are containers on one machine.** There is no real network between them, no real node
+  capacity and no cloud load balancer. The probe's load is too small to need the capacity that a
+  rollout takes away.
+- **A custom probe is your own.** The tool makes sure of only two things: the probe ran, and it
+  reported. The tool vouches for nothing that the probe checks.
+
 ## 7. What to do after a fail
 
 Read the reason and its code, then the lines under the failure count. rollproof does not guess
@@ -258,7 +301,9 @@ must not share a node. A workload with three such replicas needs four workers.
 
 ## 8. Where to read more
 
-- `README.md` describes what works today and how the action runs on GitHub Actions.
+- `README.md` says what works today, and shows a first run and a job for CI.
+- `docs/first-run.md` describes the first run in full, and what any run needs.
+- `docs/configuration.md` describes how to write `rollproof.yaml` for a service of your own.
 - `docs/specs/2026-11-13-rollproof-design.md` is the design. Section 8 describes the
   configuration. Section 10 gives the rules of the verdict and the table of reasons.
 - `docs/probe-contract.md` describes how to write a custom probe.

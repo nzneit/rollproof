@@ -47,3 +47,10 @@ test("job throws on a Markdown with no job", () => {
   expect(() => job("", GOOD)).toThrow();
   expect(() => job("No block.", GOOD)).toThrow();
 });
+
+test("job finds a Markdown job with no step that builds an image", () => {
+  const unbuilt = MD.replace("      - { run: docker build -t orders:candidate . }\n", "");
+  expect(unbuilt).not.toBe(MD);
+  expect(job(unbuilt, GOOD).findings).toEqual([
+    { where: "markdown", what: "It has no step whose run begins docker build." }]);
+});

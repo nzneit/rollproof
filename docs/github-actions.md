@@ -4,7 +4,7 @@ This page is for a reader who will call the action, or the tool, from a GitHub A
 
 ## 1. Status
 
-This page is written from section 8 ("The action"), section 10 ("What a run writes") and section 11 ("Security") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. Where the page and the design differ, the design wins.
+This page is written from section 8 ("The action"), section 10 ("What a run writes") and section 11 ("Security") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`. Where the page and the design differ, the design wins.
 
 The action's inputs and outputs, with their defaults, are `action.yml` at the root of this repository; sections 2 and 4 below say what each is for.
 
@@ -20,7 +20,11 @@ It checks that the runner is Linux, finds the container engine by the tool's own
 
 It cannot yet be used from another repository: nothing is released, so the action carries no digest and `image` must name a reference with `@sha256:`.
 
+The digest is written into `action.yml` at a release. Before the first release of the tool, you must therefore name a reference that already carries one (`action.yml`).
+
 Its own test builds the tool's image from `Dockerfile` and uses the action from this folder.
+
+The action's test ran on GitHub on 2026-11-27 (`docs/proofs/p34-graduation-runs.md`).
 
 Once it is released, a caller's job reads:
 
@@ -80,3 +84,32 @@ The action's script stops commands the same way, with a token of its own, and ne
 The configuration's commands and the chart run with the job's power, its secrets included (design, section 11): do not run the tool on a pull request's code with the base repository's secrets.
 
 [Section 11 of the design](specs/2026-11-13-rollproof-design.md#11-security) ("Security") says what leaves the runner through the tool, and what the security review of 2026-11-25 found; its record is `docs/proofs/p13-security-review.md`.
+
+## 9. A job without the action, and its run
+
+- **As a job after the image build.** A repository's workflow builds its image, then runs the test with one step (design, section 8). On GitHub Actions that step is the action, once it is released. Until then, a job with Go 1.27 can install the tool with the `go install` command of `docs/configuration.md`, section 5.
+
+  It can then run the tool with a step whose script is `exec rollproof run`. For that name to resolve, Go's bin folder has to be on the runner's `PATH`. `go install` does not add it.
+
+The README shows a job of this kind in full, under [Use it in CI](../README.md#use-it-in-ci).
+
+Run 47175441629 of the workflow "rollproof go install" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03. It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1. Its conclusion was `success`.
+
+The workflow installs the tool with `go install` at the commit of its own run, with `GOBIN`. Its run step starts the tool with `exec` on the first run's file. A check step then runs `hack/actioncheck` on that step's outputs, its results folder and its job summary.
+
+The check step exited with 0, so every check of `actioncheck` held. `actioncheck` prints a line only for a fault, so it printed nothing.
+
+The run shows the following:
+
+- `setup-go` gives Go 1.27.
+- `go install` at a commit, with `GOBIN`, puts the binary where the run step starts it.
+- A plain step with `exec` gives the verdict, the outputs and the job summary on that runner, with its own Helm and container engine.
+- The condition on the upload step holds.
+
+The run does not show the following:
+
+- It does not show a chart from a registry.
+- It does not show an image under `as:`.
+- It does not show a variable from the environment.
+- It does not show the file's default name.
+- It does not show any step of a caller's own.

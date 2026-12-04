@@ -1,0 +1,142 @@
+{"file":"docs/testing.md","text":"The rest start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-go-install.yml` installs the tool with `go install` at the commit of its own run, starts it with a plain step on the first run's file and checks that step's outputs, and it ran on 2026-12-03 (`docs/github-actions.md`, section 9); `rollproof-proofs.yml` runs the proofs that need a hosted runner.","kind":"job","source":"run 47175441629, 2026-12-03","replaces":"The rest start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-proofs.yml` runs the proofs that need a hosted runner."}
+{"file":"docs/specs/2026-11-13-rollproof-design.md","text":"So does `rollproof-go-install.yml`, which installs the tool with `go install` and starts it with a plain step, to verify the job that the README shows (`docs/specs/2026-12-03-readme-landing-page-design.md`, section 5).","kind":"amends","source":"spec, 10"}
+{"file":"docs/specs/2026-11-13-rollproof-design.md","text":"Amended on 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27, 2026-12-01, 2026-12-03 and 2026-12-04.","kind":"amends","source":"spec, 10","replaces":"Amended on 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27 and 2026-12-01."}
+{"file":"docs/first-run.md","text":"This page is for a reader who makes the first run on a machine of their own.","kind":"opening","source":"spec, 6"}
+{"file":"docs/first-run.md","text":"It is also for a reader who must know what a runner has to hold.","kind":"opening","source":"spec, 6"}
+{"file":"docs/first-run.md","text":"This page is written from these sections of `docs/specs/2026-11-13-rollproof-design.md`:","kind":"opening","source":"design, sections 1, 2, 4, 7, 8, 9, 10, 11 and 12"}
+{"file":"docs/first-run.md","text":"section 1 (\"Purpose\")","kind":"opening","source":"design, section 1"}
+{"file":"docs/first-run.md","text":"section 2 (\"Decisions that shaped the design\")","kind":"opening","source":"design, section 2"}
+{"file":"docs/first-run.md","text":"section 4 (\"What one run does\")","kind":"opening","source":"design, section 4"}
+{"file":"docs/first-run.md","text":"section 7 (\"The deploy contract\")","kind":"opening","source":"design, section 7"}
+{"file":"docs/first-run.md","text":"section 8 (\"Configuration and the action\")","kind":"opening","source":"design, section 8"}
+{"file":"docs/first-run.md","text":"section 9 (\"Cluster, images and enterprise settings\")","kind":"opening","source":"design, section 9"}
+{"file":"docs/first-run.md","text":"section 10 (\"Verdict and report\")","kind":"opening","source":"design, section 10"}
+{"file":"docs/first-run.md","text":"section 11 (\"Security\")","kind":"opening","source":"design, section 11"}
+{"file":"docs/first-run.md","text":"section 12 (\"How the project tests itself\")","kind":"opening","source":"design, section 12"}
+{"file":"docs/first-run.md","text":"It is also written from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/first-run.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
+{"file":"docs/first-run.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
+{"file":"docs/configuration.md","text":"This page is for a reader who writes `rollproof.yaml` for a service of their own.","kind":"opening","source":"spec, 6"}
+{"file":"docs/configuration.md","text":"This page is written from these sections of `docs/specs/2026-11-13-rollproof-design.md`:","kind":"opening","source":"design, sections 4, 8 and 9"}
+{"file":"docs/configuration.md","text":"section 4 (\"What one run does\")","kind":"opening","source":"design, section 4"}
+{"file":"docs/configuration.md","text":"section 8 (\"Configuration and the action\")","kind":"opening","source":"design, section 8"}
+{"file":"docs/configuration.md","text":"section 9 (\"Cluster, images and enterprise settings\")","kind":"opening","source":"design, section 9"}
+{"file":"docs/configuration.md","text":"It is also written from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/configuration.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
+{"file":"docs/configuration.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
+{"file":"docs/configuration.md","text":"Section 8 of the design has every key, its type, its default and the reason for it.","kind":"opening","source":"421"}
+{"file":"docs/configuration.md","text":"Two of the ways to use such a file are these:","kind":"connects","source":""}
+{"file":"docs/configuration.md","text":"This section is on where `rollproof run` reads the file from, and on the file's version.","kind":"connects","source":""}
+{"file":"docs/background.md","text":"This page is for a reader who weighs the tool and asks why it exists.","kind":"opening","source":"spec, 6"}
+{"file":"docs/background.md","text":"This page is written from section 3 (\"Background\") of `docs/specs/2026-11-13-rollproof-design.md`.","kind":"opening","source":"design, section 3"}
+{"file":"docs/background.md","text":"It is also written from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/background.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
+{"file":"docs/background.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
+{"file":"docs/background.md","text":"These are the results:","kind":"connects","source":""}
+{"file":"docs/how-it-works.md","text":"`README.md` says what works today, and shows a first run and a job for CI.","kind":"corrects","source":"spec, 6","replaces":"`README.md` describes what works today and how the action runs on GitHub Actions."}
+{"file":"docs/how-it-works.md","text":"`docs/first-run.md` describes the first run in full, and what any run needs.","kind":"row","source":"spec, 6"}
+{"file":"docs/how-it-works.md","text":"`docs/configuration.md` describes how to write `rollproof.yaml` for a service of your own.","kind":"row","source":"spec, 6"}
+{"file":"docs/github-actions.md","text":"The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/github-actions.md","text":"The README shows a job of this kind in full, under [Use it in CI](../README.md#use-it-in-ci).","kind":"connects","source":""}
+{"file":"docs/github-actions.md","text":"Run 47175441629 of the workflow \"rollproof go install\" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"Its conclusion was `success`.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The workflow installs the tool with `go install` at the commit of its own run, with `GOBIN`.","kind":"job","source":".github/workflows/rollproof-go-install.yml"}
+{"file":"docs/github-actions.md","text":"Its run step starts the tool with `exec` on the first run's file.","kind":"job","source":".github/workflows/rollproof-go-install.yml"}
+{"file":"docs/github-actions.md","text":"A check step then runs `hack/actioncheck` on that step's outputs, its results folder and its job summary.","kind":"job","source":".github/workflows/rollproof-go-install.yml"}
+{"file":"docs/github-actions.md","text":"The check step exited with 0, so every check of `actioncheck` held.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`actioncheck` prints a line only for a fault, so it printed nothing.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The run shows the following:","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`setup-go` gives Go 1.27.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"`go install` at a commit, with `GOBIN`, puts the binary where the run step starts it.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"A plain step with `exec` gives the verdict, the outputs and the job summary on that runner, with its own Helm and container engine.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The condition on the upload step holds.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"The run does not show the following:","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show a chart from a registry.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show an image under `as:`.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show a variable from the environment.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show the file's default name.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/github-actions.md","text":"It does not show any step of a caller's own.","kind":"job","source":"run 47175441629, 2026-12-03"}
+{"file":"docs/testing.md","text":"The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"README.md","text":"**Pre-release.** Nothing is released.","kind":"restates","source":"21"}
+{"file":"README.md","text":"The tool builds from its source and runs today.","kind":"restates","source":"142"}
+{"file":"README.md","text":"The action cannot yet be used from another repository.","kind":"restates","source":"382"}
+{"file":"README.md","text":"For CI today, read [Use it in CI](#use-it-in-ci).","kind":"connects","source":""}
+{"file":"README.md","text":"**Contents**","kind":"connects","source":""}
+{"file":"README.md","text":"[Try it on your machine](#try-it-on-your-machine)","kind":"connects","source":""}
+{"file":"README.md","text":"[Use it in CI](#use-it-in-ci)","kind":"connects","source":""}
+{"file":"README.md","text":"[Configure it for your service](#configure-it-for-your-service)","kind":"connects","source":""}
+{"file":"README.md","text":"[Other ways to use it](#other-ways-to-use-it)","kind":"connects","source":""}
+{"file":"README.md","text":"[How a run works](#how-a-run-works)","kind":"connects","source":""}
+{"file":"README.md","text":"[Verdicts and exit codes](#verdicts-and-exit-codes)","kind":"connects","source":""}
+{"file":"README.md","text":"[Requirements and limits](#requirements-and-limits)","kind":"connects","source":""}
+{"file":"README.md","text":"[What a pass shows](#what-a-pass-shows)","kind":"connects","source":""}
+{"file":"README.md","text":"[Security](#security)","kind":"connects","source":""}
+{"file":"README.md","text":"[Documentation](#documentation)","kind":"connects","source":""}
+{"file":"README.md","text":"[Status](#status)","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md), [`docs/configuration.md`](docs/configuration.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 15](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release).","kind":"connects","source":""}
+{"file":"README.md","text":"To use it in CI, add a `rollproof.yaml` and the job below to your repository.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"<!-- At the first release, this job and the job under \"From the first release\" change places.","kind":"connects","source":""}
+{"file":"README.md","text":"See the tool's design, section 14, point 34, and docs/plans/2026-12-03-readme-landing-page/README.md, \"What this plan does, and what it leaves\". -->","kind":"connects","source":""}
+{"file":"README.md","text":"```yaml\njobs:\n  rollproof:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - run: docker build -t orders:candidate .\n      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0\n        with:\n          go-version: \"1.27\"\n      - run: go install github.com/nzneit/rollproof/cmd/rollproof@2bfde6f02f7876939d5097d538e06be230e38603\n        env:\n          CGO_ENABLED: \"0\"\n          GOBIN: ${{ runner.temp }}/bin\n      - id: rollproof\n        run: exec \"$RUNNER_TEMP/bin/rollproof\" run\n        env:\n          PREVIOUS_VERSION: 1.4.2\n      - if: always() && steps.rollproof.outputs.out != ''\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: rollproof-results\n          path: ${{ steps.rollproof.outputs.out }}\n```","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"Notes on the job:","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**`GOBIN` names where the binary goes**, and the run step starts the binary by its path.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"So the job does not depend on the runner's `PATH`.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**The checkout keeps no token in the clone.** The chart and the commands of a run could read a token that stays there.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"Every checkout in this repository's workflows sets the same.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**Each pin of an action is real**, as of the run below.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"It is the pin that this repository's workflows carried for that action on that day, with its version in the comment.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**The pins are dated.** Dependabot changes the workflows' pins each week, and the README's pins do not follow.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**The commit is real too.** It is the commit of rollproof that the run below installed, a commit of the default branch.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**The runner is named.** The job needs the Helm and the container engine of that runner image.","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"**The names agree with the configuration.** `orders:candidate` and `PREVIOUS_VERSION` are those of the `rollproof.yaml` in [Configure it for your service](#configure-it-for-your-service).","kind":"job","source":".github/workflows/rollproof-go-install.yml at 2bfde6f02f7876939d5097d538e06be230e38603"}
+{"file":"README.md","text":"On 2026-12-03, the workflow `rollproof-go-install.yml` ran four steps of this job on GitHub's hosted runner (`docs/github-actions.md`, section 9; run 47175441629):","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"the set-up of Go","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"the install","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"the start of the tool","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"the upload","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"The run used the project's own fixture.","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"The step that builds the image and the `rollproof.yaml` are your own, and no run has tried them.","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"[Configure it for your service](#configure-it-for-your-service) says how to write that file.","kind":"job","source":"docs/github-actions.md, section 9"}
+{"file":"README.md","text":"Four rules hold for this job:","kind":"connects","source":""}
+{"file":"README.md","text":"Use a Linux runner.","kind":"restates","source":"136"}
+{"file":"README.md","text":"The tool cannot run from a job that itself runs inside a container.","kind":"restates","source":"177"}
+{"file":"README.md","text":"It also cannot run on a runner that is an unprivileged pod or container, or with a container engine on another machine.","kind":"restates","source":"176"}
+{"file":"README.md","text":"On another CI system, the tool still writes `result.json`, the console report and the evidence folder, but no step outputs and no job summary.","kind":"job","source":"docs/github-actions.md, section 7; row 34"}
+{"file":"README.md","text":"For what the runner must hold, read [Requirements and limits](#requirements-and-limits).","kind":"connects","source":""}
+{"file":"README.md","text":"The job below cannot be used yet.","kind":"job","source":"docs/github-actions.md, section 3"}
+{"file":"README.md","text":"From the first release, a caller's job reads like this, and each `COMMIT` stays a placeholder.","kind":"job","source":"docs/github-actions.md, section 3"}
+{"file":"README.md","text":"```yaml\n- run: docker build -t orders:candidate .\n- id: rollproof\n  uses: nzneit/rollproof@COMMIT\n  env:\n    PREVIOUS_VERSION: 1.4.2\n- if: always() && steps.rollproof.outputs.out != ''\n  uses: actions/upload-artifact@COMMIT\n  with:\n    name: rollproof-results\n    path: ${{ steps.rollproof.outputs.out }}\n```","kind":"job","source":"docs/github-actions.md, section 3"}
+{"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action).","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"The diagram shows one run, from the set-up to the verdict.","kind":"connects","source":""}
+{"file":"README.md","text":"| Term | Meaning |\n| --- | --- |","kind":"connects","source":""}
+{"file":"README.md","text":"Why the tool exists:","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/background.md`](docs/background.md), [`docs/how-it-works.md`](docs/how-it-works.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 2](docs/specs/2026-11-13-rollproof-design.md#2-decisions-that-shaped-the-design); [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 4, \"Windows\"](docs/specs/2026-11-13-rollproof-design.md#windows); [design, section 10](docs/specs/2026-11-13-rollproof-design.md#10-verdict-and-report); [design, section 10, \"What a run writes\"](docs/specs/2026-11-13-rollproof-design.md#what-a-run-writes).","kind":"connects","source":""}
+{"file":"README.md","text":"| Verdict | Exit code | Meaning |\n| --- | --- | --- |","kind":"connects","source":""}
+{"file":"README.md","text":"For how to read a report, read [`docs/how-it-works.md`, section 5](docs/how-it-works.md#5-what-the-report-tells-you).","kind":"connects","source":""}
+{"file":"README.md","text":"For what to do after a fail, read [section 7 of that page](docs/how-it-works.md#7-what-to-do-after-a-fail).","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/how-it-works.md`](docs/how-it-works.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 8, \"The command line\"](docs/specs/2026-11-13-rollproof-design.md#the-command-line).","kind":"connects","source":""}
+{"file":"README.md","text":"What a run needs, in short:","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/how-it-works.md`](docs/how-it-works.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
+{"file":"README.md","text":"Three rules hold before you run the tool:","kind":"connects","source":""}
+{"file":"README.md","text":"More: [`docs/github-actions.md`](docs/github-actions.md), [`docs/registries.md`](docs/registries.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 11](docs/specs/2026-11-13-rollproof-design.md#11-security); [design, section 8, \"Secrets\"](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action).","kind":"connects","source":""}
+{"file":"README.md","text":"| What any run needs, the commands, the whole report, and the times and the machines | [`docs/first-run.md`](docs/first-run.md) |","kind":"row","source":"docs/first-run.md"}
+{"file":"README.md","text":"| How to write `rollproof.yaml` for a service of your own | [`docs/configuration.md`](docs/configuration.md) |","kind":"row","source":"docs/configuration.md"}
+{"file":"README.md","text":"| Why the tool exists, the prior art and the check of the name | [`docs/background.md`](docs/background.md) |","kind":"row","source":"docs/background.md"}
+{"file":"README.md","text":"Where the README and a page differ, the page wins; where a page and the design differ, the design wins.","kind":"authority","source":"the spec, section 7"}
+{"file":"README.md","text":"More: [`docs/testing.md`](docs/testing.md), [`docs/background.md`](docs/background.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose); [design, section 13](docs/specs/2026-11-13-rollproof-design.md#13-layout-incubation-and-graduation); [design, section 12](docs/specs/2026-11-13-rollproof-design.md#12-how-the-project-tests-itself).","kind":"connects","source":""}
+{"file":"docs/specs/2026-11-13-rollproof-design.md","text":"**The README at the first release, a ruling for the release design.** \"Use it in CI\" then leads with the action, once a dated run of the action from another repository, at the release's pin and with no `image` input, gives `pass`.","kind":"amends","source":"the spec, section 11"}
+{"file":"docs/specs/2026-11-13-rollproof-design.md","text":"`docs/specs/2026-12-03-readme-landing-page-design.md`, section 11, lists what else changes then.","kind":"amends","source":"the spec, section 11"}

@@ -1,8 +1,8 @@
 # rollproof: design
 
 Date: 2026-11-13. Revised on 2026-11-16. Amended and revised on 2026-11-17. Amended on
-2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27, 2026-12-01 and
-2026-12-03.
+2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-25, 2026-11-26, 2026-11-27, 2026-12-01,
+2026-12-03 and 2026-12-04.
 
 Status: the design below was agreed section by section in conversation on 2026-11-13. Three
 reviews followed. The first two:
@@ -3769,6 +3769,11 @@ that was made for the series. The build order of section 13 says which step prov
       private repository gets a statement that does not cover the runner that the
       repository gives, and the rate on a 2-CPU runner is known from the second experiment
       alone.
+    - **The README at the first release, a ruling for the release design.** "Use it in CI"
+      then leads with the action, once a dated run of the action from another repository, at
+      the release's pin and with no `image` input, gives `pass`.
+      `docs/specs/2026-12-03-readme-landing-page-design.md`, section 11, lists what else
+      changes then.
 
 ## 15. Not in the first release
 

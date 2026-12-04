@@ -48,8 +48,9 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   the > of a quotation is blank.
 - Produces: `sentences(block: Block): string[]`
   A sentence ends at ., ? or ! when white space and then a capital, a
-  backtick, a quote, a bracket or a digit follows. A heading, a row or a
-  code block gives one string.
+  backtick, a quote, a bracket, a digit or an asterisk follows. The
+  marker of an item ends none. A heading, a row or a code block gives one
+  string.
 - Produces: `plain(text: string): string`
   The text with white space made uniform, without the marker that begins
   an item or a line of a quotation, and with each bar of a row made a
@@ -61,13 +62,15 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
 - Produces: `cover(units: Unit[], base: string): Checked`
   The check cover. A finding is the first place where the units, joined in
   order, differ from the README at BASE. It counts units.
-- Produces: `placed(units: Unit[], read: Read): Checked`
+- Produces: `placed(units: Unit[], read: Read, only?: string): Checked`
   The check placed. A finding is a unit whose words are not under the
   heading that its row names, in the README or on its page, or are in that
-  file twice. It counts the units looked for.
+  file twice. It counts the units looked for. With only, it looks at that
+  file's side of each row alone.
 - Produces: `fresh(units: Unit[], news: NewSentence[], read: Read): Checked`
   The check fresh. A finding is a sentence or a code block of the README
-  or of a new page that neither file of the map holds. It counts them.
+  or of a new page that no row of either file of the map places in that
+  file. It counts them.
 - Produces: `pages(units: Unit[], news: NewSentence[], base: Read, read: Read): Checked`
   The check pages. A finding is a difference between a page and its text
   at BASE that neither file of the map holds. It counts the sentences that
@@ -156,13 +159,14 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
     the same, and as `moves`.
   - `moves`: `page` holds X once, in a block whose `heading` is the row's.
   - `there`: `page` holds `quote` under `heading`.
-  - `short`: `README.md` holds `short` once, under `in`, and the full unit is placed as `full`
-    says.
+  - `short`: `README.md` holds `short` once, under `in`, and the full unit is placed as `full` says.
+    A `short` that is one fenced block and nothing else is code, and is compared by its lines.
   - `retired`: a non-empty `instead` is in the `plain` text of `README.md`, of `PAGES`, of the
     tool's design, of the workflow or of `hack/actioncheck/main.go`. Other retired units are not
     counted.
-  - When `changed` is `["citation"]`, `text`, with each link as its text and each parenthesis
-    that holds "design" removed with the space before it, equals `now` by `plain`.
+  - When `changed` is `["citation"]`, one of two holds, by `plain`, with each link read as its text:
+    `text` equals `now` (the citation is kept, in the page's form), or `text` with each parenthesis
+    that holds "design" removed, and the space before it, equals `now` (the citation is removed).
 
 - [ ] **Step 9: Test `fresh`.** `read` holds `README.md` as `"# R\n\nIt ran. It is new.\n"` and
   `""` for the new pages; unit 1 is `"It ran."`, `stays`; news `README.md`, `"It is new."`. That
@@ -170,9 +174,13 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
   `README.md:3`.
 
 - [ ] **Step 10: Write `fresh`,** with its interface comment from the Interfaces block. It reads
-  `README.md`, `docs/first-run.md`, `docs/configuration.md` and `docs/background.md`. Each
-  sentence of a block that is no heading is, by `plain` text, the `text`, `now` or `short` of a
-  unit, or the `text` of a `NewSentence` of that file. Code is compared as in `placed`.
+  `README.md`, `docs/first-run.md`, `docs/configuration.md` and `docs/background.md`. Each sentence
+  of a block that is no heading is, by `plain` text, the words that a unit has in that file, or the
+  `text` of a `NewSentence` of that file. A unit's words in `README.md` are X when its outcome is
+  `stays` or `copied`, and its `short` when it is `short`. On a new page they are X when the page is
+  its `page` and its outcome is `moves` or `copied`, or `short` with full `moves`. X is `now`, or
+  else `text`. Code is compared as in `placed`. A `short` that is one fenced block and nothing else
+  is code; any other `short` is words.
 
 - [ ] **Step 11: Test `pages`.** `base` holds `docs/testing.md` as
   `"# T\n\n## 2. S\n\nOld one. Kept.\n"`, and `read` as
@@ -188,16 +196,18 @@ check has a test `<check> empty` (no rows, no files, every text `""`; counted 0)
 - [ ] **Step 12: Write `pages`,** with its interface comment from the Interfaces block. Its pages:
   `docs/how-it-works.md`, `docs/github-actions.md`, `docs/registries.md`, `docs/testing.md`, the
   tool's design. Compare the `plain` sentences of blocks that are no heading, at `base` and at
-  `read`. One added is X of a unit of that page whose outcome is `moves`, `copied`, or `short`
-  with full `moves`, or a `NewSentence` of that file. One removed is the `replaces` of a
-  `NewSentence` of that file. A page with no difference prints `Skipped: <page> has no difference`.
+  `read`. A code block is compared by its lines, byte for byte, as in `placed`. One added is X of a
+  unit of that page whose outcome is `moves`, `copied`, or `short` with full `moves`, or a
+  `NewSentence` of that file. One removed is the `replaces` of a `NewSentence` of that file. A page
+  with no difference prints `Skipped: <page> has no difference`.
 
 - [ ] **Step 13: Name the checks in `check.ts`.** The map is `PLAN/move-map.jsonl` and
   `PLAN/new-sentences.jsonl`; `cover` gets `atBase("README.md")`, `pages` gets `atBase`. Given a
   path, `placed`, `fresh` and `pages` get the units placed in that file and its news, `fresh`
   and `pages` a `Read` that gives `""` for other paths, and `check.ts` prints
-  `Skipped: every file but <path>`. `bun test PLAN/checks` passes; `check.ts map` ends
-  `Result: NOT VERIFIED`, as the map is not made yet.
+  `Skipped: every file but <path>`. `placed` also gets the path, and looks at that file's side of
+  each row alone. `bun test PLAN/checks` passes; `check.ts map` ends `Result: NOT VERIFIED`, as
+  the map is not made yet.
 
 - [ ] **Step 14: Commit.** `go tool floor fix`, then `go tool floor check`, which ends
   `Result: PASS`.
@@ -300,10 +310,10 @@ commit is made.
   | `sections new` | cites `docs/n.md`, held by `read` alone as `"# N\n\n## 5. S\n"` | no finding |
 
 - [ ] **Step 8: Write `sections`,** with its interface comment from the Interfaces block. A
-  citation is a path from the root in code font, a comma, and "section" or "sections" with
-  numbers joined by commas and "and"; each page and number is one. Its heading is the page's
-  heading whose words begin `<number>. `. If `base` has it, `read` has the same words; if not,
-  or the page was not there, `read` has one.
+  citation is a path from the root in code font, which may be the text of a link, a comma, and
+  "section" or "sections" with numbers joined by commas and "and"; each page and number is one.
+  Its heading is the page's heading whose words begin `<number>. `. If `base` has it, `read` has
+  the same words; if not, or the page was not there, `read` has one.
 
 - [ ] **Step 9: Test `style`.** `read` holds `docs/first-run.md` as `"# F\n"` and `README.md` as
   `"# R\n\nIt ran.\n\n## A\n\nIt ran.\n\nMore: [x](x.md)\n\n## Documentation\n\nx\n"`. W(k) is
@@ -318,15 +328,16 @@ commit is made.
   | `style listed` | it made `"Not in the first release."` | no finding; prints `Listed: README.md:7: Not in the first release.` |
 
 - [ ] **Step 10: Write `style`,** with its interface comment from the Interfaces block. Sentences
-  come from paragraphs and items. In `README.md` one has 25 `words` at most; one whose `plain`
-  text is the `now`, `short` or `text` of a unit of the section "First run" has 20, there and in
-  `docs/first-run.md`. A paragraph or an item of `README.md` has three sentences at most. Each
-  `## ` section of `README.md` but "Documentation" has as its last line that is not blank one that
-  begins `More:` or `Sources:`. Each sentence there with "first release", in any case, prints
-  `Listed: README.md:<line>: <sentence>`.
+  come from paragraphs and items. In `README.md` and in `docs/first-run.md` one has 25 `words` at
+  most; one whose `plain` text is the `now`, `short` or `text` of a unit of the section
+  "First run" has 20, in both. A paragraph or an item of `README.md` has three sentences at most.
+  Each `## ` section of `README.md` but "Documentation" has as its last line that is not blank
+  one that begins `More:` or `Sources:`. Each sentence there with "first release", in any case,
+  prints `Listed: README.md:<line>: <sentence>`.
 
 - [ ] **Step 11: Name the checks in `check.ts`.** `top` gets `README.md`'s text; `links` gets
-  `README.md` and `PAGES`; `sections` too, with `atBase`; `style` the units.
+  `README.md` and `PAGES`; `sections` too, with `atBase`. It reads `README.md` with `atBase`
+  first, so that a base that cannot be read stops the check. `style` gets the units.
 
 - [ ] **Step 12: Record each check on today's files.** For each of `map`, `cover`, `placed`,
   `fresh`, `pages`, `top`, `links`, `sections` and `style`, in that order:

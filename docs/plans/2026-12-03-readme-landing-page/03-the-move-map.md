@@ -17,7 +17,7 @@ on Task 5. Task 8 rests on Task 7 and stops once for the maintainer.
 - Produces: `module docs/plans/2026-12-03-readme-landing-page/checks/split.ts`
   The command bun PLAN/checks/split.ts. It reads README.md at BASE with
   git show and prints its units in order, one Unit a line as JSON: n,
-  section, kind, text, and lead for an item that is no sentence by itself.
+  section, kind, text, and lead for an item that a unit above leads into.
   It gives no outcome. When git fails, it prints nothing and exits 2.
 - Produces: `split(readme: string): Unit[]`
   The units of one README, in order, with n from 1. Every line that is
@@ -51,7 +51,7 @@ on Task 5. Task 8 rests on Task 7 and stops once for the maintainer.
   {"n":3,"section":"Status","kind":"sentence","text":"The design is the source."}
   {"n":4,"section":"Status","kind":"sentence","text":"What works now:"}
   {"n":5,"section":"Status","kind":"item","text":"- creates its own kind cluster","lead":4}
-  {"n":6,"section":"Status","kind":"item","text":"- **Pass.** All four hold."}
+  {"n":6,"section":"Status","kind":"item","text":"- **Pass.** All four hold.","lead":4}
   {"n":7,"section":"Status","kind":"item","text":"The list is below."}
   {"n":8,"section":"Status","kind":"code","text":"```sh\ngo build ./...\n```"}
   {"n":9,"section":"Status","kind":"row","text":"| Window | Result |\n| --- | --- |"}
@@ -85,6 +85,8 @@ on Task 5. Task 8 rests on Task 7 and stops once for the maintainer.
     itself. Above the first `##`, `# rollproof` included, it is `""`.
   - The first unit of an item gets `lead` when its first letter after the marker is small, or it
     does not end in `.`, `?`, `!` or `:`. `lead` is the `n` of the nearest unit above with none.
+    It also gets `lead` when the unit just above its list ends in `:`; `lead` is then that unit,
+    and a nested list does not pass it to the next item one level up.
   - The command reads `git show cfd7e76:README.md` with `Bun.spawnSync`, only when
     `import.meta.main` is true.
 
