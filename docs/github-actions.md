@@ -91,6 +91,8 @@ The configuration's commands and the chart run with the job's power, its secrets
 
   It can then run the tool with a step whose script is `exec rollproof run`. For that name to resolve, Go's bin folder has to be on the runner's `PATH`. `go install` does not add it.
 
+The README shows a job of this kind in full, under [Use it in CI](../README.md#use-it-in-ci).
+
 Run 47175441629 of the workflow "rollproof go install" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03. It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1. Its conclusion was `success`.
 
 The workflow installs the tool with `go install` at the commit of its own run, with `GOBIN`. Its run step starts the tool with `exec` on the first run's file. A check step then runs `hack/actioncheck` on that step's outputs, its results folder and its job summary.

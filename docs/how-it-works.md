@@ -32,19 +32,11 @@ Testing several versions is your job matrix (design, section 4).
 1. **Set up.** rollproof creates a kind cluster and waits until every node is ready. It creates
    the probe's namespace and the workload's. It puts the images of the configuration into a
    registry container and into the nodes. It fetches the charts and runs the `setup` commands.
-
-   1. **Set up.** The tool creates a kind cluster with several nodes and waits until every node is
-      ready. It starts a registry container, puts your images into it and pulls them into the nodes.
-      It fetches the charts that the configuration names and runs your `setup` commands.
 2. **Install.** rollproof installs the previous release and waits until it is ready.
 3. **Probe.** rollproof starts the probe. The install settles under the probe, and then the steady
    window runs before anything changes.
-
-   3. **Start the probe.** The tool starts the probe and lets the install settle under it.
 4. **Deploy.** rollproof deploys the candidate. It waits for the transition to finish, under
    `limits.timeout`. It keeps the probe running for `limits.settle` after the transition.
-
-   4. **Deploy the candidate.** The tool waits for the transition to finish, under a timeout.
 5. **Roll back.** rollproof rolls back to the previous release, with the same wait and the same
    settle time. This runs only when the deploy passes.
 6. **Verdict.** rollproof stops the probe, decides the verdict and writes the report.

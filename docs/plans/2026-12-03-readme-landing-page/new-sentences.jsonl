@@ -37,6 +37,7 @@
 {"file":"docs/how-it-works.md","text":"`docs/first-run.md` describes the first run in full, and what any run needs.","kind":"row","source":"spec, 6"}
 {"file":"docs/how-it-works.md","text":"`docs/configuration.md` describes how to write `rollproof.yaml` for a service of your own.","kind":"row","source":"spec, 6"}
 {"file":"docs/github-actions.md","text":"The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/github-actions.md","text":"The README shows a job of this kind in full, under [Use it in CI](../README.md#use-it-in-ci).","kind":"connects","source":""}
 {"file":"docs/github-actions.md","text":"Run 47175441629 of the workflow \"rollproof go install\" (`.github/workflows/rollproof-go-install.yml`) ran on the default branch on 2026-12-03.","kind":"job","source":"run 47175441629, 2026-12-03"}
 {"file":"docs/github-actions.md","text":"It installed rollproof at commit `2bfde6f02f7876939d5097d538e06be230e38603`, on the runner image `ubuntu-24.04`, version 20261129.29.1.","kind":"job","source":"run 47175441629, 2026-12-03"}
 {"file":"docs/github-actions.md","text":"Its conclusion was `success`.","kind":"job","source":"run 47175441629, 2026-12-03"}
@@ -108,6 +109,7 @@
 {"file":"README.md","text":"From the first release, a caller's job reads like this, and each `COMMIT` stays a placeholder.","kind":"job","source":"docs/github-actions.md, section 3"}
 {"file":"README.md","text":"```yaml\n- run: docker build -t orders:candidate .\n- id: rollproof\n  uses: nzneit/rollproof@COMMIT\n  env:\n    PREVIOUS_VERSION: 1.4.2\n- if: always() && steps.rollproof.outputs.out != ''\n  uses: actions/upload-artifact@COMMIT\n  with:\n    name: rollproof-results\n    path: ${{ steps.rollproof.outputs.out }}\n```","kind":"job","source":"docs/github-actions.md, section 3"}
 {"file":"README.md","text":"More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).","kind":"connects","source":""}
+{"file":"README.md","text":"Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md).","kind":"connects","source":""}
 {"file":"README.md","text":"Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action).","kind":"connects","source":""}
 {"file":"README.md","text":"More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md).","kind":"connects","source":""}

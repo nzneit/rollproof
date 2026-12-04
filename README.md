@@ -144,7 +144,7 @@ The job below cannot be used yet. From the first release, a caller's job reads l
     path: ${{ steps.rollproof.outputs.out }}
 ```
 
-More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md).
+More: [`docs/first-run.md`](docs/first-run.md), [`docs/github-actions.md`](docs/github-actions.md). Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
 
 ## Configure it for your service
 
@@ -266,6 +266,8 @@ The tool cannot be used, in its first release:
 - from a job that itself runs inside a container;
 - for pods that no Deployment, StatefulSet or DaemonSet manages;
 - with a change that begins later than the settle time after the transition looked finished. A controller that polls a Git repository can make such a change.
+
+[Section 15 of the design](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release) lists the rest of what is not in the first release of the tool.
 
 More: [`docs/first-run.md`](docs/first-run.md). Sources: [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
 
