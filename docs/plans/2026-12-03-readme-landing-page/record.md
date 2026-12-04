@@ -203,12 +203,16 @@ second line of row 36, whose short form is changed.
 
 ## The checks
 
-The script checks, the search and the floor ran on 2026-12-04 on the branch `readme-landing-page-2`
-at `fc1ce5d` first, and each ended `Result: PASS`. The cold reader then failed on one task, and
-commit `d2ae367` made the one correction ("The answers can be found" says what and why). The
-checks ran again on `d2ae367`, and this record holds that second run. The second reader, the
-reviewer and the first three cold readers of the new README read the tree at `fc1ce5d`. Each
-section says what the correction changes for them.
+The script checks and the floor ran on 2026-12-04 on the branch `readme-landing-page-2` at
+`fc1ce5d` first, and each ended `Result: PASS`. The search printed 24 lines; it prints no
+`Result:` line. The cold reader then failed on one task, and commit `d2ae367` made the one
+correction ("The answers can be found" says what and why). The checks ran again on `d2ae367`.
+
+A review of the whole branch followed. Commits `c41ec4b` and `c56954e` corrected what it found
+("The review of the whole branch", below, says what and why). The checks then ran a third time,
+on `c56954e`, and this record holds that third run. The second reader, the reviewer and the first
+three cold readers of the new README read the tree at `fc1ce5d`. The third reader read the tree at
+`c41ec4b`. Each section says what the corrections change for them.
 
 Each command ran from the repository's root, and `git status --porcelain` printed nothing before
 the first of each run. Each command ran alone. `WORK` is a folder that git ignores, and each check
@@ -256,21 +260,24 @@ bun docs/plans/2026-12-03-readme-landing-page/checks/check.ts placed > WORK/chec
 **The results,** as printed, `map` first. Neither printed a `Skipped:` line.
 
 ```
-Counted: 575
+Counted: 577
 Result: PASS (map)
 ```
 
 ```
-Counted: 415
+Counted: 416
 Result: PASS (placed)
 ```
 
-The date: 2026-12-04.
+On `d2ae367`, `map` counted 575: 435 rows of the map and 140 of `new-sentences.jsonl`. The two
+more are the two rows that `c41ec4b` added to `new-sentences.jsonl`. The date: 2026-12-04.
 
 ### A short form says the same
 
 The first reading, on the move map, stands above, under "The first reading". The second reading,
-on the finished pages, follows.
+on the finished pages, follows. The third reading, of the rows that changed after the second,
+comes after it. No reading reads a row whose outcome is `retired`, or a new sentence of a kind
+other than `restates`: "Where the readings stop (I3)", below, says who read them.
 
 **What was read.** The rows of `move-map.jsonl` whose outcome is `short` or `there`, or whose
 `changed` holds `pointer`, `reference` or `form`, and the sentences of `new-sentences.jsonl` of the
@@ -309,7 +316,9 @@ of the map changed after the first reading, and row 146 is read for the first ti
 and 255 are `same`. Rows 36 and 250 each have one `added (the old README says it)` line, which
 repeats a line of the first reading on the same row. The first reading's `unsure` line on row 36
 and its `lost` line on row 250 do not recur. Row 121 was `there` at `fc1ce5d` and is `short` at
-`d2ae367`; its `short`, its `quote` and its `text` are the same words, so its `same` holds for both.
+`d2ae367`. No reader in the second reading read it as a short form: the reader's `same` was given
+for it as `there`. Its `short` is its `text` word for word. The third reading, below, read it as
+it stands, as a short form: `same`.
 
 **The lines that are not `same`,** 28, as the reader wrote them:
 
@@ -362,6 +371,44 @@ below).
   points, keeps the full list under "The tool cannot be used, in its first release:". Accepted by
   the maintainer on 2026-12-04.
 
+**The third reading.** Seven rows changed after the second reading: row 121 at `d2ae367`, and rows
+71, 73, 74, 76, 78 and 181 at `c41ec4b` ("The review of the whole branch", below). One new agent
+read those seven rows on the tree at `c41ec4b`, on an Opus model at high
+effort; the controller read the model and the effort from the run's record. It wrote none of the
+pages or the map. Its brief was the second reading's, word for word, but for its title and the
+name of the file that it writes (`WORK/third-reading-brief.md`). The date: 2026-12-04.
+
+**Its nine lines,** as the reader wrote them:
+
+```
+71: lost: the quote drops "with several nodes", but the same page says it under "3. What each part takes care of" / "kind and the container engine" ("one control-plane node and `cluster.workers` worker nodes, three by default").
+73: lost: the quote drops that the tool "starts a registry container", and no other sentence of docs/how-it-works.md says who starts it (the diagram under "2. One run, step by step" names only "registry" as part of set up).
+73: lost: the quote drops that the nodes "pull" the images from the registry ("pulls them into the nodes" became "into the nodes"), and no other sentence of the page says how the images reach the nodes.
+74: lost: the quote drops "that the configuration names" for the charts, and no other sentence of the page says that the charts fetched are the ones the configuration names.
+74: lost: the quote drops "your" for the `setup` commands, but the same page says it two paragraphs on, under "2. One run, step by step" ("The `setup` commands are your own.").
+76: lost: the quote drops "lets the install settle under it", but the next sentence of the same item, under "2. One run, step by step", says it ("The install settles under the probe").
+78: lost: the quote drops the step's name "Deploy the candidate" and leans on "It", but the sentence before it in the same item, under "2. One run, step by step", says it ("**Deploy.** rollproof deploys the candidate.").
+121: same
+181: same
+```
+
+**What followed.**
+
+- Rows 121 and 181: `same`. So a reader has now read row 121 as it stands, as a short form.
+- Rows 73 and 74 named three things that would have stood on no page: that the tool starts a
+  registry container, that the nodes pull the images from it, and that the charts are those that
+  the configuration names. So `c56954e` moved both rows to `docs/how-it-works.md`, as one
+  paragraph after the six steps of section 2. The same reader then read the two rows again as
+  they stand at `c56954e`, and wrote:
+
+  ```
+  73: same
+  74: same
+  ```
+
+- Rows 71, 76 and 78: each quote lacks words that a neighbouring sentence of the page says. They
+  went to the maintainer ("The maintainer's third ruling", below).
+
 ### Nothing new is claimed
 
 **What was checked.** That each sentence and each code block of the README and of the three new
@@ -377,12 +424,14 @@ bun docs/plans/2026-12-03-readme-landing-page/checks/check.ts fresh > WORK/check
 **The result,** as printed. It printed no `Skipped:` line.
 
 ```
-Counted: 440
+Counted: 442
 Result: PASS (fresh)
 ```
 
-On `fc1ce5d` it counted 439. The one more is the sentence that `d2ae367` added, which row 121 now
-places in the README. The date: 2026-12-04.
+On `fc1ce5d` it counted 439, and on `d2ae367` 440: the one more is the sentence that `d2ae367`
+added, which row 121 places in the README. The two more since are the two sentences that `c41ec4b`
+added to the README: row 181's sentence, and the "Sources:" of the closing line of "Use it in
+CI". The date: 2026-12-04.
 
 ### A page changes only as the map says
 
@@ -400,9 +449,13 @@ bun docs/plans/2026-12-03-readme-landing-page/checks/check.ts pages > WORK/check
 
 ```
 Skipped: docs/registries.md has no difference
-Counted: 77
+Counted: 75
 Result: PASS (pages)
 ```
+
+On `d2ae367` it counted 77. `c41ec4b` took five sentences from `docs/how-it-works.md` and added one
+to `docs/github-actions.md`, and `pages` counted 73 on it. `c56954e` added two sentences to
+`docs/how-it-works.md`.
 
 **The `Skipped:` line.** `docs/registries.md` did not change in this work, so it has no sentence
 to compare. This command, run alone, exited 0, which says that the page is the same at `cfd7e76`
@@ -450,9 +503,13 @@ bun docs/plans/2026-12-03-readme-landing-page/checks/check.ts links > WORK/check
 **The result,** as printed. It printed no `Skipped:` line.
 
 ```
-Counted: 75
+Counted: 78
 Result: PASS (links)
 ```
+
+On `d2ae367` it counted 75. The three more are the links that `c41ec4b` added: row 181's link to
+section 15 of the design, the "Sources:" link of "Use it in CI", and the link from
+`docs/github-actions.md`, section 9, to "Use it in CI".
 
 **The sample of the citations that moved,** for the reviewer. These commands give the rows whose
 outcome is `moves` and whose words cite the design, and then every fifth of them:
@@ -467,10 +524,14 @@ No `k` gives 20, so the sample is every row, and no `k` applies. Its 29 `n`: 46,
 85, 90, 92, 122, 133, 145, 148, 162, 172, 231, 240, 251, 256, 258, 259, 262, 268, 277, 279, 312,
 320, 322, 334 and 335.
 
+On `c56954e` the two commands ran again, and gave the same 29 rows and the same counts for each
+`k`. Rows 71, 76 and 78 went from `moves` to `there` at `c41ec4b`, and rows 73 and 74 went to
+`there` and back to `moves`. None of the five cites the design, so the selection did not change.
+
 **The reviewer.** One new agent that wrote none of the README, the pages or the map, on an Opus
 model at high effort. The run's record gives the model `opus` and the effort `high`, and each of
-its turns names the model `claude-opus-5-5`. It read the tree at `fc1ce5d`; the correction of
-`d2ae367` touches none of the 29 rows. Its instruction, in the plan's words:
+its turns names the model `claude-opus-5-5`. It read the tree at `fc1ce5d`; the corrections of
+`d2ae367`, `c41ec4b` and `c56954e` touch none of the 29 rows. Its instruction, in the plan's words:
 
 > Change no file. Read README.md and the pages under docs/ that changed since cfd7e76. One line
 > for each finding. (1) For each n, open the section of docs/specs/2026-11-13-rollproof-design.md
@@ -546,13 +607,13 @@ README elsewhere", read beside the new `README.md`.
 git grep -n README -- . ':(exclude)docs/plans' ':(exclude)docs/proofs' ':(exclude)docs/specs'
 ```
 
-**What it printed** on `d2ae367`, 24 lines, the same as on `fc1ce5d`:
+**What it printed** on `c56954e`, 25 lines (`WORK/readme-mentions-3`):
 
 ```
 .github/workflows/rollproof-proofs.yml:670:  #   - the engine's save format (docs/proofs/README.md, "Still unproved"): the images tests store
 README.md:69:<!-- At the first release, this job and the job under "From the first release" change places. See the tool's design, section 14, point 34, and docs/plans/2026-12-03-readme-landing-page/README.md, "What this plan does, and what it leaves". -->
 README.md:103:- **The pins are dated.** Dependabot changes the workflows' pins each week, and the README's pins do not follow.
-README.md:325:Where the README and a page differ, the page wins; where a page and the design differ, the design wins.
+README.md:327:Where the README and a page differ, the page wins; where a page and the design differ, the design wins.
 cmd/rollproof/main_test.go:696:// exists (README "Interfaces between tasks").
 docs/background.md:9:It is also written from the README at commit `cfd7e76`. Where the page and the design differ, the design wins. "Run" marks a statement that was executed, "read" one taken from a source and not executed, and a date is the day of either.
 docs/background.md:37:Its README describes one Go binary that waits for a Deployment's new revision while an HTTP probe checks the Service. The repository was created on 2026-08-18 and has no release.
@@ -565,7 +626,8 @@ docs/first-run.md:28:  The status in the README says where each has run, and tha
 docs/first-run.md:39:  The default node image gives Kubernetes v1.37.0. The suite also ran its first fixture on v1.34.11. The versions v1.36.4 and v1.35.8 are expected to work and not promised (`docs/proofs/README.md`, the row for point 9).
 docs/github-actions.md:3:This page is for a reader who will call the action, or the tool, from a GitHub Actions workflow. The README states the rules a caller must know before the first run; this page holds the rest.
 docs/github-actions.md:7:This page is written from section 8 ("The action"), section 10 ("What a run writes") and section 11 ("Security") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`. Where the page and the design differ, the design wins.
-docs/how-it-works.md:309:- `README.md` says what works today, and shows a first run and a job for CI.
+docs/github-actions.md:94:The README shows a job of this kind in full, under [Use it in CI](../README.md#use-it-in-ci).
+docs/how-it-works.md:304:- `README.md` says what works today, and shows a first run and a job for CI.
 docs/registries.md:3:This page is for a reader whose cluster pulls from a private registry, through a mirror, or with a certificate authority of its own. The README states the two rules a caller must know before the first run; this page holds the rest.
 docs/registries.md:7:This page is written from section 8 ("Secrets") and section 9 ("The run's registry", "Registries: credentials, mirrors and certificate authorities") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. Where the page and the design differ, the design wins.
 docs/testing.md:3:This page is for a reader who will change the tool and run its tests. The README's first run needs none of it.
@@ -586,7 +648,7 @@ internal/watch/restart.go:27:// README decision 3 says: one at a time, stopping 
 3. `README.md`, line 103: Dependabot changes the workflows' pins each week, and the README's pins
    do not follow. `.github/dependabot.yml` sets `github-actions` to `weekly`, and nothing changes
    the README's pins. `true`.
-4. `README.md`, line 325: where the README and a page differ, the page wins. It is the rule of the
+4. `README.md`, line 327: where the README and a page differ, the page wins. It is the rule of the
    spec's section 7, not a claim of fact. `true`.
 5. `cmd/rollproof/main_test.go`, line 696: cites the section "Interfaces between tasks" of a
    README, the README of a plan, not this README. `true`.
@@ -614,35 +676,42 @@ internal/watch/restart.go:27:// README decision 3 says: one at a time, stopping 
 16. `docs/github-actions.md`, line 7: the page is written from the README as it stood on
     2026-11-27, and its sentences of 2026-12-04 from the README at `cfd7e76`. Both are dated.
     `true`.
-17. `docs/how-it-works.md`, line 309: `README.md` says what works today, and shows a first run and
+17. `docs/github-actions.md`, line 94: the README shows a job of this kind in full, under "Use it
+    in CI". The kind is section 9's: a job without the action, after the image build, that installs
+    the tool with `go install` and runs it with `exec`. The README's job builds the image, sets up
+    Go 1.27, installs the tool with `go install` at a commit, starts it with `exec` and uploads the
+    folder: a whole `jobs:` block. It starts the binary by its path under `GOBIN`, where the page's
+    step names `rollproof` on the `PATH`; the line says "of this kind", and the page's own run
+    paragraph names `GOBIN`. The anchor resolves (`links`). `true`.
+18. `docs/how-it-works.md`, line 304: `README.md` says what works today, and shows a first run and
     a job for CI. "Status" says what works now, "Try it on your machine" shows the first run, and
     "Use it in CI" shows the job. `true`.
-18. `docs/registries.md`, line 3: the README states "the two rules" that a caller must know. They
+19. `docs/registries.md`, line 3: the README states "the two rules" that a caller must know. They
     are the units of `WORK/two-rules`: 218, "Give credentials that can only read and expire
     soon.", and 221, "A registry password is masked as `***` in the console, in `result.json` and
     in the evidence folder." Both stand whole in "Security", in its item "The one secret". `true`.
-19. `docs/registries.md`, line 7: the page is written from the README as it stood on 2026-11-27.
+20. `docs/registries.md`, line 7: the page is written from the README as it stood on 2026-11-27.
     It is dated. `true`.
-20. `docs/testing.md`, line 3: the README's first run needs none of the page. The first run needs
+21. `docs/testing.md`, line 3: the README's first run needs none of the page. The first run needs
     Go, a container engine and Helm, and none of the suite, the workflows or the proofs. `true`.
-21. `docs/testing.md`, line 7: the page is written from the README as it stood on 2026-11-27, and
+22. `docs/testing.md`, line 7: the page is written from the README as it stood on 2026-11-27, and
     its sentences of 2026-12-04 from the README at `cfd7e76`. Both are dated. `true`.
-22. `docs/testing.md`, line 9: "The README says what has run, and on which engines." "Status" says
+23. `docs/testing.md`, line 9: "The README says what has run, and on which engines." "Status" says
     that the whole suite has run on Docker, on GitHub's hosted runners, and on rootless nerdctl,
     on one workstation, and that one test has run through Podman. `true`.
-23. `docs/testing.md`, line 51: names `docs/proofs/README.md`. `true`.
-24. `internal/watch/restart.go`, line 27: cites "README decision 3", the README of a plan, not this
+24. `docs/testing.md`, line 51: names `docs/proofs/README.md`. `true`.
+25. `internal/watch/restart.go`, line 27: cites "README decision 3", the README of a plan, not this
     README. `true`.
 
 **The nine items of the spec's section 6,** each read beside the new `README.md`:
 
 1. `docs/testing.md`, lines 3 and 9: the README's first run needs none of the page, and the README
-   says what has run. Verdicts 20 and 22 above; "Status" keeps that sentence. `true`.
+   says what has run. Verdicts 21 and 23 above; "Status" keeps that sentence. `true`.
 2. `docs/how-it-works.md`, lines 3 to 5: its section 8 says where to read about installation and
    configuration. Section 8 now names `docs/first-run.md` and `docs/configuration.md`, and its
-   item on `README.md` is the corrected one of verdict 17. `true`.
+   item on `README.md` is the corrected one of verdict 18. `true`.
 3. `docs/github-actions.md` and `docs/registries.md`, each on line 3: the README states the rules
-   that a caller must know before the first run. Verdicts 15 and 18 above: "the two rules" are
+   that a caller must know before the first run. Verdicts 15 and 19 above: "the two rules" are
    units 218 and 221, and "Security" keeps both. `true`.
 4. `docs/examples/first-run.yaml`, line 1: the file calls itself the first run of the README.
    Verdict 11 above. `true`.
@@ -652,7 +721,7 @@ internal/watch/restart.go:27:// README decision 3 says: one at a time, stopping 
 6. The tool's design, section 14, point 32: until the first release, the README says that the
    action cannot be used from outside. The status note at the top, and "From the first release"
    under "Use it in CI", say "The action cannot yet be used from another repository". `true`.
-7. The README's sentence on which pages name their sources (line 323) now names the three new
+7. The README's sentence on which pages name their sources (line 325) now names the three new
    pages too. Each of the seven pages that it names says at its start which sections of the design
    it is written from. `true`.
 8. Each page that says it is written "from the README as it stood on 2026-11-27" keeps that
@@ -666,9 +735,21 @@ internal/watch/restart.go:27:// README decision 3 says: one at a time, stopping 
    208), is `there` on that page as "(section 3)", which `sections` does not read; that section's
    heading is "What each part takes care of" at `cfd7e76` and now. `true`.
 
-**The result.** 33 lines: 33 `true`, none false. The verdicts were read beside the README at
-`fc1ce5d`. The correction of `d2ae367` adds one sentence to line 235, which none of them rests on.
-The date: 2026-12-04.
+**The output against the last one.** The earlier runs printed 24 lines, the same on `fc1ce5d`
+and on `d2ae367` (`WORK/readme-mentions` and `WORK/readme-mentions-2`). On `c56954e` it prints one
+line more, and two lines stand at new numbers:
+
+- `docs/github-actions.md`, line 94, is new: `c41ec4b` added it. Verdict 17 judges it.
+- `README.md`, line 325, is now line 327: `c41ec4b` added row 181's paragraph to "Requirements and
+  limits", above it. Its words are the same. Verdict 4.
+- `docs/how-it-works.md`, line 309, is now line 304: `c41ec4b` took eight lines out of section 2,
+  and `c56954e` put three in. Its words are the same. Verdict 18.
+
+**The result.** 34 lines: 34 `true`, none false. The verdicts but 17 were read beside the README
+at `fc1ce5d`. Verdict 17, the two lines whose numbers moved and the line number of item 7 were read
+beside the README at `c56954e`. The corrections of `d2ae367` and `c41ec4b` add three sentences to
+the README (lines 235 and 270, and the closing line of "Use it in CI"), and none of the other
+verdicts rests on them. The date: 2026-12-04.
 
 ### The style rules hold
 
@@ -691,14 +772,19 @@ Listed: README.md:69: <!-- At the first release, this job and the job under "Fro
 Listed: README.md:128: ### From the first release
 Listed: README.md:132: From the first release, a caller's job reads like this, and each `COMMIT` stays a placeholder.
 Listed: README.md:263: The tool cannot be used, in its first release:
-Listed: README.md:333: The first release, with its image and binaries, is to be made from this repository.
-Listed: README.md:351: `rollproof` is a working name until the first release.
-Counted: 341
+Listed: README.md:270: [Section 15 of the design](docs/specs/2026-11-13-rollproof-design.md#15-not-in-the-first-release) lists the rest of what is not in the first release of the tool.
+Listed: README.md:335: The first release, with its image and binaries, is to be made from this repository.
+Listed: README.md:353: `rollproof` is a working name until the first release.
+Counted: 343
 Result: PASS (style)
 ```
 
-On `fc1ce5d` it counted 340, with the same seven `Listed:` lines. The one more is the sentence that
-`d2ae367` added. The date: 2026-12-04.
+On `fc1ce5d` it counted 340 and on `d2ae367` 341, each time with seven `Listed:` lines. The one
+more on `d2ae367` is the sentence that `d2ae367` added. The two more since are in the README, the
+one file of the two that `style` reads that `c41ec4b` changed: row 181's sentence, and the
+"Sources:" of the closing line of "Use it in CI". Row 181's sentence is the eighth `Listed:` line,
+README.md:270. The two `Listed:` lines after it stand two lines lower: line 333 is now 335, and
+line 351 is now 353, with the same words. The date: 2026-12-04.
 
 **The rules and their checks,** as the spec's table gives them, with each result:
 
@@ -711,11 +797,13 @@ On `fc1ce5d` it counted 340, with the same seven `Listed:` lines. The one more i
 | What a code block may hold | A reviewer | Part (4): none |
 | The closing line of each section | A script | `style`: `Result: PASS (style)` |
 | The same in bash and in fish | A run under both, for each command that is not in today's README | Part (6): no such command, so no run; "The local commands are the README's" |
-| The two phrases on the first release | A script that lists each use, and a reviewer | `style` listed seven uses; part (5): each "right" |
+| The two phrases on the first release | A script that lists each use, and a reviewer | `style` listed eight uses; part (5): each of the seven that the reviewer was given "right"; the eighth (README.md:270) is under "Not verified" |
 
 The reviewer is the one of "Links and anchors resolve", and read the tree at `fc1ce5d`. It did not
 read the sentence that `d2ae367` added, "Not verified fails the job, as fail does." That sentence
-is a unit of the old README kept whole (row 121), and `style` read it on `d2ae367`.
+is a unit of the old README kept whole (row 121). Nor did it read the two sentences that `c41ec4b`
+added to the README: row 181's sentence, a unit of the old README kept whole, and the "Sources:"
+of "Use it in CI". `style` read all three on `c56954e`.
 
 **Part (2), lists of three or more items not set as a list,** as the reviewer wrote them. The
 line numbers are of `fc1ce5d`, and are the same at `d2ae367`.
@@ -795,7 +883,7 @@ copied:
 jq -c 'select(.kind == "code" and .outcome == "copied") | .n' docs/plans/2026-12-03-readme-landing-page/move-map.jsonl
 ```
 
-It printed:
+It printed, on `c56954e` as before:
 
 ```
 70
@@ -807,7 +895,8 @@ Row 252 is the block of six commands, copied under "Try it on your machine" in t
 of the kind `code` is in the README at `cfd7e76` byte for byte. `placed` compared the block of row
 252 with each block under its heading in the README and on its page, line for line, and ended
 `Result: PASS (placed)` ("Each unit is where the map says"). So the six commands are those of the
-README at `cfd7e76`. No command changed, so the block did not run again. The date: 2026-12-04.
+README at `cfd7e76`. No command changed, and `c41ec4b` and `c56954e` change no code block, so the
+block did not run again. The date: 2026-12-04.
 
 ### The CI job ran
 
@@ -841,7 +930,7 @@ Result: PASS (job)
 ```
 
 **The commit is on the default branch.** After `git fetch origin`, each of these ran alone, in each
-of the two runs:
+of the three runs:
 
 ```
 git merge-base --is-ancestor 2bfde6f02f7876939d5097d538e06be230e38603 origin/main
@@ -900,17 +989,20 @@ at most. Task <k>: <the task's words>
 **The runs.** Nine, each by a new agent that had seen nothing of this work, on a Sonnet model at
 medium effort. Each one's run record gives the model `sonnet` and the effort `medium`, and each of
 its turns names the model `claude-sonnet-5-5`. The controller started them. "new 1" to "new 3"
-read the README at `fc1ce5d`, "old 1" to "old 3" the README at `cfd7e76`, and "new 4" to "new 6"
-the README at `d2ae367`. This record leaves out each agent's identifier, as the plan's constraints
-require. The controller's notes outside the repository hold the identifiers.
+read the README at `fc1ce5d`, and "old 1" to "old 3" the README at `cfd7e76`. "new 4" to "new 6"
+made stage 1 and task 3 on the README at `d2ae367`. After `c41ec4b`, the same three agents were
+given tasks 1, 2 and 4, each with its section as it stands at `c41ec4b`. This record leaves out
+each agent's identifier, as the plan's constraints require. The identifiers are in the
+controller's notes, which git ignores, beside the work.
 
-**The prompts, checked.** Two scripts compared each prompt and each stage-2 message from the
-readers' transcripts with the brief, byte for byte, and listed each tool that a reader used. Each
-ran from the repository's root and exited 0:
+**The prompts, checked.** Two scripts compare each prompt and each stage-2 message from the
+readers' transcripts with the brief and with the README's text as it stands when the script runs,
+byte for byte, and list each tool that a reader used. For this record, each ran again on
+`c56954e`, from the repository's root, and exited 0:
 
 ```
-bun WORK/cold-verify.ts
-bun WORK/cold-stage2.ts
+bun WORK/cold-verify.ts > WORK/cold-verify-c56954e.out
+bun WORK/cold-stage2.ts > WORK/cold-stage2-c56954e.out
 ```
 
 They printed these lines. Each line is copied as printed, except that the agent's identifier after
@@ -924,10 +1016,34 @@ new 3: model sonnet, effort medium; prompt is the brief and the stage-1 text exa
 old 1: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 0
 old 2: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 1
 old 3: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 0
-new 4: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback; turns answered: 0
-new 5: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback; turns answered: 1
-new 6: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback; turns answered: 0
+new 4: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 0
+new 5: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 1
+new 6: model sonnet, effort medium; prompt is the brief and the stage-1 text exactly; tools: SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback, SubagentHandback; turns answered: 0
 ```
+
+```
+new 1: task 1 DIFFERS first difference at 4497 of 4580: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 2 DIFFERS first difference at 4491 of 4574: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 3 DIFFERS first difference at 590 of 1726: want " Not verified fails the job, as fail does.\n\nA run " got "\n\nA run passes only when all four conditions are t"; task 4 DIFFERS first difference at 1546 of 1839: want "[Section 15 of the design](docs/specs/2026-11-13-r" got "More: [`docs/first-run.md`](docs/first-run.md). So"; tools other than the hand-back: none
+new 2: task 1 DIFFERS first difference at 4497 of 4580: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 2 DIFFERS first difference at 4491 of 4574: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 3 DIFFERS first difference at 590 of 1726: want " Not verified fails the job, as fail does.\n\nA run " got "\n\nA run passes only when all four conditions are t"; task 4 DIFFERS first difference at 1546 of 1839: want "[Section 15 of the design](docs/specs/2026-11-13-r" got "More: [`docs/first-run.md`](docs/first-run.md). So"; tools other than the hand-back: none
+new 3: task 1 DIFFERS first difference at 4497 of 4580: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 2 DIFFERS first difference at 4491 of 4574: want " Sources: [design, section 1](docs/specs/2026-11-1" got "\n\nAddress this before completing your current task"; task 3 DIFFERS first difference at 590 of 1726: want " Not verified fails the job, as fail does.\n\nA run " got "\n\nA run passes only when all four conditions are t"; task 4 DIFFERS first difference at 1546 of 1839: want "[Section 15 of the design](docs/specs/2026-11-13-r" got "More: [`docs/first-run.md`](docs/first-run.md). So"; tools other than the hand-back: none
+old 1: task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 3 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+old 2: task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 3 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+old 3: task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 3 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+new 4: task 3 exact (the harness added after it: "Address this before completing your current task."); task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+new 5: task 3 exact (the harness added after it: "Address this before completing your current task."); task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+new 6: task 3 exact (the harness added after it: "Address this before completing your current task."); task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
+```
+
+`cold-verify.ts` compares each stage-1 prompt with lines 1 to 21 of the README as it stands, or
+lines 1 to 9 of the README at `cfd7e76`: each of the nine is exact. `cold-stage2.ts` compares each
+message with the section as it stands at `c56954e`. Runs new 4 to new 6 are exact for all four
+tasks, with the one closing line that the harness adds. Runs new 1 to new 3 differ for all four,
+as they were given the sections as at `fc1ce5d`: task 3 by the sentence that `d2ae367` added;
+tasks 1 and 2 by the "Sources:" that `c41ec4b` added to "Use it in CI"; task 4 by row 181's
+sentence, which `c41ec4b` added to "Requirements and limits".
+
+**The earlier runs of the scripts.** On `d2ae367`, when runs new 4 to new 6 had been given task 3
+alone, `cold-verify.ts` printed the same nine lines, but that runs new 4 to new 6 then listed two
+hand-backs each. `cold-stage2.ts` printed these lines (`WORK/cold-stage2.noid`):
 
 ```
 new 1: task 1 exact (the harness added after it: "Address this before completing your current task."); task 2 exact (the harness added after it: "Address this before completing your current task."); task 3 DIFFERS first difference at 590 of 1726: want " Not verified fails the job, as fail does.\n\nA run " got "\n\nA run passes only when all four conditions are t"; task 4 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
@@ -941,10 +1057,10 @@ new 5: task 3 exact (the harness added after it: "Address this before completing
 new 6: task 3 exact (the harness added after it: "Address this before completing your current task."); tools other than the hand-back: none
 ```
 
-`cold-stage2.ts` compares each message with the section as it stands at `d2ae367`. So for runs new
-1 to new 3, task 3 differs by the one sentence that `d2ae367` added, which those readers were not
-given. A comparison with the section at `fc1ce5d`, made the same way (a script in a scratch folder
-outside the repository), printed these lines, with the identifier left out in the same way:
+For runs new 1 to new 3, task 3 differed there by the one sentence that `d2ae367` added, which
+those readers were not given. A comparison with the section at `fc1ce5d`, made the same way,
+printed these lines, with the identifier left out in the same way. The script that made it was not
+kept; its output is `WORK/cold-stage2-fc1ce5d.noid`.
 
 ```
 new 1: task 3 against fc1ce5d exact (the harness added after it: "Address this before completing your current task.")
@@ -980,9 +1096,9 @@ was also read in the readers' transcripts for this record.
 | old 1 | right | not right | right | right |
 | old 2 | right | right | right | right |
 | old 3 | right | right | right | right |
-| new 4 | (not asked) | (not asked) | right | (not asked) |
-| new 5 | (not asked) | (not asked) | right | (not asked) |
-| new 6 | (not asked) | (not asked) | right | (not asked) |
+| new 4 | right | right | right | right |
+| new 5 | right | right | right | right |
+| new 6 | right | right | right | right |
 
 - **new 1 to new 3, task 3, at `fc1ce5d`: 0 of 3.** Each said that exit code 2 means "not verified",
   that the run could not judge, and that it is "neither a pass nor a fail". None said that it
@@ -996,6 +1112,13 @@ was also read in the readers' transcripts for this record.
 - **new 4 to new 6, task 3, at `d2ae367`: 3 of 3.** Three new readers made stage 1 on the README at
   `d2ae367`, and stage 2 for task 3 alone. Each said that exit code 2 means "not verified", that
   the run could not judge, and that it fails the job, as a fail (exit code 1) does.
+- **new 4 to new 6, tasks 1, 2 and 4, at `c41ec4b`: 3 of 3 for each.** After `c41ec4b`, the same
+  three agents were given tasks 1 and 2 with "Use it in CI", and task 4 with "Requirements and
+  limits", each as it stands at `c41ec4b`. For task 1, each said to add a `rollproof.yaml` and the
+  job, which installs the tool with `go install` and runs `rollproof run`. For task 2, each said
+  "No", as nothing is released, and to use the job of "Use it in CI", which installs the tool with
+  `go install`. For task 4, each said "No": the tool cannot be used from a job that itself runs
+  inside a container.
 - **old 1, task 2: not right.** It said "No" and gave the reason. Then it said to use "a runner
   that already holds the `rollproof` binary", and not a job that installs the tool from its
   source. The section that it was given, "On GitHub Actions", does not say how to install the
@@ -1007,9 +1130,46 @@ was also read in the readers' transcripts for this record.
   Its stage-1 name for task 4, "Requirements and limits", is the one that counts, and the key
   allows either.
 
-**Runs new 1 to new 3 stand for tasks 1, 2 and 4 at `d2ae367`.** The sections that those tasks
-name are the same, byte for byte, at `fc1ce5d` and at `d2ae367`. The README at `fc1ce5d` was saved
-as `WORK/readme-fc1ce5d.md` (`git show fc1ce5d:README.md`), and each of these commands ran alone:
+**The text that runs new 4 to new 6 were given is the README's text at `c56954e`.** The README at
+`d2ae367` and at `c41ec4b` was saved under `WORK`, and each of these commands ran alone:
+
+```
+git show d2ae367:README.md > WORK/readme-d2ae367.md
+git show c41ec4b:README.md > WORK/readme-c41ec4b.md
+sed -n '1,21p' WORK/readme-d2ae367.md > WORK/top-d2ae367
+sed -n '1,21p' README.md > WORK/top-c56954e
+bun WORK/section.ts WORK/readme-d2ae367.md "Verdicts and exit codes" > WORK/verdicts-d2ae367
+bun WORK/section.ts README.md "Verdicts and exit codes" > WORK/verdicts-c56954e
+bun WORK/section.ts WORK/readme-c41ec4b.md "Use it in CI" > WORK/ci-c41ec4b
+bun WORK/section.ts README.md "Use it in CI" > WORK/ci-c56954e
+bun WORK/section.ts WORK/readme-c41ec4b.md "Requirements and limits" > WORK/limits-c41ec4b
+bun WORK/section.ts README.md "Requirements and limits" > WORK/limits-c56954e
+cmp WORK/top-d2ae367 WORK/top-c56954e
+cmp WORK/verdicts-d2ae367 WORK/verdicts-c56954e
+cmp WORK/ci-c41ec4b WORK/ci-c56954e
+cmp WORK/limits-c41ec4b WORK/limits-c56954e
+git diff --quiet c41ec4b HEAD -- README.md
+```
+
+Each command exited 0, and each `cmp` printed nothing. So lines 1 to 21 and "Verdicts and exit
+codes" are at `c56954e` as at `d2ae367`, and "Use it in CI" and "Requirements and limits" as at
+`c41ec4b`. The last command shows that `c56954e` did not change the README.
+
+**The result.** Three whole runs, new 4, new 5 and new 6, each name the key's section for all four
+tasks and answer all four right, on the text that the README holds at `c56954e`. No run is put
+together from two. The old README has 11 of 12 right. It does not have all four right in all three
+runs, as old 1's answer to task 2 is not right. So the check tells the two READMEs apart. It is
+verified, and it passes. The margin is one answer: had old 1 answered task 2 as old 2 and old 3
+did, the check would be not verified. Runs new 1 to new 3 stand as the record of the fail on task
+3 before the correction. The earlier result put together tasks 1, 2 and 4 of runs new 1 to new 3
+with task 3 of runs new 4 to new 6. It is kept below as history, and the result no longer rests on
+it. The date: 2026-12-04.
+
+**History: how the result was first put together.** In the record at `a4232ba`, runs new 1 to new
+3 stood for tasks 1, 2 and 4 at `d2ae367`, as the sections that those tasks name are the same,
+byte for byte, at `fc1ce5d` and at `d2ae367`. The README at `fc1ce5d` was saved as
+`WORK/readme-fc1ce5d.md` (`git show fc1ce5d:README.md`), and each of these commands ran alone,
+when `README.md` was the README at `d2ae367`:
 
 ```
 bun WORK/section.ts WORK/readme-fc1ce5d.md "Use it in CI" > WORK/ci-fc1ce5d
@@ -1024,13 +1184,6 @@ Each `cmp` printed nothing and exited 0. The top of the README, lines 1 to 21, i
 at both commits: `cold-verify.ts` compared each stage-1 prompt with lines 1 to 21 of the README at
 `d2ae367`, and found each prompt exact.
 
-**The result.** Taken together as above, the new README has all four tasks right in three runs
-each: tasks 1, 2 and 4 in runs new 1 to new 3, and task 3 in runs new 4 to new 6. The old README
-has 11 of 12 right. It does not have all four right in all three runs, as old 1's answer to task 2
-is not right. So the check tells the two READMEs apart. It is verified, and it passes. The margin
-is one answer: had old 1 answered task 2 as old 2 and old 3 did, the check would be not verified.
-The date: 2026-12-04.
-
 ### The page as rendered
 
 To come in Task 13.
@@ -1038,13 +1191,13 @@ To come in Task 13.
 ### The quality floor holds
 
 **What was checked.** That `go tool floor check` passes. It judges Go code only, and shows nothing
-of the pages. It ended `Result: PASS` in the run of Step 2 on `fc1ce5d` and in the run on
-`d2ae367`. The run below is the one before this record's commit. `go tool floor fix` ran first,
-and changed nothing. Then each of these ran alone:
+of the pages. It ended `Result: PASS` in the run of Step 2 on `fc1ce5d`, in the run on `d2ae367`,
+and in the run on `c56954e` (`WORK/check-floor`). The run below is the one before this record's
+commit. `go tool floor fix` ran first, and changed nothing. Then each of these ran alone:
 
 ```
-go tool floor fix > WORK/floor-task12-fix.txt
-go tool floor check > WORK/floor-task12.txt && echo 'exit code 0'
+go tool floor fix > WORK/floor-record-update-fix.txt
+go tool floor check > WORK/floor-record-update.txt && echo 'exit code 0'
 ```
 
 **The result of `go tool floor fix`,** as printed:
@@ -1071,19 +1224,19 @@ floor v0.2.0 · profile standard · go1.27.4 · target linux/amd64
 .
 tidy              ok      0.0 s
 compromised       ok      0.2 s
-build             ok      4.5 s   tag sets: none; cluster; e2e; mirror
-lint              ok      1.6 s
-vulnerabilities   ok      7.9 s
-test              ok     43.3 s   host linux/amd64, seed 4665135382066475829; tests behind tags cluster, e2e, mirror compiled, not run
-crap              ok     39.1 s   671 functions judged
+build             ok      4.6 s   tag sets: none; cluster; e2e; mirror
+lint              ok      1.5 s
+vulnerabilities   ok      8.8 s
+test              ok     42.5 s   host linux/amd64, seed 4665135382066475829; tests behind tags cluster, e2e, mirror compiled, not run
+crap              ok     39.2 s   671 functions judged
 
 proofs
 tidy              ok      0.0 s
 compromised       ok      0.0 s
 build             ok      2.6 s   tag sets: none; cluster
 lint              ok      0.7 s
-vulnerabilities   ok      4.4 s
-test              ok      2.2 s   host linux/amd64, seed 1103106770954329269; tests behind tags cluster compiled, not run
+vulnerabilities   ok      3.9 s
+test              ok      2.3 s   host linux/amd64, seed 1103106770954329269; tests behind tags cluster compiled, not run
 crap              ok      0.5 s   0 functions judged, 354 exempt
 
 Not verified, allowed by floor.json
@@ -1163,11 +1316,192 @@ By the plan, a finding in parts (1) to (5) is a fail unless the maintainer accep
 4. The spec's table for "Verdicts and exit codes" (section 4) does not list the sentence "Not
    verified fails the job, as fail does." The README holds it there since `d2ae367`, as the cold
    reader's key asks and as the old README's section had it.
+5. D5, the plan's rule for a sentence that only points, which is wider than the spec's, was
+   accepted in the third ruling and not in this one ("The maintainer's third ruling", below).
 
 ### The size
 
-The README has 3,277 words by `wc -w` at `d2ae367`. The spec's guide is about 1,800. The
-maintainer judges the size at the rendered page, in Task 13. No ruling was asked for here.
+The README has 3,300 words by `wc -w` at `c56954e`. At `d2ae367` it had 3,277; the 23 more are
+the two sentences that `c41ec4b` added. The spec's guide is about 1,800. The maintainer judges the
+size at the rendered page, in Task 13. No ruling was asked for here.
+
+## The review of the whole branch
+
+**The review.** One reviewer, on an Opus model at high effort, read the range
+`origin/main..a4232ba` (base `2bfde6f`) on 2026-12-04. Its verdict: ready to merge, with fixes. It
+found no Critical issue. What it ran and found, from its report:
+
+- The ten checks, the tests and the floor passed in its hands on `a4232ba`. The tests gave 202
+  pass and 0 fail. The floor ran in a clone of the branch at `a4232ba`.
+- The record's eleven printed results, the ten checks and the floor, equalled its own runs, the
+  seven `Listed:` lines of `style` among them.
+- The README's job is the one that ran. It matches the workflow at `2bfde6f` but for the five
+  allowed differences, and `gh run view 47175441629` confirms the run's branch, commit and
+  conclusion.
+- It planted five faults in a clone, and each gave `FAIL` or `NOT VERIFIED`. A new claim in the
+  README made `fresh` FAIL. A sentence removed from `docs/first-run.md` made `placed` FAIL. A
+  missing map made `cover`, `placed` and `fresh` NOT VERIFIED. An empty map made `cover` and
+  `placed` NOT VERIFIED. A missing page made `placed` and `fresh` NOT VERIFIED.
+
+**Its findings, and what was done.** Three Important findings:
+
+- **I1.** `docs/how-it-works.md`, section 2, said three steps twice. Under steps 1, 3 and 4 stood
+  nested numbered items with the words of rows 71, 73, 74, 76 and 78. Done: `c41ec4b`, then
+  `c56954e` (below).
+- **I2.** Row 181, "Section 15 of the design lists the rest of what is not in the first release
+  of the tool.", was `retired` as a sentence that only points, by the plan's rule (Task 8, Step 2,
+  rule 2), which is wider than the spec's. So the four limits of "Requirements and limits" read as
+  the whole list. Done: `c41ec4b` puts the sentence back in that section, and row 181 `stays`. The
+  wider rule went to the maintainer as D5 ("The maintainer's third ruling", below).
+- **I3.** No reading and no script check judges two kinds of row. Done: "Where the readings stop
+  (I3)", below.
+
+Two smaller findings were mended:
+
+- **M3.** Section 9 of `docs/github-actions.md` never named the README's job. Done: `c41ec4b`
+  adds one line that names it.
+- **M4b.** "Use it in CI" named no source, though its fourth rule rests on the design's section 1.
+  Done: `c41ec4b` adds "Sources: design, section 1" to its closing line.
+
+The review's other minor findings (M1, M2, M4a and M5 to M7) and its advice on the size are not
+changed by `c41ec4b` or `c56954e`.
+
+**The corrections.**
+
+- **`c41ec4b`**, by an implementer on an Opus model at high effort: "Keep the sentence on section
+  15 in the README, and say each step of a run once in docs/how-it-works.md". It changed four
+  things:
+  1. In `docs/how-it-works.md`, section 2, the three nested items left the page, with the blank
+     line before each. Rows 71, 73, 74, 76 and 78 became `there`, each with a `quote` of a
+     sentence of the six steps.
+  2. In the README, row 181's sentence stands as a paragraph after the list of the four places in
+     "Requirements and limits", before the closing line. Row 181 `stays`.
+  3. The closing line of "Use it in CI" gained "Sources: [design, section
+     1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)."
+  4. Section 9 of `docs/github-actions.md` gained one paragraph: "The README shows a job of this
+     kind in full, under [Use it in CI](../README.md#use-it-in-ci)."
+
+  The two new lines of 3 and 4 have two new rows in `new-sentences.jsonl`, both of the kind
+  `connects`.
+- **`c56954e`**, by the controller: "Keep on docs/how-it-works.md that the tool starts the registry
+  and fetches the charts that the configuration names". The first fix for I1 made rows 73 and 74
+  `there`. The third reading ("A short form says the same", above) showed that this would drop
+  three things from every page: that the tool starts a registry container, that the nodes pull
+  the images from it, and that the charts are those that the configuration names. `c56954e` put
+  them back as one paragraph after the six steps of section 2. Row 73 `moves`, with the `now` "In
+  the set-up, the tool starts a registry container, puts your images into it and pulls them into
+  the nodes." and `changed` `form` and `pointer`. Row 74 `moves` in its own words.
+
+**The six steps of section 2 are the page's lines at `cfd7e76`.** These commands cut the lines
+from the one that begins "1. **Set up.**" to the one that begins "6. **Verdict.**", from the page
+at `cfd7e76` and at `c56954e`, and compared them:
+
+```
+git show cfd7e76:docs/how-it-works.md > WORK/how-it-works-cfd7e76.md
+awk '/^1\. \*\*Set up\.\*\*/{p=1} p{print} /^6\. \*\*Verdict\.\*\*/{exit}' WORK/how-it-works-cfd7e76.md > WORK/steps-cfd7e76
+awk '/^1\. \*\*Set up\.\*\*/{p=1} p{print} /^6\. \*\*Verdict\.\*\*/{exit}' docs/how-it-works.md > WORK/steps-c56954e
+cmp WORK/steps-cfd7e76 WORK/steps-c56954e
+```
+
+Each exited 0. Each cut holds 11 lines, and `cmp` printed nothing: the six steps are byte for byte
+the lines of the page at `cfd7e76`. The date: 2026-12-04.
+
+**The re-review of `c41ec4b`.** One reviewer, on a Sonnet model at high effort. All four fixes
+addressed, and no new breakage. It ran the ten checks, and not the tests or the floor. The
+implementer's report gives both on `c41ec4b`: 202 pass and 0 fail, and `Result: PASS`.
+
+### Where the readings stop (I3)
+
+No reading and no script check judges a row whose outcome is `retired`, or a new sentence of a
+kind other than `restates`. The commands that chose the rows of the two readings, under "The
+first reading" and "A short form says the same", leave both kinds out. The reviewer of the whole branch showed in a clone that two planted faults of those kinds passed
+every check: a claim made `retired` (`points`, with an empty `instead`) with its sentence taken
+out, and a new claim given a row of the kind `connects` with no source.
+
+Who read them:
+
+- The reviewer of the whole branch read all 34 rows that were `retired` at `a4232ba`, and 129 of
+  the 140 new rows: all 47 of the kind `connects`, 45 `job`, 6 `restates` and 31 `opening`. The
+  other 11 are of the kinds `amends` (4), `authority` (1), `corrects` (1) and `row` (5).
+- The reviewers of Tasks 8 to 11 read each task's rows as they were written.
+
+These commands count them as they now stand, at `c56954e`:
+
+```
+jq -r '.outcome' docs/plans/2026-12-03-readme-landing-page/move-map.jsonl | sort | uniq -c
+jq -r '.kind' docs/plans/2026-12-03-readme-landing-page/new-sentences.jsonl | sort | uniq -c
+```
+
+They printed:
+
+```
+     23 copied
+    160 moves
+     33 retired
+     25 short
+    133 stays
+     61 there
+```
+
+```
+      4 amends
+      1 authority
+     49 connects
+      1 corrects
+     45 job
+     31 opening
+      6 restates
+      5 row
+```
+
+So 33 rows are `retired`, one fewer than at `a4232ba`: row 181 is no longer `retired`, but
+`stays`. There are 142 new rows, two more than at `a4232ba`. `c41ec4b` added both, of the kind
+`connects`: "The README shows a job of this kind in full, under [Use it in
+CI](../README.md#use-it-in-ci)." on `docs/github-actions.md`, and "Sources: [design, section
+1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)." in "Use it in CI". The re-review of
+`c41ec4b` read both, as fixes 3 and 4. The date: 2026-12-04.
+
+## The maintainer's third ruling
+
+After the review of the whole branch and its corrections, the controller showed the maintainer
+two items to rule on and one question, each with its advice, on 2026-12-04. The maintainer
+answered in these words: "Accept both and push + open PR if accepted". This was the third ruling
+of that day.
+
+### 1. Rows 71, 76 and 78 are `there`
+
+Each of the three units is recorded as "the page already says it", with one sentence of
+`docs/how-it-works.md`, section 2, as its `quote`. The third reader named what each quote lacks,
+and where the same page says it:
+
+- Row 71: the quote has no "with several nodes". The page says it under "kind and the container
+  engine": "one control-plane node and `cluster.workers` worker nodes, three by default".
+- Row 76: the quote has no "lets the install settle under it". The next sentence of the same step
+  says it: "The install settles under the probe".
+- Row 78: the quote has no name of the step, "Deploy the candidate". The sentence before it in the
+  same step says it: "**Deploy.** rollproof deploys the candidate."
+
+The advice: the page says each thing, in a neighbouring sentence, and a page that readers use
+must not say three steps twice. Accepted by the maintainer on 2026-12-04.
+
+### 2. D5: the plan's rule for a sentence that only points is wider than the spec's
+
+The spec's section 6 retires a sentence that only points to a place in the old page. The plan
+(Task 8, rule 2) also retires a sentence that only points to another page or to the design.
+Fourteen rows rested on the wider rule. For thirteen, the reviewer of the whole branch found that
+what they point at is still linked from "Documentation" or from a closing line. The fourteenth is
+row 181 ("Section 15 of the design lists the rest of what is not in the first release of the
+tool."): it also tells the reader that the list above it is not whole, so it stays in the README
+since `c41ec4b`.
+
+The advice: the rule as applied, with row 181 put back. Accepted by the maintainer on 2026-12-04.
+
+### 3. The push and pull request 2
+
+The question: "If it says "accept", may I push the branch and open pull request 2?" The
+maintainer's words above give that leave, on the condition that the final acceptance says
+"accept". After a refusal, the controller corrects what it names and comes back to the maintainer
+before any push.
 
 ## Not verified
 
@@ -1175,9 +1509,25 @@ maintainer judges the size at the rendered page, in Task 13. No ruling was asked
    `Result: NOT VERIFIED (pages): counted nothing`, because the page has no change. What stands for
    it: `git diff --quiet cfd7e76 HEAD -- docs/registries.md` exits 0, and `pages` with no path ends
    `Result: PASS (pages)` with the line "Skipped: docs/registries.md has no difference" ("A page
-   changes only as the map says"). Accepted on 2026-12-04, by its name.
-2. **How GitHub renders the nested lists of `docs/how-it-works.md`, section 2.** No check reads a
-   rendered page, and nothing is pushed. It is no check of the spec's section 8, and no acceptance
-   was asked for. It waits for the maintainer's look in Task 13.
-3. **"The page as rendered"** is Task 13's check. It waits for Task 13, and no acceptance was asked
-   for.
+   changes only as the map says"). Accepted by its name by the maintainer on 2026-12-04.
+2. **How GitHub renders the README and the pages.** No check reads a rendered page, and nothing is
+   pushed. It falls to the maintainer's look in Task 13. At the second ruling this item named the
+   nested lists of `docs/how-it-works.md`, section 2. (The maintainer was told so; it is no check
+   of the spec's section 8.) Those nested items left the page at `c41ec4b`.
+3. **"The page as rendered"** is Task 13's, and stays "To come in Task 13."
+4. **The eighth `Listed:` line of `style`,** README.md:270, row 181's sentence, which `c41ec4b`
+   put back. No reviewer judged it under part (5), the two phrases on the first release: the
+   reviewer was given the seven lines of `fc1ce5d`. The line is a unit of the old README kept
+   whole.
+5. **What the reviewer of the record (Task 12) did not read.** It sampled 3 of the 33 verdicts on
+   sentences about the README, and did not review "The first reading" again.
+6. **What the reviewer of the whole branch did not read.** By its report:
+   - Eight files of the check program, which it ran and did not read: `job.ts`, `links.ts`,
+     `sections.ts`, `style.ts`, `top.ts`, `pages.ts`, `split.ts` and `markdown.ts`. It took their
+     results from running them.
+   - The 58 `there` rows and the 25 `short` rows of `a4232ba`, beyond the rows of "On GitHub
+     Actions" (377 to 395). The two readings read them.
+   - The plan's files 01, 02, 04, 05 and 06, in full.
+   - The cold reader's transcripts, and the files under `WORK`.
+
+None of items 4 to 6 was shown to the maintainer for acceptance.
