@@ -16,3 +16,15 @@
 {"file":"docs/first-run.md","text":"It is also written from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
 {"file":"docs/first-run.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
 {"file":"docs/first-run.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
+{"file":"docs/configuration.md","text":"This page is for a reader who writes `rollproof.yaml` for a service of their own.","kind":"opening","source":"spec, 6"}
+{"file":"docs/configuration.md","text":"This page is written from these sections of `docs/specs/2026-11-13-rollproof-design.md`:","kind":"opening","source":"design, sections 4, 8 and 9"}
+{"file":"docs/configuration.md","text":"section 4 (\"What one run does\")","kind":"opening","source":"design, section 4"}
+{"file":"docs/configuration.md","text":"section 8 (\"Configuration and the action\")","kind":"opening","source":"design, section 8"}
+{"file":"docs/configuration.md","text":"section 9 (\"Cluster, images and enterprise settings\")","kind":"opening","source":"design, section 9"}
+{"file":"docs/configuration.md","text":"It is also written from the README at commit `cfd7e76`.","kind":"opening","source":"README.md at cfd7e76"}
+{"file":"docs/configuration.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
+{"file":"docs/configuration.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
+{"file":"docs/configuration.md","text":"Section 8 of the design has every key, its type, its default and the reason for it.","kind":"opening","source":"421"}
+{"file":"docs/configuration.md","text":"This section says which images to list under `images`, and what `as:` does.","kind":"connects","source":""}
+{"file":"docs/configuration.md","text":"Two ways to use such a file are these:","kind":"connects","source":""}
+{"file":"docs/configuration.md","text":"This section is on where `rollproof run` reads the file from, and on the file's version.","kind":"connects","source":""}
