@@ -33,3 +33,6 @@
 {"file":"docs/background.md","text":"Where the page and the design differ, the design wins.","kind":"opening","source":"416"}
 {"file":"docs/background.md","text":"\"Run\" marks a statement that was executed, \"read\" one taken from a source and not executed, and a date is the day of either.","kind":"opening","source":"412, 413, 414"}
 {"file":"docs/background.md","text":"These are the results:","kind":"connects","source":""}
+{"file":"docs/how-it-works.md","text":"`README.md` says what works today, and shows a first run and a job for CI.","kind":"corrects","source":"spec, 6","replaces":"`README.md` describes what works today and how the action runs on GitHub Actions."}
+{"file":"docs/how-it-works.md","text":"`docs/first-run.md` describes the first run in full, and what any run needs.","kind":"row","source":"spec, 6"}
+{"file":"docs/how-it-works.md","text":"`docs/configuration.md` describes how to write `rollproof.yaml` for a service of your own.","kind":"row","source":"spec, 6"}
