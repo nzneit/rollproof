@@ -220,6 +220,22 @@ wrote what it printed to a file there. A line that a check printed is copied who
 block. Each command that ends `&& echo 'exit code 0'` printed `exit code 0`, so each of those
 checks exited 0.
 
+**The tests of the check program** ran on `c56954e` too. They test the checks, and show nothing
+of the pages. The command, which exited 0:
+
+```
+bun test docs/plans/2026-12-03-readme-landing-page/checks > WORK/tests-c56954e 2>&1
+```
+
+Its last lines, as printed:
+
+```
+ 202 pass
+ 0 fail
+ 359 expect() calls
+Ran 202 tests across 13 files. [80.00ms]
+```
+
 ### The move map covers the README
 
 **What was checked.** That the units of `move-map.jsonl`, joined in order, equal the README at
@@ -375,8 +391,9 @@ below).
 71, 73, 74, 76, 78 and 181 at `c41ec4b` ("The review of the whole branch", below). One new agent
 read those seven rows on the tree at `c41ec4b`, on an Opus model at high
 effort; the controller read the model and the effort from the run's record. It wrote none of the
-pages or the map. Its brief was the second reading's, word for word, but for its title and the
-name of the file that it writes (`WORK/third-reading-brief.md`). The date: 2026-12-04.
+pages or the map. Its brief was the second reading's, word for word, but for its title, the name
+of the file that it writes and the seven lines that it reads (`WORK/third-reading-brief.md`).
+The date: 2026-12-04.
 
 **Its nine lines,** as the reader wrote them:
 
@@ -797,7 +814,7 @@ line 351 is now 353, with the same words. The date: 2026-12-04.
 | What a code block may hold | A reviewer | Part (4): none |
 | The closing line of each section | A script | `style`: `Result: PASS (style)` |
 | The same in bash and in fish | A run under both, for each command that is not in today's README | Part (6): no such command, so no run; "The local commands are the README's" |
-| The two phrases on the first release | A script that lists each use, and a reviewer | `style` listed eight uses; part (5): each of the seven that the reviewer was given "right"; the eighth (README.md:270) is under "Not verified" |
+| The two phrases on the first release | A script that lists each use, and a reviewer | `style` listed eight uses; part (5): each of the seven that the reviewer was given "right"; the eighth (README.md:270) "right", by the reviewer of this record's update |
 
 The reviewer is the one of "Links and anchors resolve", and read the tree at `fc1ce5d`. It did not
 read the sentence that `d2ae367` added, "Not verified fails the job, as fail does." That sentence
@@ -866,6 +883,16 @@ README.md:263 right
 README.md:333 right
 README.md:351 right
 ```
+
+Lines 333 and 351 are lines 335 and 353 of the README at `c56954e`, with the same words.
+
+**The eighth `Listed:` line,** README.md:270, is row 181's sentence, which `c41ec4b` put back.
+The reviewer above was given the seven lines of `fc1ce5d`, and did not see it. The reviewer of
+this record's update (a Sonnet model at high effort, 2026-12-04; "The review of this record's
+update", below) judged it by the same words of part (5). Its verdict: "right". Its reason: the
+spec's section 7 has "Not in the first release" mark a limit of the tool, and the sentence names
+a limit in that phrase, as a unit of the old README kept whole, after the list "The tool cannot
+be used, in its first release:".
 
 **Bash and fish.** None: part (6) names no command that a reader types and that its file lacks at
 `cfd7e76`, so no command needed a run under bash and under fish.
@@ -1042,7 +1069,7 @@ tasks 1 and 2 by the "Sources:" that `c41ec4b` added to "Use it in CI"; task 4 b
 sentence, which `c41ec4b` added to "Requirements and limits".
 
 **The earlier runs of the scripts.** On `d2ae367`, when runs new 4 to new 6 had been given task 3
-alone, `cold-verify.ts` printed the same nine lines, but that runs new 4 to new 6 then listed two
+alone, `cold-verify.ts` printed the same nine lines, but runs new 4 to new 6 then listed two
 hand-backs each. `cold-stage2.ts` printed these lines (`WORK/cold-stage2.noid`):
 
 ```
@@ -1118,7 +1145,9 @@ was also read in the readers' transcripts for this record.
   job, which installs the tool with `go install` and runs `rollproof run`. For task 2, each said
   "No", as nothing is released, and to use the job of "Use it in CI", which installs the tool with
   `go install`. For task 4, each said "No": the tool cannot be used from a job that itself runs
-  inside a container.
+  inside a container. Each of the three had read "Verdicts and exit codes" before, for task 3.
+  The controller read the nine answers for it: none says anything of a verdict or of an exit
+  code, and each rests on the section that it was given.
 - **old 1, task 2: not right.** It said "No" and gave the reason. Then it said to use "a runner
   that already holds the `rollproof` binary", and not a job that installs the tool from its
   source. The section that it was given, "On GitHub Actions", does not say how to install the
@@ -1192,8 +1221,10 @@ To come in Task 13.
 
 **What was checked.** That `go tool floor check` passes. It judges Go code only, and shows nothing
 of the pages. It ended `Result: PASS` in the run of Step 2 on `fc1ce5d`, in the run on `d2ae367`,
-and in the run on `c56954e` (`WORK/check-floor`). The run below is the one before this record's
-commit. `go tool floor fix` ran first, and changed nothing. Then each of these ran alone:
+and in the run on `c56954e` (`WORK/check-floor`). The run below is the one before commit
+`a63fa18`, which changed this record alone. The floor ran again before the commit that mends the
+record after its review, and ended `Result: PASS` (`WORK/floor-record-mend.txt`). In the run
+below, `go tool floor fix` ran first, and changed nothing. Then each of these ran alone:
 
 ```
 go tool floor fix > WORK/floor-record-update-fix.txt
@@ -1461,6 +1492,19 @@ CI](../README.md#use-it-in-ci)." on `docs/github-actions.md`, and "Sources: [des
 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose)." in "Use it in CI". The re-review of
 `c41ec4b` read both, as fixes 3 and 4. The date: 2026-12-04.
 
+### The review of this record's update
+
+Commit `a63fa18` brought this record up to `c56954e`. One reviewer, on a Sonnet model at high
+effort, read that commit against its sources on 2026-12-04: the files that the checks wrote, the
+report of the review of the whole branch, the two commits, the third reading, the cold readers'
+answers and the maintainer's words. It found no Critical and no Important issue, and six minor
+ones, of wording or of a caveat left out. The commit after `a63fa18` mends them.
+
+It ran the ten script checks itself, each alone. Each printed its `Result:` line and exited 0,
+and each line that a check printed equals the line in this record. It gave the verdict on the
+eighth `Listed:` line of `style` ("The style rules hold"). What it did not verify is under "Not
+verified", item 6.
+
 ## The maintainer's third ruling
 
 After the review of the whole branch and its corrections, the controller showed the maintainer
@@ -1500,8 +1544,8 @@ The advice: the rule as applied, with row 181 put back. Accepted by the maintain
 
 The question: "If it says "accept", may I push the branch and open pull request 2?" The
 maintainer's words above give that leave, on the condition that the final acceptance says
-"accept". After a refusal, the controller corrects what it names and comes back to the maintainer
-before any push.
+"accept". The controller's plan after a refusal, which is not in the maintainer's words: it
+corrects what the refusal names, and comes back to the maintainer before any push.
 
 ## Not verified
 
@@ -1512,16 +1556,13 @@ before any push.
    changes only as the map says"). Accepted by its name by the maintainer on 2026-12-04.
 2. **How GitHub renders the README and the pages.** No check reads a rendered page, and nothing is
    pushed. It falls to the maintainer's look in Task 13. At the second ruling this item named the
-   nested lists of `docs/how-it-works.md`, section 2. (The maintainer was told so; it is no check
-   of the spec's section 8.) Those nested items left the page at `c41ec4b`.
+   nested lists of `docs/how-it-works.md`, section 2, and the maintainer was told so; it is no
+   check of the spec's section 8. Those nested items left the page at `c41ec4b`. The wider item
+   above was not shown to the maintainer for acceptance.
 3. **"The page as rendered"** is Task 13's, and stays "To come in Task 13."
-4. **The eighth `Listed:` line of `style`,** README.md:270, row 181's sentence, which `c41ec4b`
-   put back. No reviewer judged it under part (5), the two phrases on the first release: the
-   reviewer was given the seven lines of `fc1ce5d`. The line is a unit of the old README kept
-   whole.
-5. **What the reviewer of the record (Task 12) did not read.** It sampled 3 of the 33 verdicts on
+4. **What the reviewer of the record (Task 12) did not read.** It sampled 3 of the 33 verdicts on
    sentences about the README, and did not review "The first reading" again.
-6. **What the reviewer of the whole branch did not read.** By its report:
+5. **What the reviewer of the whole branch did not read.** By its report:
    - Eight files of the check program, which it ran and did not read: `job.ts`, `links.ts`,
      `sections.ts`, `style.ts`, `top.ts`, `pages.ts`, `split.ts` and `markdown.ts`. It took their
      results from running them.
@@ -1529,5 +1570,15 @@ before any push.
      Actions" (377 to 395). The two readings read them.
    - The plan's files 01, 02, 04, 05 and 06, in full.
    - The cold reader's transcripts, and the files under `WORK`.
+6. **What the reviewer of this record's update did not verify.** By its report:
+   - It did not run the floor, the tests, `cold-verify.ts` or `cold-stage2.ts`. It compared the
+     files that they wrote with this record, and did not read the cold readers' transcripts.
+   - Of the 34 verdicts on sentences about the README, it judged one again, the seventeenth. It
+     compared the 25 lines that the search printed with its own run.
+   - It found the sentence "The reviewers of Tasks 8 to 11 read each task's rows as they were
+     written" supported for Tasks 8, 9 and 11, and only in passing for Task 10.
+   - It found no report of the re-review of `c41ec4b`: that result rests on the controller's
+     notes.
+   - It did not read again the parts of this record that `a63fa18` did not change.
 
-None of items 4 to 6 was shown to the maintainer for acceptance.
+Item 2 as it now reads, and items 4 to 6, were not shown to the maintainer for acceptance.
