@@ -232,7 +232,7 @@ More: [`docs/background.md`](docs/background.md), [`docs/how-it-works.md`](docs/
 | Fail | 1 | One of the following happened: downtime was seen in a transition's window, a transition stalled, or the command that performs a deploy or a rollback failed. |
 | Not verified | 2 | The run could not judge. |
 
-`rollproof run` exits with 0 for pass, 1 for fail and 2 for not verified.
+`rollproof run` exits with 0 for pass, 1 for fail and 2 for not verified. Not verified fails the job, as fail does.
 
 A run passes only when all four conditions are true:
 
