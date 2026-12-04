@@ -162,8 +162,9 @@ second line of row 36, whose short form is changed.
 - 250: lost: the pointer "the machine described after the block" carried "Go 1.27.3", "rootless
   nerdctl 2.4.2" and "Helm 4.3.2 on the `PATH`", the conditions of the 2 min 18.2 s, which the short
   does not name.
-  **Ruling:** Accepted. The versions of Go, nerdctl and Helm stand on `docs/first-run.md`, section
-  3, with the full sentence; the short form keeps the time, the machine, the mark and the date.
+  **Ruling:** Accepted. The versions of Go, nerdctl and Helm stand on `docs/first-run.md`, section 6
+  (row 301), and the full sentence in section 3; the short form keeps the time, the machine, the
+  mark and the date.
 - 271: lost: every line of the report but the table of windows, among them "PASS orders (Helm) on
   Kubernetes v1.37.0 in kind", the releases, images and probe lines, the install's "3,196 checks, 8
   failed (refused 6, timeout 2), the last 14.3 s before the steady window", and the transition table
