@@ -7,9 +7,9 @@ on a Fable model, on 2026-12-03. A review followed the same day: eleven AI agent
 model, at high effort, each with one section of the text. The session checked their most serious
 findings against the repository. This text carries the corrections. Where the text gave no lead,
 the session took the smaller choice, and section 12 lists those choices. The maintainer answered
-the two questions that the review left, the same day (section 12). This written form waits for
-the maintainer's review. Nothing is built from it yet. A plan follows the review, under
-`docs/plans/2026-12-03-readme-landing-page/`.
+the two questions that the review left, the same day (section 12). The maintainer approved this
+written form on 2026-12-03. The plan `docs/plans/2026-12-03-readme-landing-page/` built it, on
+2026-12-04.
 
 ## 1. Purpose
 
