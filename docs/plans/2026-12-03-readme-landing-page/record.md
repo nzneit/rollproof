@@ -1223,7 +1223,9 @@ To come in Task 13.
 of the pages. It ended `Result: PASS` in the run of Step 2 on `fc1ce5d`, in the run on `d2ae367`,
 and in the run on `c56954e` (`WORK/check-floor`). The run below is the one before commit
 `a63fa18`, which changed this record alone. The floor ran again before the commit that mends the
-record after its review, and ended `Result: PASS` (`WORK/floor-record-mend.txt`). In the run
+record after its review, and ended `Result: PASS` (`WORK/floor-record-mend.txt`). It ran once
+more before the commit that records the final acceptance, and ended `Result: PASS`
+(`WORK/floor-task13.txt`). In the run
 below, `go tool floor fix` ran first, and changed nothing. Then each of these ran alone:
 
 ```
@@ -1582,3 +1584,73 @@ corrects what the refusal names, and comes back to the maintainer before any pus
    - It did not read again the parts of this record that `a63fa18` did not change.
 
 Item 2 as it now reads, and items 4 to 6, were not shown to the maintainer for acceptance.
+
+## The final acceptance
+
+One agent gave the final acceptance, on a Fable model at high effort. The controller read the
+model and the effort from the run's record, and the agent names its model as `claude-fable-5-2`.
+It is the only agent of this plan that ran on a Fable model. Its brief was the plan's, exact,
+after three sentences that say where the repository is, that it switches no branch and starts no
+other agent, and that its last message is its answer. It read the branch at `59d1e47`.
+`git fetch origin` ran before it, and `git status --porcelain` printed nothing before it and
+after it. The date: 2026-12-04.
+
+**Its answer: "accept".** The whole answer, as written (`WORK/acceptance-1`). One path in its
+last line is written here with this record's name for the folder, `WORK`:
+
+```
+accept
+
+The branch `readme-landing-page-2` at `59d1e47` meets the spec, apart from the deviations the maintainer has already ruled on and four open points below, none of which I judge to be an unmet requirement. I changed no file, and `git status --porcelain` printed nothing at the end.
+
+I ran on the model `claude-fable-5-2`. I cannot see my effort level from inside the run, so read it from the run's record.
+
+## What I ran myself, at `59d1e47`
+
+- **The ten script checks:** each ended `Result: PASS` and exited 0, with the counts the record gives (`cover` 435, `map` 577, `placed` 416, `fresh` 442, `pages` 75, `top` 11, `links` 78, `sections` 11, `style` 343, `job --at 2bfde6f…` 5).
+- **The tests of the check program:** 202 pass, 0 fail.
+- **The floor:** `go tool floor check` ended `Result: PASS`, exit 0.
+- **Planted faults:** in a scratch clone, ten planted faults each gave `Result: FAIL` from the check meant to catch it (`fresh`, `job`, `placed` three times, `links`, `top`, `style` twice, `pages`).
+- **The hosted run:** `gh run view 47175441629` gives `main`, commit `2bfde6f…`, `success`, 2026-12-03, runner image `ubuntu-24.04` version 20261129.29.1, and every step `success`. `git merge-base --is-ancestor` exits 0; that commit is `origin/main` and the branch's base.
+- **The six commands:** the block is byte for byte the same in the README at `cfd7e76`, the new README and `docs/first-run.md`.
+- **The notes under the job:** every checkout in the workflows at `2bfde6f` sets `persist-credentials: false`, the three pins are the ones the workflows carried, and Dependabot is weekly.
+- **Commits and paths:** none of the 32 commit messages carries an AI mark, no added line holds a local path or a session identifier, and only paths the spec's section 10 allows have changed.
+- **Rows read for meaning:** all 33 `retired` rows, all 61 `there` rows, all 25 `short` rows, every row changed by `pointer`, `reference` or `form`, and every new sentence not of the kind `job` or `opening`. I found no claim lost or added beyond what the maintainer ruled on.
+- **Citations sent to a closing line:** each of the 28 `stays` rows has its design section in the closing line of its section.
+
+I did not reopen the deviations the maintainer accepted: D1 to D5, the rulings on the three readings, and the reviewer's parts (1) to (3).
+
+## Open points for the maintainer
+
+1. **The size has no ruling.** `README.md` has 3,300 words by `wc -w` (3,000 outside code blocks and link targets), where the spec's section 4 says "about 1,800". The spec calls the section sizes guides and no check holds them, and "Use it in CI" begins on line 65, about where the spec expects. "Use it in CI" itself is 83 lines against a guide of 60. `record.md:1353` leaves the size to the look.
+2. **The amendment to the tool's design is longer than allowed.** The spec's sections 10 and 12 allow two sentences in all, one of them in point 34. `docs/specs/2026-11-13-rollproof-design.md:3772-3776` adds a bold label and two sentences there. The second only points to the spec's section 11 and claims nothing. The record lists no ruling on it; either accept it by name or cut it to one sentence.
+3. **"The page renders" is not verified.** `record.md:1216-1218` says "To come in Task 13". The spec makes this the maintainer's look on the pushed branch, so it holds back the merge, not the push.
+4. **The cold reader passes by one answer.** New runs 4 to 6 are 12 of 12 on the final text; the old README is 11 of 12, and only old 1's answer to task 2 separates them. I read that answer in the controller's notes and agree it is not right by the key. Had it been marked right, the check would be not verified.
+
+Items 2 and 4 to 6 of the record's "Not verified" list were not shown to the maintainer. My own runs cover the scripts, the tests and the floor for those items.
+
+## Not verified by me
+
+- How GitHub renders any page.
+- The cold readers' transcripts and the two scripts that compare their prompts byte for byte. I read only the controller's notes of the answers.
+- The readers' own output files for the three readings. I read the rows, not their files.
+- The 45 `job` rows and 31 `opening` rows one by one against their sources. I read them as text in the README and the three new pages.
+- The runs of 2026-11-28; no command changed, so none was run again.
+
+One thing outside the brief: I read `WORK/cold-readers.md` to check the one answer in point 4.
+```
+
+**What follows from its four open points:**
+
+1. **The size.** It goes to the maintainer's look, as "The size" above says.
+2. **The amendment to the tool's design.** The spec's section 10 allows one sentence in point 34
+   of that design. The plan's Task 11, Step 12, gave the item its words: a label in bold and two
+   sentences, of which the second only points to the spec's section 11. No ruling of the
+   maintainer covers it. It is a deviation from the spec that is not yet accepted, and it is
+   shown to the maintainer with the pull request.
+3. **The page as rendered.** It is Task 13's look, on the pushed branch.
+4. **The cold reader's margin.** "The answers can be found" says the same: the margin is one
+   answer.
+
+The maintainer gave leave on 2026-12-04 to push the branch and to open pull request 2 if the
+acceptance said "accept" ("The maintainer's third ruling", item 3). It said "accept".
