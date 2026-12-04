@@ -4,7 +4,7 @@ This page is for a reader who will change the tool and run its tests. The README
 
 ## 1. Status
 
-This page is written from section 12 ("How the project tests itself") and section 13 ("Layout, incubation and graduation") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. Where the page and the design differ, the design wins.
+This page is written from section 12 ("How the project tests itself") and section 13 ("Layout, incubation and graduation") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`. Where the page and the design differ, the design wins.
 
 The README says what has run, and on which engines.
 
@@ -13,6 +13,8 @@ The README says what has run, and on which engines.
 A row is a fixture of the design's section 12, and a step is one of its build order (section 13); the tests' comments name both.
 
 Every fixture of the design's section 12 gives its expected verdict under Helm 3.22.1 and Helm 4.3.2, and the first fixture also on `kindest/node:v1.34.11`, in one run of the suite on 2026-11-19 and 2026-11-20.
+
+On Docker, on GitHub's hosted runners, the whole suite under both Helm majors has run (`docs/proofs/p24-hosted-runner.md`, `docs/proofs/p32-step6-workflows.md`, `docs/proofs/p34-graduation-runs.md`).
 
 To run the suite: `go run ./hack/fetchhelm` fetches under `.tools/` the Helm binaries and, for linux/amd64 only, kubectl 1.37.0, which the suite needs; the suite's first run pulls busybox 1.37.0 by its digest into `.tools/`; `go test -tags e2e -p 1 ./e2e/ -timeout 360m` runs every row under both Helm majors, in about two and a half hours on a workstation.
 
@@ -28,7 +30,13 @@ The mirror job, `go test -tags mirror -p 1 ./e2e/ -run TestMirror -v -timeout 60
 
 ## 4. The workflows
 
-The workflows are in `.github/workflows/`. Two run on every pull request: `floor.yml`, which gofloor's `init` wrote, runs `go tool floor check` on every pull request and on every push to `main`, and its scan of `vulnerabilities` and `compromised` every Monday at 06:23 UTC and by hand; `rollproof-unit.yml` builds the amd64 and the arm64 binary and checks that each is statically linked. The rest start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-go-install.yml` installs the tool with `go install` at the commit of its own run, starts it with a plain step on the first run's file and checks that step's outputs, and it has not run yet (2026-12-03); `rollproof-proofs.yml` runs the proofs that need a hosted runner.
+The workflows are in `.github/workflows/`. Two run on every pull request: `floor.yml`, which gofloor's `init` wrote, runs `go tool floor check` on every pull request and on every push to `main`, and its scan of `vulnerabilities` and `compromised` every Monday at 06:23 UTC and by hand; `rollproof-unit.yml` builds the amd64 and the arm64 binary and checks that each is statically linked. The rest start by hand only: `rollproof-e2e.yml` runs the tests under the build tag `cluster`, and then the suite under Helm 3 on `ubuntu-24.04` and under Helm 4 on `ubuntu-26.04`, side by side, in about 1 hour 30 minutes to 1 hour 50 minutes; `rollproof-mirror.yml` runs the mirror job; `rollproof-action.yml` runs the action's own test: a pass, a fail, and a run cut short by a time limit; `rollproof-go-install.yml` installs the tool with `go install` at the commit of its own run, starts it with a plain step on the first run's file and checks that step's outputs, and it ran on 2026-12-03 (`docs/github-actions.md`, section 9); `rollproof-proofs.yml` runs the proofs that need a hosted runner.
+
+On Docker, on GitHub's hosted runners, the following have run (`docs/proofs/p24-hosted-runner.md`, `docs/proofs/p32-step6-workflows.md`, `docs/proofs/p34-graduation-runs.md`):
+
+- the tests under the build tag `cluster` of five packages
+- the mirror job
+- and the action's own test.
 
 ## 5. The configuration's keys
 
