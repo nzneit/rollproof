@@ -1,11 +1,14 @@
 # Examples for systems that consume messages: design
 
-Date: 2026-12-06.
+Date: 2026-12-06. Revised on 2026-12-06, after a review.
 
 Status: the maintainer agreed this design section by section, in conversation with an AI session
-on a Fable model, between 2026-12-04 and 2026-12-06. No other agent has reviewed this text. The
-maintainer has not yet approved this written form. Section 13 lists the choices that the session
-made alone when it wrote the design down.
+on a Fable model, between 2026-12-04 and 2026-12-06. A review followed on 2026-12-06: one AI agent
+on an Opus model, at extra-high effort, read the whole text against the probe contract, the tool's
+design and the repository. The session checked the findings that change the design against their
+sources. This text carries the corrections. Section 13 lists the choices that the session made
+alone. Section 14 lists what the review changed, what was not taken, and the one question that it
+leaves for the maintainer. The maintainer has not yet approved this written form.
 
 ## 1. Purpose
 
@@ -21,8 +24,10 @@ not know rollproof's probe contract.
 The work succeeds when all four hold:
 
 1. **The reader finds the case.** One page leads from a kind of system to an example.
-2. **An example is a start.** The reader copies two folders, changes two small parts and one
-   configuration, and gets a first verdict on a system of their own.
+2. **An example is a start.** The reader copies two folders into a repository of their own. There
+   the reader gives the copy a Go module, puts the team's chart in the place of the sample
+   system's, changes the two parts and the configuration, and builds the probe's image. Then the
+   reader gets a first verdict on a system of their own.
 3. **Each example is tested.** Each passes in a cluster run. A variant of it with a known fault
    fails.
 4. **The tool does not change.**
@@ -33,8 +38,9 @@ The findings are of the repository at commit `1f30fae`, read on 2026-12-04.
 
 - **An adopter can copy very little.** There is one configuration that runs
   (`docs/examples/first-run.yaml`, the project's own fixture). There is one sketch in the README
-  that cannot run, because it names `registry.example`. There is one custom probe, the TCP loop
-  in section 2 of `docs/probe-contract.md`.
+  that cannot run, because it names `registry.example`. A page shows one custom probe, the TCP
+  loop in section 2 of `docs/probe-contract.md`. The suite has a second, a fixture that checks an
+  HTTP address (`fixtures/probe/main.go`).
 - **The suite tests more than the pages show.** It covers the commands driver, a StatefulSet, a
   DaemonSet, a chart that denies traffic by default, a restricted probe namespace, and a mirror
   with a private certificate authority (`e2e/`). None of these is a file that a reader can copy.
@@ -107,11 +113,13 @@ maintainer went on without a change.
 ## 4. Scope and slices
 
 **Words.** The *way in* is how a test message reaches the system. The *trace* is where a handled
-message shows. A *part* is one of the two functions that a team writes (section 5).
+message shows. A *part* is one of the two functions that a team writes (section 5). The *sample
+system* is the small program under `examples/system` that an example tests. It is not
+`fixtures/standin`, which is the suite's stand-in registry.
 
 **The whole set of examples.** The pairs are chosen so that every way in and every trace appears
-once. They do not describe the adopters' systems; the MQTT systems of section 3 produce messages,
-for example.
+at least once. They do not describe the adopters' systems; the MQTT systems of section 3 produce
+messages, for example.
 
 | # | Way in | Trace | Who consumes |
 | --- | --- | --- | --- |
@@ -126,7 +134,9 @@ broker. They differ in the trace and in who consumes. This design describes the 
 full.
 
 **Later slices** are examples 3, 4 and 5, one at a time, each with a short design and a plan of
-its own. This design names them and does not design them.
+its own. This design names them and does not design them. Rows 3 to 5 are reasoned and not run.
+Row 5 assumes that the system answers on the stream. For row 3, a trace in log lines can lose the
+last lines of a pod that is removed.
 
 ## 5. The core's interface
 
@@ -165,8 +175,17 @@ send := func(ctx context.Context, id string) error {
         amqp.Publishing{CorrelationId: id, Body: order(id)})
 }
 watch := func(ctx context.Context, seen func(string)) error {
-    for m := range results { seen(m.CorrelationId) }
-    return ctx.Err()
+    for {
+        select {
+        case <-ctx.Done():
+            return nil
+        case m, open := <-results:
+            if !open {
+                return errors.New("the queue of results closed")
+            }
+            seen(m.CorrelationId)
+        }
+    }
 }
 os.Exit(msgprobe.Main(send, watch))
 
@@ -215,13 +234,14 @@ Losers: C, because it leaves to the caller the very parts that the core exists t
 - **`Send`** puts one test message that carries `id` into the system under test. The core calls
   it from one goroutine and never twice at once. Its `ctx` ends at the message's deadline. An
   error means that the message was not sent.
-- **`Watch`** reads the trace until `ctx` ends, and calls `seen` with the id of each handled
-  message. It may call `seen` from any goroutine, more than once for an id, and with an id that
-  the core never sent. A return before `ctx` ends means that the trace can no longer be read.
+- **`Watch`** reads the trace and calls `seen` with the id of each handled message, until `ctx`
+  ends. It may call `seen` from any goroutine, more than once for an id, and with an id that the
+  core never sent. The core ends `ctx` only when its wait at the stop is over (section 6). A
+  return before the tool asked the probe to stop means that the trace can no longer be read.
 - **`Main`** runs the probe until the tool stops it, and returns the exit code of the process: 0
   after a stop that the tool asked for, and 1 after a bad setting or after a `Watch` that
-  returned early. It reads its settings from the environment (section 6) and writes the
-  contract's lines to standard output.
+  returned before the stop. It reads its settings from the environment (section 6) and writes
+  the contract's lines to standard output.
 
 ### What follows from A
 
@@ -234,6 +254,9 @@ Losers: C, because it leaves to the caller the very parts that the core exists t
 - **The cost.** A team writes its two parts in Go. The maintainer agreed to A with that cost
   named. One fact would speak for B: a team whose schemas and serializers are only convenient in
   its own language, which matters most for Avro and Protobuf.
+- **What may push on A in a later slice.** The review named two things, and neither changes a
+  signature today. A trace that is looked up id by id, such as a row in a store, needs the ids
+  that are still open. A trace reader that is slow to start may want to say when it is ready.
 
 ## 6. What the core does
 
@@ -244,22 +267,32 @@ The core reads two variables from the environment. A configuration sets them und
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `PROBE_DEADLINE` | How long the system may take to handle a message | none; it is required |
+| `PROBE_DEADLINE` | How long the system may take to handle a message; 8 s at most | none; it is required |
 | `PROBE_EVERY` | The time from one send to the next | `100ms` |
 
 The deadline has no default because it is the team's own rule. A part's own settings, such as the
 address of the broker, are the part's to read.
 
+**The limit of 8 s.** The tool gives a custom probe 10 s to stop (the tool's design, section 6),
+and the contract asks a probe to write the line of every check that is still in flight
+(`docs/probe-contract.md`, section 7). With a longer deadline, a message that is sent near the end
+of the last window could get no line, and a loss there would never be judged. So the core refuses
+a longer deadline, with a text that names the 10 s. The review proposed this limit, and the
+maintainer has not ruled on it (section 14).
+
 ### Sending
 
 - **Ids.** The core makes each id: eight hexadecimal digits that it draws at random when it
-  starts, a hyphen, and a sequence number. An id holds lower-case letters, digits and one hyphen.
-  So it is safe in a header, a topic, a query and a log line, and a trace from an earlier run is
-  never taken for a message of this run.
-- **Rate.** The core sends one message every `PROBE_EVERY`. It never calls `Send` twice at once.
-- **A send that takes long.** `Send` gets the deadline as its time limit. A send that is due
-  while the one before it still runs is skipped. It is not sent later in a burst, because a burst
+  starts, a hyphen, and a sequence number of eight digits, with zeros in front. An id holds
+  lower-case letters, digits and one hyphen. So it is safe in a header, a topic, a query and a
+  log line, and the ids of a run sort in the order they were sent. A trace from an earlier run is
+  practically never taken for a message of this run.
+- **Rate.** The core sends one message every `PROBE_EVERY`.
+- **One send at a time.** The core does not call `Send` again until the last call has returned.
+  A send that is due in the meantime is skipped. It is not sent later in a burst, because a burst
   would itself build a backlog in the system. The closing note counts the skipped sends.
+- **Before the call.** The core records the id and the time, and then it calls `Send`. So a
+  `seen` that comes while `Send` still runs counts.
 - **A send that begins late** reports how late, in the contract's `lag` field. That happens when
   the probe's own process gets too little processor time, and the report then shows a starved
   runner.
@@ -272,20 +305,24 @@ Each message gets one line of the contract. Every line carries `t`, the time whe
 | What happened | The line |
 | --- | --- |
 | `seen(id)` within the deadline | `{"ok":true,"t":"…","ms":184,"lag":0}` |
-| `Send` returned an error | `{"ok":false,"t":"…","class":"send","ms":12,"lag":0,"detail":{"id":"…","error":"…"}}`, at once |
-| The deadline passed with no `seen` | `{"ok":false,"t":"…","class":"late","ms":5000,"lag":0,"detail":{"id":"…"}}`, at that moment |
+| `Send` returned an error, with no `seen` before it | `{"ok":false,"t":"…","class":"send","ms":12,"lag":0,"detail":{"id":"…","error":"…"}}`, at once |
+| The deadline passed with no `seen`, and `Send` had returned | `{"ok":false,"t":"…","class":"late","ms":5000,"lag":0,"detail":{"id":"…"}}`, at that moment |
+| The deadline passed with no `seen`, and `Send` had not returned | A line of the class `send`, at that moment |
 
+- **The first decision for an id stands.** Whatever comes later for that id changes no line.
 - **Late and lost share the class `late`.** At the deadline the core cannot know which of the two
   it is. It cannot wait to find out: a probe that writes no line is silent, and silence makes a
   window not verified (`docs/probe-contract.md`, section 7).
-- **The closing note tells them apart.** When the core stops, it writes one line of log text. The
-  line says how many messages were sent, how many were handled in time, how many were late, how
-  many of the late ones were handled afterwards and how slowly, and how many never were. It also
-  counts the failed sends, the skipped sends, the ids that were seen more than once, the ids that
-  the core never sent, and the messages that were undecided at the stop.
+- **The closing note tells them apart.** When the core stops, it writes one line of log text, as
+  `msgprobe: done` and then fields of the form `key=value`. The fields are `sent`, `in_time`,
+  `late`, `late_then_handled`, `never_handled`, `send_failed`, `skipped`, `seen_again`,
+  `unknown`, `undecided`, `slowest_in_time_ms` and `slowest_late_ms`. A test can read each.
 - **Log text of the core** begins with `msgprobe:` and goes to standard error. It never begins
   with `{` and never holds `"ok"` before a colon, so the tool reads it as log text (contract,
   section 4).
+- **A part's own output.** The tool reads a pod's two output streams as one. So no line that a
+  part writes may be a JSON object with a top-level `ok`, and none may hold `"ok"` before a
+  colon. Such a line would count as a check or as a fault of the probe.
 - **An id that is unknown or seen again** changes no line.
 - **The text of an error goes into `detail`, and so into the evidence folder.** A part must not
   put a secret into an error. The parts of the examples name the broker without its login in
@@ -295,40 +332,50 @@ Each message gets one line of the contract. Every line carries `t`, the time whe
 
 - **At the start** the core writes one line of log text: the deadline, the rate, and what the
   configuration must set (below). Then it starts `Watch`, and then it sends.
-- **A trace reader that is not ready** when the first messages go out costs nothing. Those misses
-  fall in the install window, which the tool counts and does not judge (contract, section 7).
-- **On SIGTERM** the core sends nothing more. It waits for each message in flight until the
-  message is seen or its deadline passes, for 8 s at most, because the tool gives a custom probe
-  10 s to stop (the tool's design, section 6). Then it writes the closing note and exits with 0.
-  A message that is still undecided gets no line, because the contract has no value for "not
-  known yet". The note counts it.
+- **A trace reader that is not ready** when the first messages go out costs nothing, as long as
+  it is ready before the steady window begins. Those misses fall in the install window, which the
+  tool counts and does not judge (contract, section 7). A reader that is still not ready then
+  makes the steady window fail its check, and the run is not verified.
+- **On SIGTERM** the core sends nothing more. `Watch` goes on reading. The core waits for each
+  message in flight until the message is seen or its deadline passes. With the limit on the
+  deadline, that wait is 8 s at most. Then the core ends the `ctx` of `Watch`, writes the closing
+  note and exits with 0. It waits neither for `Watch` to return nor for a `Send` that still runs.
+- **Why `Watch` reads through the wait.** A failed check that is written while the probe stops
+  counts in the last window, by its `t` (contract, sections 5 and 6). If the core stopped reading
+  the trace at SIGTERM, each message in flight would become `late`, and a correct system would
+  fail its rollback.
+- **A message that is undecided when the core exits** gets no line, because the contract has no
+  value for "not known yet". The note counts it. This happens only when `Watch` returns during
+  the wait. A message whose `Send` still runs is decided at its deadline, as the table says.
 
 ### Faults
 
-Each fault ends in not verified, and none in a pass.
+No fault ends in a pass.
 
 | Fault | What the core does | What the tool then says |
 | --- | --- | --- |
-| `Watch` returns before the stop, with an error or without one | It writes the note and exits with 1 at once. It writes no line for a message in flight | The window is not verified, because the probe exited |
-| A setting is missing or cannot be read | It prints the fault and exits with 1 before its first line | The run is not verified |
+| `Watch` returns before the tool asked the probe to stop, with an error or without one | It writes the note and exits with 1 at once. It writes no line for a message in flight | The window is not verified, because the probe exited |
+| `Watch` returns during the wait at the stop | It ends the wait, writes the note and exits with 0 | Nothing more: the contract judges an exit only before the stop (contract, section 7) |
+| A setting is missing, cannot be read or is above its limit | It prints the fault and exits with 1 before its first line | The run is not verified |
 | A part panics | The process ends | The window is not verified |
+| `Send` never returns | One line of the class `send` at the deadline, and then no line at all, because no send follows | The window fails, and the probe is silent from then on |
 
 The core does not start `Watch` again. A part that can connect again does so itself, because the
 part knows its client.
 
 ### What a configuration must set
 
-- **`limits.silence` above the deadline.** When the system handles nothing at all, the core
-  writes no line until the first deadline passes. So the probe can be silent for one deadline
-  and one `PROBE_EVERY`.
+- **`limits.silence` above the deadline plus `PROBE_EVERY`.** When the system handles nothing at
+  all, the core writes no line until the first deadline passes.
 - **`limits.settle` at least the deadline.** The contract asks this of every probe whose results
   come late (contract, section 7).
 
 The tool keeps `limits.silence` shorter than `limits.steady` and `limits.settle` (the tool's
 design, section 8), so a longer deadline raises all three.
 
-A configuration that sets neither gives not verified when the system stalls, and never a pass
-that is false.
+A configuration that sets neither never gives a pass that is false. When the system stalls, the
+window fails or is not verified. In one window, fail outranks not verified (the tool's design,
+section 10, "Rules of the verdict").
 
 ## 7. An example's folder
 
@@ -338,7 +385,7 @@ that is false.
 examples/                  a Go module of its own
   go.mod
   internal/msgprobe/       the core
-  system/                  the stand-in system: one program, one chart, one Dockerfile
+  system/                  the sample system: one program, one chart, one Dockerfile
   amqp-workers/            example 1
     rollproof.yaml
     rollproof-bad.yaml     the variant with the fault
@@ -356,17 +403,28 @@ examples/                  a Go module of its own
   the tool. An organization that mirrors the tool's dependencies mirrors nothing more.
 - **`docs/examples/first-run.yaml` stays where it is.** The README, a workflow and a check name
   that path.
-- **The quality floor applies in full.** The code under `examples/` has unit tests, and
-  `floor.json` gains no exemption for it. Section 9, open point 4, is how the floor reaches a
-  third module.
+- **The quality floor applies in full.** The code under `examples/` has unit tests. `floor.json`
+  gains no exemption for it, and no `floor.json` is put under `examples/`. The floor finds every
+  module below the root by itself: gofloor v0.2.0's `Load` says so (`internal/repo/load.go`,
+  read on 2026-12-06), and on that day `go tool floor check` judged the root module and `proofs`
+  each under a heading of its own (run). The first check with `examples/go.mod` in place shows it
+  for a third module.
 - **The two `broker/` folders hold the same files.** A test fails when they differ.
 
 ### What a team copies
 
-A team copies the example's folder and the core's folder. In the copy, the team puts its own
-chart in the place of the stand-in's, and changes the two parts and the configuration.
+A team copies the example's folder and the core's folder into a repository of its own. There the
+team does five things:
 
-### The stand-in system
+1. It gives the copy a Go module, with the client of its broker as a dependency.
+2. It changes the import path of the core in the probe's `main`.
+3. It puts its own chart in the place of the sample system's.
+4. It changes the two parts and the configuration.
+5. It builds the probe's image.
+
+The page gives the exact commands for the copy (section 8).
+
+### The sample system
 
 It is one small program, which the values of its chart set to behave as each example needs. A
 team never copies it, so one program for all examples costs the reader nothing. Its image is
@@ -378,9 +436,16 @@ one value, so that the deploy and the rollback each replace every pod.
 ### The broker
 
 - **`setup` installs it with `helm`**, from the chart in the example's folder, into a namespace
-  of its own. So an example needs no program on the runner beyond what the first run needs.
-- **It is a stand-in**: one node, no stored data and a fixed login for the test. Its image is
-  named with a digest.
+  of its own. So an example needs no program on the runner beyond what the first run needs. Helm
+  3 and Helm 4 both take a bare `--wait` (`docs/proofs/p05-helm-cli.md`).
+- **It is a small broker for the test**: one node, no stored data and a fixed login.
+- **Its image goes through `images`.** The reader pulls the official `rabbitmq` image of Docker
+  Hub once into the container engine, at a digest that the page names. The configuration lists it
+  under `images`, and the chart gets the reference from the run's registry. So no run pulls the
+  image from a public registry again. The suite keeps busybox as an image archive for the same
+  reason (`e2e/harness_test.go`). Section 4 of `docs/configuration.md` tells a reader not to list
+  an image that is already in a registry. That rule is for a team's own registry, which the
+  nodes can reach in every run.
 
 ### Example 1, `amqp-workers`
 
@@ -389,23 +454,32 @@ id, and then acknowledges the message. `Send` publishes to the queue, and `Watch
 results.
 
 **The variant with the fault.** A pod acknowledges a message when it receives it. When the pod is
-stopped, it goes on taking messages for a short time after it has stopped handling them. Those
+stopped, it goes on taking messages for 2 s at least after it has stopped handling them. Those
 messages are never handled. The run fails, and the closing note counts messages that were never
 handled.
 
 ### Example 2, `amqp-leader`
 
 - **The election.** Two pods hold an election with a Kubernetes Lease. The leader alone consumes.
+- **The election's timings are set in the chart.** The working values are a lease of 15 s, a
+  renew deadline of 10 s and a retry period of 0.5 s. A pod that waits for the lease tries again
+  after one to 2.2 retry periods (`k8s.io/client-go` v0.37.3, `tools/leaderelection`,
+  `JitterFactor`; read on 2026-12-06). So a lease that was given up is taken after about 1.1 s at
+  most, and then the new leader starts to consume.
+- **When it is stopped, the leader does three things in this order.** It stops consuming. It
+  puts back the messages that it has not handled. It gives up the lease. The run passes.
 - **The trace.** For each message, the leader calls another service over HTTP, with the id. The
   probe is that service. A `setup` command installs the chart `probe-service`, which puts a
   Service into the probe's namespace. The Service selects the probe's pod by its label
-  (`docs/probe-contract.md`, section 9). The stand-in's chart takes the Service's address as a
-  value.
-- **When it is stopped, the leader gives up its lease.** The other pod takes the lease and
-  consumes after a short time. The run passes.
+  (`docs/probe-contract.md`, section 9). The sample system's chart takes the Service's address as
+  a value.
+- **The Service names its target port as a number of 1024 or above.** The probe's pod declares no
+  port and has no readiness probe (`internal/probe/pod.go`), and its program does not run as
+  root.
 
 **The variant with the fault.** The leader keeps its lease when it is stopped. Nobody consumes
-until the lease runs out, which is longer than the deadline. The run fails with the class `late`.
+until the lease runs out. That takes 14.5 s at least with the working values, which is almost
+three deadlines. The run fails with the class `late`.
 
 In each variant with a fault, both releases carry the fault, so the deploy already fails.
 
@@ -419,8 +493,10 @@ version: 1
 images:
   system: { local: rollproof-example-system:dev }
   probe:  { local: rollproof-example-amqp-workers-probe:dev }
+  broker: { local: rollproof-example-rabbitmq:dev }
 setup:
-  - [helm, upgrade, --install, rabbitmq, ./broker, --namespace, mq, --create-namespace, --wait]
+  - [helm, upgrade, --install, rabbitmq, ./broker, --namespace, mq, --create-namespace,
+     --set, "image=${images.broker.ref}", --wait]
 deploy:
   namespace: orders
   helm:
@@ -458,8 +534,13 @@ order:
 1. **Find your case.** A table from a kind of system to the folder of an example. It lists only
    the examples that are built. One line names the three that are planned.
 2. **The pattern.** The three things that a team decides: how a message goes in, where its trace
-   is read, and the deadline. This part also states the one condition on the system: the id must
-   travel from the message to the trace, in a header, in a field of the payload or in a key.
+   is read, and the deadline. This part also states two conditions on the system:
+   - The id must travel from the message to the trace, in a header, in a field of the payload or
+     in a key.
+   - Where the probe takes the place of a service that the system calls, the system must become
+     ready without that service. The probe starts only when the install is ready (contract,
+     section 7). The way out is a values file for the test. No other pod may carry the probe's
+     label, because the Service would select it too.
 3. **What each trace can show.**
 
    | Trace | Late | Lost |
@@ -468,18 +549,22 @@ order:
    | A count in metrics | yes | only roughly, because a counter goes with its pod |
    | The broker's own bookkeeping, such as offsets or the depth of a queue | yes | no: it does not show a message that a pod acknowledged and then dropped |
 
-4. **The limits to set, and the report to expect**: `limits.silence`, `limits.settle`, the
-   classes `late` and `send`, and the report's lines on a custom probe (`docs/probe-contract.md`,
-   section 11).
-5. **How to run the two examples.** The commands behave the same in bash and in fish. Each time
-   on the page is measured.
+4. **The limits to set, and the report to expect**: `limits.silence`, `limits.settle`, the limit
+   on the deadline, the classes `late` and `send`, and the report's lines on a custom probe
+   (`docs/probe-contract.md`, section 11).
+5. **How to run the two examples, and how to copy one.** The commands behave the same in bash and
+   in fish. A build names the module, as `go -C examples build` does, because `examples/` is not
+   part of the root module. The page gives the commands for the five steps of the copy (section
+   7). Each time on the page is measured.
 6. **What a pass shows, and what it does not show.**
-   - The broker is a stand-in, on one node, inside the test cluster.
+   - The broker is a small one, on one node, inside the test cluster.
    - Ten messages a second say nothing about capacity or about a backlog.
    - Nothing is said about a message that is handled twice or out of order.
-   - Where the probe stands in for a service that the system calls, that service is not tested.
+   - Where the probe takes the place of a service that the system calls, that service is not
+     tested.
    - The report's own line holds: "whatever the custom probe does not check".
-7. **The core's rules in words**, for a team that writes its probe in another language.
+7. **The core's rules in words**, for a team that writes its probe in another language. They
+   include the rule on a part's own output (section 6).
 
 The page has the form of the other pages. A status section names its sources. A claim carries
 "run" or "read" with a date. A statement about a trace that no example uses yet is marked as
@@ -517,12 +602,22 @@ of the work lists what is not verified, by name.
 They run on every pull request.
 
 - **The core.** A test controls the clock and both parts. There is one test at least for each
-  rule of section 6: a pass; a late message; a message that is seen after its deadline; a failed
-  send; a skipped send; `Watch` returning early, with an error and without one; the stop; a
-  message that is undecided at the stop; a bad setting; an id that is unknown or seen again; and
-  that `Send` is never called twice at once. Each test compares the fields of the line with the
-  table in section 3 of `docs/probe-contract.md`.
-- **The stand-in system and the parts**, as far as the floor asks.
+  rule of section 6:
+  - a pass, and a late message;
+  - a message that is seen after its deadline;
+  - a failed send, a skipped send, and a `Send` that has not returned at the deadline;
+  - a `seen` that comes before `Send` returns, and that the first decision for an id stands;
+  - `Watch` returning before the stop, with an error and without one;
+  - the stop: a message in flight at SIGTERM that is seen during the wait passes;
+  - `Watch` returning during the wait, and a message that is undecided when the core exits;
+  - a setting that is missing, and a deadline above its limit;
+  - an id that is unknown or seen again;
+  - that `Send` is never called twice at once;
+  - the fields of the closing note.
+
+  Each test compares the fields of a line with the table in section 3 of
+  `docs/probe-contract.md`.
+- **The sample system and the parts**, as far as the floor asks.
 
 ### Cluster runs
 
@@ -532,12 +627,22 @@ run them, and not copies.
 | Run | Expected |
 | --- | --- |
 | `amqp-workers/rollproof.yaml` | pass |
-| `amqp-workers/rollproof-bad.yaml` | fail in the deploy's window, class `late`; the closing note counts messages that were never handled |
+| `amqp-workers/rollproof-bad.yaml` | fail in the deploy's window, class `late`; `never_handled` is above 0 |
 | `amqp-leader/rollproof.yaml` | pass |
 | `amqp-leader/rollproof-bad.yaml` | fail in the deploy's window, class `late` |
 
+- **The harness.** The tests are in the root module's `e2e` package, under a build tag of their
+  own. They build the images with `go -C examples build` and the container engine, and they put
+  each Helm major on the `PATH` as the suite does (`hack/fetchhelm`). They read the verdict, the
+  windows and `failed_by_class` from `result.json`, and the closing note from `probe.log` in the
+  evidence folder.
+- **A run that leaves no `result.json`, or no closing note, fails its test.** No test is skipped
+  for it.
+- **Every run that should pass also asserts a margin**: `slowest_in_time_ms` is below half the
+  deadline.
 - **Helm.** The two runs that pass go under both Helm majors, because the `setup` command and the
-  charts must work with either. The two variants with a fault go under one. That is six runs.
+  charts must work with either. The two variants with a fault go under the newer one. That is six
+  runs.
 - **A workflow of its own**, `rollproof-examples.yml`. It starts by hand only, and it names its
   runner's image. Started on a commit that has no folder `examples/`, it fails. It never passes
   with nothing run.
@@ -546,25 +651,31 @@ run them, and not copies.
 
 A run settles each of them before code rests on it. The plan writes down what each run showed.
 
-1. Whether a Service in the probe's namespace reaches the probe's pod.
+1. Whether a Service in the probe's namespace reaches the probe's pod, also while the pod stops.
 2. How long nobody consumes when a leader gives up its lease, on the workstation and on a hosted
-   runner. The deadline and the limits of the examples come from this measurement, with a margin.
-3. How long RabbitMQ takes to start on a hosted runner, and how much memory it takes there.
-4. How the quality floor reaches a third Go module. On 2026-12-06, `go tool floor check` judged
-   the root module and `proofs` each under a heading of its own (run). No run has shown that it
-   finds a third module by itself.
+   runner. The deadline and the limits of the examples are the bound from the library's source
+   plus the slowest case that was measured, with a margin.
+3. How long RabbitMQ takes to start on a hosted runner, how much memory it takes there, and
+   whether the fixed login works from another pod.
+4. Whether the closing note is in `probe.log`. The core writes it after the tool asked the probe
+   to stop.
 
 ### Before the examples count as done
 
 - **Each of the four configurations gives its expected verdict five times in a row** on the
-  workstation. Timing is the main risk: a runner that is starved makes messages late in a variant
-  that should pass. The `lag` field shows that case in the report.
+  workstation, under the newer Helm major. The count alone shows little: a configuration that
+  fails 45 runs of 100 still gives five passes in a row once in twenty tries. The margin above is
+  the stronger evidence. Timing is the main risk, and `lag` shows only a starved probe, not a
+  starved system or broker.
 - **One run of the workflow on a hosted runner**, at the maintainer's word.
 - **The page's commands run as they are written**, in bash and in fish.
 - **A cold reader.** An AI agent that has not seen this design gets the page, the folders, and a
-  stand-in that is set differently: the queues have other names, and the id is in a field of the
-  payload. The agent must reach a pass, and it may change only the two parts and the
-  configuration. This is the nearest test of "a team can adopt it" that can run without a team.
+  sample system that is set differently: the queues have other names, and the id is in a field of
+  the payload. The sample system, with its chart, plays the team's system. The agent copies the
+  example's folder and the core's folder into an empty repository outside this one, as the page
+  says. Beyond the steps of that copy, it may change only the two parts and the configuration.
+  It must reach a pass. Then it must reach a fail when the sample system is set to its fault. The second run guards against a probe that passes because it reads its own
+  messages. This is the nearest test of "a team can adopt it" that can run without a team.
 
 ### Not verified by this work
 
@@ -577,8 +688,8 @@ of the later slices.
   plan and the workflow `rollproof-examples.yml`. GitHub starts a workflow by hand only when the
   default branch holds a file of its name (the tool's design, section 13). With the file there,
   the branch's own version can be started on the branch before pull request 2 is merged.
-- **Pull request 2** carries the core, the stand-in system, the two examples, the tests, the
-  page, the pointers and the record of the work.
+- **Pull request 2** carries the core, the sample system, the two examples, the tests, the page,
+  the pointers and the record of the work.
 - **The hosted run** is started at the maintainer's word, on the branch of pull request 2. No
   series of runs is started on GitHub without the maintainer's word.
 - **Before a commit**, `go tool floor fix` and then `go tool floor check` run, and the check
@@ -593,7 +704,8 @@ of the later slices.
 ## 11. Not in this work
 
 - A change to the tool. When an example shows a need for one, the need is written down as an open
-  point, and nothing is built for it.
+  point, and nothing is built for it. The first such need is known: a deadline above 8 s needs a
+  tool whose time for a probe to stop can be set.
 - A probe that the project ships and that a team only configures.
 - Interface B of section 5, two programs joined by pipes.
 - A rule on a message that is handled twice or out of order. The closing note counts the ids that
@@ -617,12 +729,14 @@ of the later slices.
 ## 13. Choices that the session made
 
 The maintainer agreed to sections 4 to 9 in conversation. These choices were made when the text
-was written, and the maintainer has not seen them before this file.
+was written, and the maintainer had not seen them before this file. The review changed items 2
+and 11.
 
-1. **`Send` gets the deadline as its time limit**, and a send that takes longer is a failed send
-   (section 6).
-2. **A send that is due while another runs is skipped**, and not sent later in a burst (section
-   6). Not chosen: to catch up, which would load the system with a burst that the probe made.
+1. **`Send` gets the deadline as its time limit**, and a send that has not returned by then is a
+   failed send (section 6).
+2. **One send at a time, and a send that is due in the meantime is skipped**, and not sent later
+   in a burst (section 6). Not chosen: to catch up, which would load the system with a burst that
+   the probe made.
 3. **Every line carries `t`, `ms` and `lag`.** A failed line carries the id in `detail`, and a
    failed send also the error's text. A part must not put a secret into an error (section 6).
 4. **The form of an id** (section 6).
@@ -635,5 +749,64 @@ was written, and the maintainer has not seen them before this file.
 9. **The two `broker/` folders hold the same files, and a test holds them to it** (section 7).
 10. **Two pull requests, the first with the workflow**, and a workflow that fails when the
     examples are not there (sections 9 and 10).
-11. **The working values**: a deadline of 5 s and a silence of 8 s (section 7).
+11. **The working values**: a deadline of 5 s, a silence of 8 s, and the election's three timings
+    (section 7).
 12. **The interface comments of section 5**, "What the three names mean".
+
+## 14. What the review left
+
+**The review.** One AI agent on an Opus model, at extra-high effort, both read from the run's
+record, on 2026-12-06. Its verdict was "sound with changes". It named no critical finding. It
+found no path to a pass that is false in the first slice, and no false statement that matters. It
+ran nothing: no cluster, no floor and no Helm. Its report is not in the repository.
+
+**What the session checked itself**, each against its source, before a change was made:
+
+- the retry of a pod that waits for a lease, and how long a lease stays valid
+  (`k8s.io/client-go` v0.37.3, `tools/leaderelection/leaderelection.go`);
+- that fail outranks not verified in one window (the tool's design, section 10);
+- that gofloor finds every module, and reads a `floor.json` in each
+  (`internal/repo/load.go` of v0.2.0);
+- that the probe's pod declares no port and no readiness probe (`internal/probe/pod.go`);
+- that the suite loads busybox through an archive (`e2e/harness_test.go`);
+- that `result.json` holds `failed_by_class` (`internal/report/result.go`), and that the evidence
+  folder holds `probe.log` (`internal/run/run.go`);
+- Helm's `--wait` under both majors (`docs/proofs/p05-helm-cli.md`).
+
+**What changed, by the review's finding:**
+
+| Finding | Change | Section |
+| --- | --- | --- |
+| `Watch`'s `ctx` at the stop was not defined, and a plan that ended it at SIGTERM would fail a correct system's rollback | `Watch` reads through the wait; the core does not wait for it afterwards; the sample `Watch` obeys its `ctx` | 5, 6, 9 |
+| A `Send` that has not returned by its deadline had no rule | One send at a time; the id is recorded before the call; the first decision stands; a fourth row in the table | 6, 9 |
+| The deadline of 5 s was about 0.5 s above the slowest change of leader at a retry period of 2 s | The chart sets the three timings; a retry period of 0.5 s; the order of the leader's stop | 7 |
+| Nothing limited the deadline | A limit of 8 s; see the question below | 6, 11 |
+| "An example is a start" left out four steps, and the cold reader did not test them | The criterion and section 7 list the steps; the cold reader copies into an empty repository and must also reach a fail | 1, 7, 8, 9 |
+| A system whose readiness needs the service that the probe replaces never becomes ready | The page states the condition and the way out | 8 |
+| Five runs in a row show little | A margin in every run that should pass; the count's worth is stated | 6, 9 |
+| Nothing said what program drives the cluster runs | The harness is named; the closing note has fixed fields | 6, 9 |
+| The floor's reach was an open point that reading closes | It is stated in section 7; no `floor.json` under `examples/` | 7, 9 |
+| Smaller points | The broker's image through `images`; 2 s in example 1's fault; ids that sort; a part's own output; the Service's port; `go -C examples build`; wording | 2, 4, 6, 7, 8 |
+
+**Not taken.** The review proposed one shared folder for the broker's chart, in the place of two
+copies and a test. The two copies stay: `./broker` goes on working after a team copies an
+example's folder, which is one path fewer to mend. The maintainer agreed to that layout in
+conversation.
+
+**Carried from the review as not verified.** The reviewer wrote three things from memory and read
+no source for them: how a Service treats a pod that is stopping, how the AMQP client treats a
+`ctx` during a write that blocks, and Docker Hub's limits on pulls. Open point 1 covers the first
+with a run. The rule "one send at a time" does not depend on the second.
+
+**The question for the maintainer: the limit of 8 s on the deadline.** In conversation the
+maintainer agreed to this rule: a message that is undecided at the stop gets no line, and the
+note counts it. The review showed what that costs with a deadline above 8 s: the messages of the
+last seconds of a run are never judged. Two ways:
+
+1. **Refuse a deadline above 8 s.** This is what the text now says. A team whose rule is longer
+   cannot use the core until the tool's time for a probe to stop can be set.
+2. **Allow any deadline, as agreed in conversation**, and state the gap on the page.
+
+**Changes to what the maintainer agreed to in conversation**, for the review of this file: the
+limit above; the cold reader's task; the margin beside the five runs; the broker's image through
+`images`; and the word "sample system" for "stand-in system".
