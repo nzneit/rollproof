@@ -7,8 +7,8 @@ on a Fable model, between 2026-12-04 and 2026-12-06. A review followed on 2026-1
 on an Opus model, at extra-high effort, read the whole text against the probe contract, the tool's
 design and the repository. The session checked the findings that change the design against their
 sources. This text carries the corrections. Section 13 lists the choices that the session made
-alone. Section 14 lists what the review changed, what was not taken, and the one question that it
-leaves for the maintainer. The maintainer has not yet approved this written form.
+alone. Section 14 lists what the review changed, what was not taken, and the maintainer's ruling
+on the one question that it left. The maintainer has not yet approved this written form.
 
 ## 1. Purpose
 
@@ -278,7 +278,7 @@ and the contract asks a probe to write the line of every check that is still in 
 (`docs/probe-contract.md`, section 7). With a longer deadline, a message that is sent near the end
 of the last window could get no line, and a loss there would never be judged. So the core refuses
 a longer deadline, with a text that names the 10 s. The review proposed this limit, and the
-maintainer has not ruled on it (section 14).
+maintainer ruled for it on 2026-12-06 (section 14).
 
 ### Sending
 
@@ -798,15 +798,18 @@ no source for them: how a Service treats a pod that is stopping, how the AMQP cl
 `ctx` during a write that blocks, and Docker Hub's limits on pulls. Open point 1 covers the first
 with a run. The rule "one send at a time" does not depend on the second.
 
-**The question for the maintainer: the limit of 8 s on the deadline.** In conversation the
-maintainer agreed to this rule: a message that is undecided at the stop gets no line, and the
-note counts it. The review showed what that costs with a deadline above 8 s: the messages of the
-last seconds of a run are never judged. Two ways:
+**The maintainer's ruling: the limit of 8 s on the deadline.** In conversation the maintainer
+had agreed to this rule: a message that is undecided at the stop gets no line, and the note
+counts it. The review showed what that costs with a deadline above 8 s: the messages of the last
+seconds of a run are never judged. The session put two ways to the maintainer and advised the
+first:
 
-1. **Refuse a deadline above 8 s.** This is what the text now says. A team whose rule is longer
-   cannot use the core until the tool's time for a probe to stop can be set.
+1. **Refuse a deadline above 8 s.** A team whose rule is longer cannot use the core until the
+   tool's time for a probe to stop can be set.
 2. **Allow any deadline, as agreed in conversation**, and state the gap on the page.
 
-**Changes to what the maintainer agreed to in conversation**, for the review of this file: the
-limit above; the cold reader's task; the margin beside the five runs; the broker's image through
-`images`; and the word "sample system" for "stand-in system".
+The maintainer ruled for the first on 2026-12-06. Sections 6 and 11 carry it.
+
+**Other changes to what the maintainer agreed to in conversation**, for the review of this file:
+the cold reader's task; the margin beside the five runs; the broker's image through `images`; and
+the word "sample system" for "stand-in system".
