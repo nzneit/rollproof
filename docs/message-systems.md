@@ -13,7 +13,7 @@ These statements are run, on one workstation, on 2026-12-09. The engine was nerd
 - Example 1 passed under Helm 3.22.1 and under Helm 4.3.2.
 - Example 2 passed under Helm 3.22.1 and under Helm 4.3.2.
 - Each variant with a fault, `rollproof-bad.yaml`, failed under Helm 4.3.2.
-- Each of these six runs gave its expected verdict once.
+- Each of these six runs gave its expected verdict once. Then each of the four configurations gave its expected verdict five times in a row under Helm 4.3.2, in twenty runs (run, 2026-12-09).
 
 The commands of section 6 were run as written, each line once in bash and once in fish (run, 2026-12-09). Each line did the same in both shells. Each block ends with a run of the tool, and all six runs gave `rollproof: PASS`.
 

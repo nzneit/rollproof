@@ -491,8 +491,10 @@ lease of 15 s. Each run that passes has `send_failed=0`, `skipped=0`, `seen_agai
 
 **What the count is worth.** The count shows little: a configuration that fails 45 runs of 100
 still gives five passes in a row once in twenty tries (spec, 9). The stronger evidence is the
-margin. In every run that passed, `slowest_in_time_ms` was below half the deadline of 5 s, which
-is 2,500: the largest was 933, in example 2.
+margin. In each of the ten of these twenty runs that passed, `slowest_in_time_ms` was below half
+the deadline of 5 s, which is 2,500: the largest was 933, in example 2. Not every run that passed
+on this day had that margin: the page's run of example 2 in bash, under "The page's commands",
+passed with `slowest_in_time_ms=4970`, from a stall before its steady window.
 
 **The broker.** Every run measured the broker, and none logged `broker: not measured`. Its pod
 became ready 12 s to 23 s after it was created, and its memory was 117760000 to 164651008 bytes.
@@ -569,7 +571,138 @@ would have failed this run on its margin, though every window passed.
 
 ## The cold reader
 
-To come in Task 13.
+**What was checked.** Whether an agent that has seen neither the spec nor this plan can copy
+example 1 into an empty repository by the page alone, reach a pass, and then reach a fail with the
+sample system set to its fault (spec, 9).
+
+**The brief.** Task 13's Step 4, in `PLAN/07-the-page-and-delivery.md`, lines 224 to 239, given
+word for word, with `<clone>` and `<work>` replaced by their paths and nothing else changed. Four
+lines of setting came before it, outside the brief and not part of it:
+
+- its working folder was `WORK/team`, the brief's "this repository";
+- it was to start no other agent;
+- any commit that it made was to carry no mark of an AI;
+- it was to write its report to `WORK/reader-<n>-report.md`, and answer with that path and one
+  line for each run.
+
+They hold rules of the run, and nothing of the page, the spec or the plan.
+
+**The repository.** `WORK/team`, made with `git init`, holds `chart/`, a copy of
+`examples/system/chart`, and two values files: `system-values.yaml` with `queue: billing.in`,
+`resultQueue: billing.out` and `idFrom: field:invoice`, and `system-values-fault.yaml` with those
+three lines and `fault: ack-on-receipt`. They are its one commit, `cff6d44`. `<clone>` is a clean
+clone of this branch, with `bin/rollproof` built from it. The images `rollproof-example-system:dev`
+and `rollproof-example-rabbitmq:dev` were in nerdctl, and `<work>/helm-only` held Helm 4.3.2.
+
+**The checks**, made by the worker after each reader, and not taken from its report:
+
+```
+diff -r <clone>/examples/internal/msgprobe WORK/team/rollout-test/internal/msgprobe
+git -C WORK/team status --short
+jq -r .verdict <first results folder>/result.json
+jq -c "[.verdict, (.windows[] | [.name, .result, .failed_by_class])]" <second results folder>/result.json
+tail -n 1 <second results folder>/evidence/probe.log
+```
+
+### Reader 1
+
+**The agent.** The run's record gives: `Cold reader: follow the message-systems page |
+model=sonnet | effort=high | answers: 26 claude-sonnet-5-5`. The clone was at `c6b95b9`.
+
+**What it did.** It reached both verdicts. Beside the files that Step 4 allows, it added
+`rollout-test/amqp-workers/rollproof-fault.yaml`, a copy of `rollproof.yaml` that names
+`system-values-fault.yaml`, and made its second run with it. The page did not say how to run with
+other values. Before its first run, one run was rejected for a chart path, and ran no cluster.
+
+**The five results.**
+
+| Check | Result |
+| --- | --- |
+| `diff -r` of the core | nothing |
+| `git status --short` | `?? bin/` and `?? rollout-test/`; beside the copy, `probe/main.go`, its test, `rollproof.yaml` and the module's two files differ from the example's, and `rollproof-fault.yaml` was added |
+| The first verdict | `pass` |
+| The second `jq` line | `["fail",["steady","pass",{}],["deploy","fail",{"late":11}],["rollback","not-run",{}]]` |
+| The second closing note | `msgprobe: done sent=461 in_time=450 late=11 late_then_handled=0 never_handled=11 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=35 slowest_late_ms=0` |
+
+The first run's closing note had `sent=615 in_time=615 late=0`. The second has `late` in the
+deploy's window and `never_handled` above 0, so the probe does not pass by reading its own
+messages.
+
+**What the page left it to guess**, from its report:
+
+1. What a `chart:` path is relative to. It first wrote `../../../chart`, and the tool answered
+   `deploy.helm.previous.version: required for a chart that is not a path [config-rejected]`,
+   which does not say that the path leads nowhere.
+2. That an entry under `values:` may be the path of a values file, and that the order counts.
+3. How `send` and `watch` change when the id is a field of a JSON body, and what `watch` does
+   with a result body that it cannot read.
+4. That step 2 is one line: it used `sed`. It called the tool by its path.
+5. The engine: it used nerdctl, as the page says for that engine.
+6. How to run the copy with a second values file: it made a second configuration file.
+7. What the copied `rollproof-bad.yaml` is to the team.
+8. That the closing note's `sent` follows from ten messages a second.
+
+**Its evidence** is in `WORK/reader-1/`: the three results folders (the pass, the fail and the
+rejected run), and its untracked files of `WORK/team` under `WORK/reader-1/team/`. Then
+`WORK/team` was put back to `cff6d44` with `git clean -fdx`, and the image
+`rollout-test-probe:dev` was removed.
+
+### The page's mend
+
+By Step 4, a reader that changed another file means a mend of the page, in a commit of its own,
+and a new reader on the same brief. The commit is `83f7bc5`. In section 6 it says that a path is
+relative to the configuration file's folder, with the tool's answer for a chart path that leads
+nowhere. It says that an entry under `values:` may be a values file, and that a later entry wins.
+It says how to make a run with other values by changing that entry, and what `rollproof-bad.yaml`
+is to the team. It says how `send` and `watch` change for an id in a JSON field. The clone was
+then brought to `83f7bc5`.
+
+### Reader 2
+
+**The agent.** The run's record gives: `Cold reader 2: follow the message-systems page |
+model=sonnet | effort=high | answers: 23 claude-sonnet-5-5`. The clone was at `83f7bc5`.
+
+**What it did.** It stayed inside Step 4's files and reached both verdicts. For its second run it
+changed the values file's path in `rollproof.yaml`, as the page says, so the file ends with
+`system-values-fault.yaml`.
+
+**The five results.**
+
+| Check | Result |
+| --- | --- |
+| `diff -r` of the core | nothing |
+| `git status --short` | `?? bin/` and `?? rollout-test/`; beside the copy, only `probe/main.go`, its test, `rollproof.yaml` and the module's two files differ from the example's; `bin/probe` is the output of the page's build line |
+| The first verdict | `pass` |
+| The second `jq` line | `["fail",["steady","pass",{}],["deploy","fail",{"late":11}],["rollback","not-run",{}]]` |
+| The second closing note | `msgprobe: done sent=445 in_time=434 late=11 late_then_handled=0 never_handled=11 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=14 slowest_late_ms=0` |
+
+The first run's closing note had `sent=603 in_time=603 late=0`.
+
+**What the page left it to guess**, from its report:
+
+1. Who makes the Secret for `AMQP_URL`, and in which namespace. It kept the inline `guest` login
+   of the test broker; a real login would have stopped it.
+2. That the tool must be on the `PATH`: it called `<clone>/bin/rollproof` by its path, and used
+   nerdctl for `docker`.
+3. That the copy block needs the images of the first block, which the page says only after the
+   block. They were already in the engine.
+4. That the copied `broker/` folder comes along; `setup`'s `./broker` relies on it, and it worked.
+5. That step 2 comes before the sixth line, while that line also shows the failure; it ran the
+   line once before step 2 to see the failure.
+6. How to choose a deadline for its system: it kept the example's 5 s and 8 s.
+7. That a values file's path is relative like any other path; the page says so of paths in
+   general. The report's `system-values.yaml` confirmed it.
+8. The code for an id in a JSON field: the page gives a list and no code, so it wrote its own
+   helper and test. `gofmt` moved the import line.
+9. Whether to run `go mod tidy`: `go test` passed after `go get` without it.
+
+None of these is a trigger for a mend under Step 4. Guesses 1, 3 and 7 would stop a team, and go
+to the whole-branch review to weigh.
+
+**Its evidence** is in `WORK/reader-2/`: the two results folders. `WORK/team` stays as reader 2
+left it.
+
+**Date.** 2026-12-09.
 
 ## The hosted run
 
@@ -587,62 +720,183 @@ To come in Task 14.
 
 ## Not verified
 
-- The Service's reach was shown by one run, with a busybox probe and a caller that connects every
-  0.2 s. It is not verified under another load or with another probe (2026-12-09).
-- The chart `probe-service` under Helm 3 in a cluster: Task 2 rendered it with `helm template`
-  under both majors and installed it under Helm 4 alone. Task 10's cluster runs under Helm 3
-  install it (2026-12-09).
-- The probe's own failure line in a cluster. In example 1's first run the probe exited within a
-  second, and the tool could not follow its log: `probe.log` was 0 bytes, with the reason
-  `internal-error`. The line `probe: ...` that the probe writes before `Main` was not seen. A unit
-  test sees only the error of `connect` that the line carries (2026-12-09).
-- The probe's declares, channel and consumer after a successful dial: no unit test runs them, and
-  only the cluster runs of example 1 do (2026-12-09).
-- Example 1 under Helm 3: Task 7 ran it under Helm 4 alone. Task 8's runs cover Helm 3
-  (2026-12-09).
-- RabbitMQ's time to start and its memory: Task 7 did not measure them (2026-12-09).
-- Example 1's verdicts were each seen once, on the workstation (2026-12-09).
-- The broker's start and memory on a hosted runner: Task 8 measured them on the workstation alone.
-  The harness's line `broker: not measured: ...` was not seen, because every run measured
-  (2026-12-09).
-- The harness's own failure paths: no run had an engine, a Helm binary, a build or an image that
-  failed in `prepareExamples`, nor a results folder without `result.json` or a closing note, nor
-  a run past its 15-minute limit, nor an exit code that does not fit its verdict. Unit tests cover
-  only the reading of a results folder (2026-12-09).
-- Example 1's three cluster runs under the harness were each seen once (2026-12-09).
-- Why `TestExampleAMQPWorkers/helm-4` took 203.49 s, against 121.98 s for the Helm 3 run before
-  it, which also held the preparation. The cause was not looked into (2026-12-09).
-- Example 2's verdicts were each seen once by hand and once under the harness, on the
-  workstation (2026-12-09).
-- The sample system's Role, ServiceAccount and RoleBinding were not read from the cluster. The
-  runs show them only through the election: the pods ran as the service account `orders`, read,
-  made and renewed the lease, and logged no `forbidden` (2026-12-09).
-- Which pod held the lease is read from each pod's own log, by the line `Successfully acquired
-  lease`. The Lease object's `holderIdentity` was not read, so that it is the pod's name from
-  `POD_NAME` is not seen directly (2026-12-09).
-- The times of the lease's hand-over come from the pods' log lines, one reading each, and are not
-  measured by the tool (2026-12-09).
-- That one pod at a time led is inferred from each pod's own lines `Successfully acquired lease`
-  and `system: stopped`, in their order. The Lease object was not read (2026-12-09).
-- Every hand-over time is measured from a line `system: stopped`. That the leader had given up
-  the lease when it wrote that line rests on Task 9's code, not on the runs' evidence
-  (2026-12-09).
-- The service account `orders` is shown only in the previous release's render,
-  `evidence/pods/deploy-before.json`. The candidate's pods were not read for it (2026-12-09).
-- Example 2's probe under a request that is not the system's call: no run sent one, so its
-  answer of the class 4xx was seen only in unit tests. That such a request writes no line of
-  output is checked by no test (2026-12-09).
-- The paths of the probe's `watch` after it listens: a `Serve` that fails before the stop, and a
-  shutdown that passes its limit of 1 s. No test and no run went through them (2026-12-09).
-- That the probe's server writes no log is shown by the three cluster runs, whose `probe.log`
-  holds no line of it, and by no unit test (2026-12-09).
-- Example 2's probe's channel and declare after a successful dial: no unit test runs them, and
-  only example 2's runs do (2026-12-09).
-- Why `TestExampleAMQPLeader/helm-4` took 152.66 s, against 123.69 s for the Helm 3 run before
-  it. The cause was not looked into (2026-12-09).
+Each item names what was not verified and why. Where a later run closed an item that an earlier
+task listed, the item says what closed it. Dates are 2026-12-09.
 
-Task 13 completes this list.
+### What the page names
+
+- **A broker as a managed service.** Every run used RabbitMQ 4.4.1 in a pod of the test cluster.
+- **arm64.** Every run was on linux/amd64, and the first block pulls RabbitMQ's image for
+  `linux/amd64` alone.
+- **Docker.** Every run on the workstation used nerdctl 2.4.2. The workflow runs on Docker, and
+  has not run (below).
+- **Podman.** No run used it.
+- **The three planned examples**, MQTT, Kafka and gRPC. None is built.
+
+### Until Task 14
+
+- **The workflow `rollproof-examples.yml`** has not run on GitHub. It starts at the maintainer's
+  word, in Task 14.
+- **Open point 2 on a hosted runner.** `S` is the workstation's alone (933); the hosted runner's
+  number comes from Task 14's run.
+- **Open point 3 on a hosted runner.** The broker's time to start and its memory were measured on
+  the workstation alone.
+
+### What the review wrote from memory (spec, 14)
+
+- **How a Service treats a pod that is stopping.** Open point 1 showed it with one run: the
+  Service reached the probe's pod for 7 s after the stop was asked. It is not verified under
+  another load or with another probe.
+- **How the AMQP client treats a `ctx` during a write that blocks.** This work showed nothing of
+  it. No run had a broker that stopped reading, and the rule "one send at a time" does not depend
+  on it.
+- **Docker Hub's limits on pulls.** This work showed nothing of them. The workstation pulled
+  RabbitMQ's image once and then took it from the engine's store.
+
+### The broker's measurement
+
+- **No run logged `broker: not measured`.** Every one of the 26 runs under the harness measured
+  the broker: three of Task 8, three of Task 10 and the twenty. So the harness's path for a
+  failed measurement never ran.
+- **Why the broker became ready in 12 s to 23 s in the twenty runs**, against 2 s to 3 s in the
+  six runs before them. The cause was not looked into.
+
+### Checks that died or were skipped
+
+- **No check of this task died.** The twenty runs, the six runs of the page's commands, the
+  cold readers' checks and each floor check gave a result.
+- **The floor compiles the tests under the tag `examples` and does not run them.** They ran by
+  hand: the six runs of Tasks 8 and 10, and the twenty.
+- **The page's commands under Helm 3.** Step 3 ran them with Helm 4.3.2 alone on the `PATH`.
+- **The copy with a login from a Secret.** Both cold readers kept the inline `guest` login, so the
+  page's advice on a Secret for `AMQP_URL` was not run.
+- **Fish's own configuration.** `fish -c` read the user's `config.fish`; what it does was not
+  read, beyond `go`, `nerdctl` and `helm` being found and each line doing the same.
+
+### The runs and their margin
+
+- **The margin is read from the closing note of the whole run.** The page's run of example 2 in
+  bash passed with `slowest_in_time_ms=4970`, above half the deadline, from a stall before its
+  steady window. The harness would have failed that run, though its windows passed.
+- **Why the calls of that run stalled for 5.3 s** after the first call was refused. The cause was
+  not looked into. The refused first call is in six of example 2's ten runs among the twenty, and
+  passed at the next call.
+- **The harness's own failure paths.** No run had an engine, a Helm binary, a build or an image
+  that failed in `prepareExamples`. None left a results folder without `result.json` or a closing
+  note, ran past its limit of 15 minutes, or had an exit code that does not fit its verdict. Unit
+  tests cover only the reading of a results folder.
+- **The runs under Helm 3** were each seen once: the configurations that pass, in Tasks 8 and 10.
+  The twenty runs were under Helm 4.3.2 alone, as the spec asks.
+- **The page's times come from a warm machine.** The engine held every image it pulls, and Go's
+  build cache was warm. A first run on another machine was not timed.
+- **Why `TestExampleAMQPWorkers/helm-4` took 203.49 s in Task 8, and
+  `TestExampleAMQPLeader/helm-4` 152.66 s in Task 10.** The twenty runs under Helm 4.3.2 took
+  161.66 s to 190.62 s, so the cause was not pursued.
+
+### The core
+
+- **Rules seen only through a stand-in.** The id `…02` of the test of a skipped send is checked
+  only through the stand-in's `Send`. The counts of the closing note in `TestMainStopsOnSIGTERM`
+  are not asserted.
+- **Races of the stop.** A stop in the microseconds after the loop's check that does not block,
+  and `stop` and `watchDone` ready at the same time, which gives code 0 or 1. No test makes either.
+- **When the deadline starts.** No test pins that the deadline's instant is read after the id is
+  opened.
+- **The core in a real pod.** Closed by the cluster runs of Tasks 8 and 10, and by the twenty.
+
+### The sample system
+
+- **Closed by Task 7's run that passes:** the durable declare, `Qos`, `Consume`, `Cancel`,
+  `putBack`, the exit with 0 after SIGTERM, and `/readyz`. Four pods logged `system: stopped`
+  after Kubernetes stopped their container.
+- **`NotifyClose`.** The broker never went away in a run.
+- **Whether `putBack` had a message to put back.** The log does not say.
+- **Three paths that no test runs:** the log of `settle` after a failed `Ack` or `Nack`,
+  `takeAndDrop` with a channel that closes early, and the `Close` error after a clean stop.
+- **A trace in flight at SIGTERM, shown and then put back.** Every run that passed had
+  `seen_again=0`, so no run showed the case.
+
+### The charts
+
+- **Closed by the runs:** both charts installed under Helm 4.3.2 and under Helm 3.22.1, the broker
+  under the official image, and `guest` from other pods. The chart `probe-service` installed under
+  Helm 3.22.1 in Task 10's run.
+
+### Example 1
+
+- **The probe's own failure line in a cluster.** In example 1's first run the probe exited within
+  a second, and the tool could not follow its log: `probe.log` was 0 bytes, with the reason
+  `internal-error`. The line `probe: ...` that the probe writes before `Main` was not seen. A unit
+  test sees only the error of `connect` that the line carries.
+- **The probe's declares, channel and consumer after a successful dial.** No unit test runs them;
+  only the cluster runs do.
+
+### Example 2
+
+- **The Role, the ServiceAccount and the RoleBinding were not read from the cluster.** The runs
+  show them only through the election: the pods ran as the service account `orders`, read, made
+  and renewed the lease, and logged no `forbidden`.
+- **The Lease's `holderIdentity` was not read.** Which pod held the lease is read from each pod's
+  own line `Successfully acquired lease`.
+- **One leader at a time is inferred** from each pod's own lines `Successfully acquired lease`
+  and `system: stopped`, in their order.
+- **The times of the lease's hand-over** come from the pods' log lines, one reading each. That the
+  leader had given up the lease when it wrote `system: stopped` rests on Task 9's code.
+- **The service account `orders`** is shown only in the previous release's render,
+  `evidence/pods/deploy-before.json`.
+- **The order of a lost lease.** client-go gives up the lease before the leader's work ends, so a
+  waiting pod can start while that work still runs. No run lost a lease.
+- **A request that is not the system's call.** No run sent one, so the answer of the class 4xx
+  was seen only in unit tests. That such a request writes no line of output is checked by no test.
+- **The paths of the probe's `watch` after it listens:** a `Serve` that fails before the stop, and
+  a shutdown past its limit of 1 s. No test and no run went through them.
+- **That the probe's server writes no log** is shown by the runs' `probe.log`, and by no unit
+  test.
+- **Example 2's probe's channel and declare after a successful dial.** No unit test runs them;
+  only example 2's runs do.
 
 ## The agents
 
-To come in Task 14.
+Each agent that worked on the plan up to the second cold reader, from the run's record. The
+record gives each agent's model and effort, and the model that wrote its answers. The worker of
+Task 13 is one agent, resumed for the record's last parts after each cold reader. The agents after
+this commit, Task 13's reviewer, the whole-branch review, Task 14's agents and the acceptance, are
+added in Task 14.
+
+| Task | The agent's work, as the record names it | Model | Effort | Model of its answers |
+| --- | --- | --- | --- | --- |
+| 1 | Implement Task 1: the workflow | sonnet | high | `claude-sonnet-5-5` |
+| 1 | Review Task 1 (spec + quality) | opus | high | `claude-opus-5-5` |
+| 2 | Implement Task 2: probe's Service | sonnet | high | `claude-sonnet-5-5` |
+| 2 | Review Task 2 (spec + quality) | opus | high | `claude-opus-5-5` |
+| 2 | Re-review Task 2 fix round 1 | opus | high | `claude-opus-5-5` |
+| 3 | Implement Task 3: settings and ledger | opus | high | `claude-opus-5-5` |
+| 3 | Review Task 3 (spec + quality) | opus | high | `claude-opus-5-5` |
+| 4 | Implement Task 4: loop and Main | opus | high | `claude-opus-5-5` |
+| 4 | Review Task 4: loop and Main | opus | high | `claude-opus-5-5` |
+| 4 | Re-review Task 4 fix round 1 | opus | high | `claude-opus-5-5` |
+| 5 | Implement Task 5: sample system | opus | high | `claude-opus-5-5` |
+| 5 | Review Task 5: sample system | opus | high | `claude-opus-5-5` |
+| 6 | Implement Task 6: two charts | opus | high | `claude-opus-5-5` |
+| 6 | Review Task 6: two charts | opus | high | `claude-opus-5-5` |
+| 6 | Re-review Task 6 fix round 1 | opus | high | `claude-opus-5-5` |
+| 7 | Implement Task 7: example 1 | opus | high | `claude-opus-5-5` |
+| 7 | Review Task 7: example 1 | opus | high | `claude-opus-5-5` |
+| 8 | Implement Task 8: cluster runs harness | opus | high | `claude-opus-5-5` |
+| 8 | Review Task 8: cluster runs harness | opus | high | `claude-opus-5-5` |
+| 8 | Re-review Task 8 fix round 1 | opus | high | `claude-opus-5-5` |
+| 9 | Implement Task 9: the election | opus | high | `claude-opus-5-5` |
+| 9 | Review Task 9: the election | opus | high | `claude-opus-5-5` |
+| 9 | Re-review Task 9 fix round 1 | opus | high | `claude-opus-5-5` |
+| 10 | Implement Task 10: example 2 | opus | high | `claude-opus-5-5` |
+| 10 | Review Task 10: example 2 | opus | high | `claude-opus-5-5` |
+| 10 | Re-review Task 10 fix round 1 | opus | high | `claude-opus-5-5` |
+| 11 | Implement Task 11: the page | sonnet | high | `claude-sonnet-5-5` |
+| 11 | Review Task 11: the page | opus | high | `claude-opus-5-5` |
+| 11 | Re-review Task 11 fix round 1 | opus | high | `claude-opus-5-5` |
+| 11 | Re-review Task 11 fix round 2 | opus | high | `claude-opus-5-5` |
+| 12 | Implement Task 12: the pointers | sonnet | high | `claude-sonnet-5-5` |
+| 12 | Review Task 12: the pointers | opus | high | `claude-opus-5-5` |
+| 13 | Implement Task 13 Part A: the runs | opus | high | `claude-opus-5-5` |
+| 13 | Cold reader: follow the message-systems page | sonnet | high | `claude-sonnet-5-5` |
+| 13 | Cold reader 2: follow the message-systems page | sonnet | high | `claude-sonnet-5-5` |
