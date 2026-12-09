@@ -65,7 +65,20 @@ that a probe writes 7 s after it was asked to stop.
 
 ## The floor and the third module
 
-To come in Task 3.
+**What was checked.** Whether the floor finds the examples' module, `examples/`, as a third
+module and passes it.
+
+**Command**, from the repository's root: `go tool floor fix`, then `go tool floor check`.
+
+**What the run showed.** The check ended `Result: PASS` and printed three headings: `.`,
+`examples` and `proofs`. Under `examples`, the lines of `test` and of `crap`:
+
+```
+test              ok      1.1 s   host linux/amd64, seed 2954216764607733152
+crap              ok      0.1 s   14 functions judged
+```
+
+**Date.** 2026-12-09.
 
 ## The cluster runs
 
