@@ -9,6 +9,10 @@ design and the repository. The session checked the findings that change the desi
 sources. This text carries the corrections. Section 13 lists the choices that the session made
 alone. Section 14 lists what the review changed, what was not taken, and the maintainer's ruling
 on the one question that it left. The maintainer approved this written form on 2026-12-09.
+On 2026-12-09, after the merge of the first slice, the maintainer ruled that section 9's margin is
+read over the judged windows (the text now says so). The maintainer also ruled that section 10's
+count of Fable agents stands at one, because it counts the agents that the plan starts and not the
+session's controller.
 The first slice is built, on 2026-12-09, and its record is
 `docs/plans/2026-12-09-message-system-examples/record.md`.
 The plan is `docs/plans/2026-12-09-message-system-examples/`.
@@ -641,8 +645,12 @@ run them, and not copies.
   evidence folder.
 - **A run that leaves no `result.json`, or no closing note, fails its test.** No test is skipped
   for it.
-- **Every run that should pass also asserts a margin**: `slowest_in_time_ms` is below half the
-  deadline.
+- **Every run that should pass also asserts a margin over the judged windows.** The margin is the
+  largest `ms` of the lines with `"ok":true` in `evidence/probe.log` whose `t` is at or after the
+  steady window's start in `evidence/windows.json`. It is below half the deadline. Section 6
+  gives the reason: a miss before that window costs nothing. The closing note's
+  `slowest_in_time_ms` also counts the install window, so the harness logs it beside the figure
+  and does not assert it.
 - **Helm.** The two runs that pass go under both Helm majors, because the `setup` command and the
   charts must work with either. The two variants with a fault go under the newer one. That is six
   runs.

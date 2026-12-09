@@ -80,16 +80,20 @@ given up: a retry period of 0.5 s times 2.2 (`k8s.io/client-go` v0.37.3,
 **How `S` is read.** Decision 11's `S`, and the margin of spec section 9 that a run that passes
 asserts, are read as "of the judged windows": the largest `ms` of the lines with `"ok":true` in
 `evidence/probe.log` whose `t` is at or after the steady window's start in `evidence/windows.json`.
-This departs from the letter of spec section 9, which names the closing note's
+This departed from the letter of spec section 9 as it then stood, which names the closing note's
 `slowest_in_time_ms`, and the controller ruled it after the whole-branch review. The reason is spec
 section 6: misses before the windows cost nothing. The ten runs above give the same numbers under
 both readings, so `S` stays 933.
 
-The maintainer has not ruled on this reading of spec section 9. The word for the hosted run, on
-2026-12-09, answered a question that named it. The question read: "The margin check reads over the
-judged windows (ruling R42), not the whole run as spec §9 literally says". The answer was "Push and
-run". Whether the spec's text changes to match is left to the maintainer, and pull request 2's body
-asks it.
+The maintainer had not ruled on this reading of spec section 9 when the hosted run started. The
+word for the hosted run, on 2026-12-09, answered a question that named it. The question read:
+"The margin check reads over the judged windows (ruling R42), not the whole run as spec §9
+literally says". The answer was "Push and run". Whether the spec's text changes to match was left
+to the maintainer, and pull request 2's body (#34) asked it. On 2026-12-09, after the merge of #34
+and #40, the maintainer ruled that the text of spec section 9 changes to match this reading. The
+harness already asserts it, and `docs/testing.md` states it. A margin over the whole closing note
+would fail a run for a miss before the steady window, and spec section 6 says that such a miss
+costs nothing. The spec's text now says so.
 
 **The values as they now stand**, in each of the four configurations:
 
@@ -1109,8 +1113,13 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   the commits up to `bf101e4`. Its body is `WORK/pr2-body`, and it asks the maintainer two
   questions. The first is whether the text of spec section 9 changes to match the margin's
   reading. The second is whether the count of Fable agents stands: the controller's first 87
-  answers came from Fable, beside the one acceptance agent (spec section 10). This record has
-  no answer to either.
+  answers came from Fable, beside the one acceptance agent (spec section 10). This record had
+  no answer to either when #34 merged.
+- **The maintainer answered both on 2026-12-09, after #34 and #40 were merged.** The text of spec
+  section 9 changes to match the margin over the judged windows, and the spec's text now says so.
+  The count of Fable agents stands at one, the final acceptance. Spec section 10 counts the agents
+  that the plan starts, and the session's controller is not one of them. Its model was the
+  session's, and the record names its first 87 answers as Fable's.
 
 ### What the review wrote from memory (spec, 14)
 
@@ -1160,15 +1169,17 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 ### The runs and their margin
 
-- **The margin is read over the judged windows, which departs from the letter of spec section
-  9.** The harness reads it from `evidence/probe.log` and `evidence/windows.json` ("How `S` is
-  read", under "Open point 2"). The page's run of example 2 in bash has `slowest_in_time_ms=4970`
-  in its note, from a stall before its steady window, and 768 in its judged windows. The harness
-  as it was before would have failed that run, though its windows passed. The maintainer gave the
-  word for the hosted run on 2026-12-09 to a question that named this reading. The question read:
-  "The margin check reads over the judged windows (ruling R42), not the whole run as spec §9
-  literally says". The answer was "Push and run". Whether the spec's text changes to match is left
-  to the maintainer, and pull request 2's body asks it.
+- **The margin is read over the judged windows, which departed from the letter of spec section 9
+  as it then stood.** The harness reads it from `evidence/probe.log` and `evidence/windows.json`
+  ("How `S` is read", under "Open point 2"). The page's run of example 2 in bash has
+  `slowest_in_time_ms=4970` in its note, from a stall before its steady window, and 768 in its
+  judged windows. The harness as it was before would have failed that run, though its windows
+  passed. The maintainer gave the word for the hosted run on 2026-12-09 to a question that named
+  this reading. The question read: "The margin check reads over the judged windows (ruling R42),
+  not the whole run as spec §9 literally says". The answer was "Push and run". Whether the spec's
+  text changes to match was left to the maintainer, and pull request 2's body (#34) asked it. On
+  2026-12-09, after #34 and #40 were merged, the maintainer ruled that it does. The spec's section
+  9 now states the margin over the judged windows, as `docs/testing.md` does.
 - **Why the calls of that run stalled for 5.3 s** after the first call was refused. The cause was
   not looked into. The refused first call is in six of example 2's ten runs among the twenty, and
   passed at the next call. The whole-branch review proposed a test of the cause: example 2's probe
@@ -1323,8 +1334,9 @@ answers since the last table was not counted.
 
 The controller's own first 87 answers came from a Fable model, as the paragraph above says. So
 the Fable model wrote answers in the plan twice: the controller's first 87, and the acceptance. Spec
-section 10 has one agent on a Fable model. The controller is not an agent that it started, and the
-maintainer may rule on that.
+section 10 has one agent on a Fable model. The controller is not an agent that it started. The
+maintainer ruled on 2026-12-09, after #34 and #40 were merged, that the count stands at one: spec
+section 10 counts the agents that the plan starts, and the controller is not one of them.
 
 The fix round's re-reviewer and the controller's finish come after the commit that writes this
 table. The controller's final report names them, not this table.
