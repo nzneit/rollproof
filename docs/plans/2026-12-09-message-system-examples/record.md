@@ -877,23 +877,31 @@ left it.
 Docker, from the branch's tip, and that each of its six cluster runs gives its expected verdict.
 
 **Command.** The workflow, started by hand for the branch `message-system-examples-2` at the
-maintainer's word of 2026-12-09, after the branch was pushed. Its log, read with `gh run view`
-and not changed, is `WORK/hosted-log`. Each figure below is read from it.
+maintainer's word of 2026-12-09, after the branch was pushed. Three files hold the figures below,
+and the table names the file of each:
+
+- `WORK/hosted-log` is the run's log, read with `gh run view --log` and not changed.
+- `WORK/hosted-watch.txt` is the output of `gh run watch`, with the job's time and the run's id.
+- `WORK/hosted-run.json` is the output of `gh run view 48335448690 --json`, saved by the controller
+  after the run. It holds the number, the times, the conclusion and the commit.
 
 **The run.**
 
-| What | Value |
-| --- | --- |
-| Run | number 1, id 48335448690 |
-| Commit | `7020a30d366f6d5da0b8a354ed3d3807c5ddb0f5`, the branch's tip at the time |
-| Date | 2026-12-09, from 15:22:23Z to 15:37:34Z |
-| Conclusion | `success` |
-| Job `examples` | 15 min 5 s |
-| `go test` | `ok` after 855.077 s |
-| The step "Six runs passed" | printed `runs that passed: 6` |
-| The runner | image `ubuntu-24.04`, version `20261129.29.1`, runner version `2.338.2`, Ubuntu 24.04.5 LTS, kernel `7.0.0-1020-azure`, 4 CPUs, 15.61 GiB |
-| The engine | Docker 28.0.4 (client and server), storage driver `overlay2`, containerd v2.4.2, runc 1.5.3, cgroup version 2, `KIND_EXPERIMENTAL_PROVIDER: docker` |
-| Kubernetes | v1.37.0 |
+| What | Value | File |
+| --- | --- | --- |
+| Run | number 1, id 48335448690 | `hosted-run.json` (`number`, `databaseId`); the id is also in `hosted-watch.txt` |
+| Commit | `7020a30d366f6d5da0b8a354ed3d3807c5ddb0f5`, the branch's tip at the time | `hosted-run.json` (`headSha`); also in `hosted-log` |
+| Date | 2026-12-09, from 15:22:23Z to 15:37:34Z | `hosted-run.json` (`createdAt`, `updatedAt`) |
+| Conclusion | `success` | `hosted-run.json` (`conclusion`) |
+| Job `examples` | 15 min 5 s | `hosted-watch.txt` (`examples in 15m5s`) |
+| `go test` | `ok` after 855.077 s | `hosted-log` |
+| The step "Six runs passed" | printed `runs that passed: 6` | `hosted-log` |
+| The runner | image `ubuntu-24.04`, version `20261129.29.1`, runner version `2.338.2`, Ubuntu 24.04.5 LTS, kernel `7.0.0-1020-azure`, 4 CPUs, 15.61 GiB | `hosted-log` |
+| The engine | Docker 28.0.4 (client and server), storage driver `overlay2`, containerd v2.4.2, runc 1.5.3, cgroup version 2, `KIND_EXPERIMENTAL_PROVIDER: docker` | `hosted-log` |
+| Kubernetes | v1.37.0 | `hosted-log` |
+
+The run's times were read again on 2026-12-09: `startedAt` is also 15:22:23Z in `hosted-run.json`.
+The six runs' own figures below come from `hosted-log`.
 
 The commits since that run change files under `docs/` alone (`git diff --stat 7020a30..HEAD`, 2026-12-09).
 The step "The engine", which runs `docker version` and `docker info` (`fb069c4`), ran and printed
@@ -923,10 +931,10 @@ but a temporary folder is their build context, where the page's lines name `bin`
 print them, because the harness prints an engine command only when it fails. All six runs passed,
 so none failed.
 
-The run settles part of Docker. The page's list of what was not verified now names the rest, and
-so does "What the page names" below: the page's commands typed as written under Docker, the copy
-block's `docker build` of a team's own image, and any engine other than Docker 28.0.4 with the
-`overlay2` store on a hosted runner.
+The run settles part of Docker. The page's list of what was not verified names the rest, and so
+does "What the page names" below: the page's commands typed as written under Docker, the copy
+block's `docker build` of a team's own image, and any Docker other than 28.0.4 with the `overlay2`
+store.
 
 **Date.** 2026-12-09.
 
@@ -1298,6 +1306,7 @@ session's transcript. Its effort is not recorded.
 | Whole branch | Re-review the whole-branch fixes | opus | high | `claude-opus-5-5` |
 | 14 | Task 14 Part 1: record the hosted run | sonnet | high | `claude-sonnet-5-5` |
 | 14 | Final acceptance of the examples plan | fable | high | `claude-fable-5-2` |
+| 14 | Review Task 14: hosted run and acceptance | opus | high | `claude-opus-5-5` |
 
 Since the last table, the controller did Task 14's Step 1 itself (ruling R44): it fetched the
 default branch, saw that it was not an ancestor of the branch, and merged it as `7020a30`, a
@@ -1309,3 +1318,6 @@ The controller's own first 87 answers came from a Fable model, as the paragraph 
 the Fable model wrote answers in the plan twice: the controller's first 87, and the acceptance. Spec
 section 10 has one agent on a Fable model. The controller is not an agent that it started, and the
 maintainer may rule on that.
+
+The fix round's re-reviewer and the controller's finish come after the commit that writes this
+table. The controller's final report names them, not this table.
