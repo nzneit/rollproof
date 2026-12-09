@@ -77,6 +77,14 @@ stays 5 s and no value changes. The bound from the library's source is 1.1 s for
 given up: a retry period of 0.5 s times 2.2 (`k8s.io/client-go` v0.37.3,
 `tools/leaderelection/leaderelection.go`).
 
+**How `S` is read.** Decision 11's `S`, and the margin of spec section 9 that a run that passes
+asserts, are read as "of the judged windows": the largest `ms` of the lines with `"ok":true` in
+`evidence/probe.log` whose `t` is at or after the steady window's start in `evidence/windows.json`.
+This departs from the letter of spec section 9, which names the closing note's
+`slowest_in_time_ms`, and the controller ruled it after the whole-branch review. The reason is spec
+section 6: misses before the windows cost nothing. The ten runs above give the same numbers under
+both readings, so `S` stays 933.
+
 **The values as they now stand**, in each of the four configurations:
 
 | Value | Setting |
@@ -492,14 +500,58 @@ lease of 15 s. Each run that passes has `send_failed=0`, `skipped=0`, `seen_agai
 **What the count is worth.** The count shows little: a configuration that fails 45 runs of 100
 still gives five passes in a row once in twenty tries (spec, 9). The stronger evidence is the
 margin. In each of the ten of these twenty runs that passed, `slowest_in_time_ms` was below half
-the deadline of 5 s, which is 2,500: the largest was 933, in example 2. Not every run that passed
-on this day had that margin: the page's run of example 2 in bash, under "The page's commands",
-passed with `slowest_in_time_ms=4970`, from a stall before its steady window.
+the deadline of 5 s, which is 2,500: the largest was 933, in example 2. The judged windows give
+the same ten numbers ("How `S` is read", under "Open point 2"). One run that passed on this day
+had a closing note above that margin: the page's run of example 2 in bash, under "The page's
+commands", has `slowest_in_time_ms=4970`, from a stall before its steady window. Its judged
+windows give 768, and that is the margin that the harness now asserts.
 
 **The broker.** Every run measured the broker, and none logged `broker: not measured`. Its pod
 became ready 12 s to 23 s after it was created, and its memory was 117760000 to 164651008 bytes.
 In the six runs before these the pod became ready in 2 s or 3 s. Why it took longer here was not
 looked into.
+
+After the runs, `nerdctl ps -a` listed no container.
+
+**Date.** 2026-12-09.
+
+### The six runs of the changed harness
+
+**What was checked.** That the harness, once it asserts the margin over the judged windows, gives
+each of the six runs its expected verdict. These are the first cluster runs of the changed harness.
+
+**Command**, from the repository's root, at the commit before this record's:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 go test -tags examples -p 1 ./e2e/ -run '^TestExample' -v -timeout 120m
+grep -c -E "^ +--- PASS: TestExample[A-Za-z0-9]+/helm-[34] " WORK/r7-six
+grep -c -E "^ +--- FAIL" WORK/r7-six
+```
+
+Its output is `WORK/r7-six`, and the results folders were copied to `WORK/r7-six-results/`.
+
+**Engine and versions.** nerdctl 2.4.2, with kind through the tool. Helm 3.22.1 and 4.3.2 from
+`.tools/`. Kubernetes v1.37.0. RabbitMQ 4.4.1 by the harness's `rabbitmqRef`.
+
+**What the runs showed.** The first `grep` printed 6, and the second printed 0. The package ended
+`ok` after 1046.9 s. Each run's `result.json` gave its expected verdict: `pass` with three windows
+that pass for the four runs that pass; `fail` for the two variants, with the deploy's window
+failed by `late` alone (11 in example 1, 105 in example 2) and the rollback not run. The harness
+logged both figures of the margin for each run:
+
+| Run | Time | Closing note's `slowest_in_time_ms` | Judged windows | Broker ready |
+| --- | --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-3` | 195.79 s | 45 | 45 | 21 s |
+| `TestExampleAMQPWorkers/helm-4` | 174.33 s | 48 | 48 | 21 s |
+| `TestExampleAMQPWorkersBad/helm-4` | 164.51 s | 55 | 15 | 23 s |
+| `TestExampleAMQPLeader/helm-3` | 175.39 s | 304 | 304 | 15 s |
+| `TestExampleAMQPLeader/helm-4` | 181.38 s | 256 | 256 | 22 s |
+| `TestExampleAMQPLeaderBad/helm-4` | 155.46 s | 4955 | 4955 | 16 s |
+
+The four runs that pass have the same figure under both readings, each far below 2,500. Example
+2's two, 304 and 256, are below `S`, which stays 933. Example 1's variant shows `never_handled=11`,
+and example 2's `late_then_handled` equal to `late`, 105, with `slowest_late_ms=15422`. The
+broker's memory was 126988288 to 155979776 bytes.
 
 After the runs, `nerdctl ps -a` listed no container.
 
@@ -561,7 +613,10 @@ because its three sentences say "The eight commands took", "The three commands t
 commands of the block took". So `TIME-1` is 176.6 s and `TIME-2` is 191.5 s, where the `rollproof
 run` commands alone took 169.2 s and 190.8 s in bash, and 166.9 s and 169.7 s in fish. The driver
 timed each line, so each `rollproof run` was measured on its own. `TIME-2`, 3 min 11.5 s, comes from
-the bash run with the stall of 5.3 s below; fish ran the same block in 170.2 s.
+the bash run with the stall of 5.3 s below; fish ran the same block in 170.2 s. The stall explains
+at most 5.3 s of the 21.3 s between the two, the bash `rollproof run` of 190.8 s is above all five
+`TestExampleAMQPLeader/helm-4` runs of the twenty (171.38 s to 183.09 s), and the rest was not
+looked into.
 
 **Example 2's run in bash.** Its verdict was `pass`, with three windows that pass, but its closing
 note was `sent=663 in_time=660 late=3 late_then_handled=3 never_handled=0 ... slowest_in_time_ms=4970
@@ -572,8 +627,11 @@ the in-time messages of 4970 ms, are stamped before the steady window began, so 
 nothing. The report said so in its lines on the install: `201 checks, 3 failed (late 3), the last
 19.8 s before the steady window`. The same refused first call is in the logs of six of the ten
 runs of example 2 among the twenty, where the next call 0.1 s later passed. Why the calls stalled
-for 5 s in this run was not looked into. The harness reads `slowest_in_time_ms` from the closing
-note of the whole run, so it would have failed this run on its margin, though every window passed.
+for 5 s in this run was not looked into. The harness then read `slowest_in_time_ms` from the
+closing note of the whole run, so it would have failed this run on its margin, though every window
+passed. It now reads the margin over the judged windows, which gives 768 for this run. The copy in
+bash is the one other run here whose two readings differ: 64 in its note, from a message 0.2 s
+before its steady window, and 59 in its judged windows.
 
 **Date.** 2026-12-09.
 
@@ -763,9 +821,9 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 ### The broker's measurement
 
-- **No run logged `broker: not measured`.** Every one of the 26 runs under the harness measured
-  the broker: three of Task 8, three of Task 10 and the twenty. So the harness's path for a
-  failed measurement never ran.
+- **No run logged `broker: not measured`.** Every one of the 32 runs under the harness measured
+  the broker: three of Task 8, three of Task 10, the twenty and the six of the changed harness.
+  So the harness's path for a failed measurement never ran.
 - **Why the broker became ready in 12 s to 23 s in the twenty runs**, against 2 s to 3 s in the
   six runs before them. The cause was not looked into.
 
@@ -778,32 +836,38 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **Example 1's first run, by hand, was `not-verified`, with exit code 2.** Its reasons were
   `probe-exited` and `internal-error`. The run after the durable queues of `ed2cd28` superseded it;
   "The first run, and durable queues" under "Open point 3" has the details.
-- **The first cold reader's first run was `config-rejected`.** Its chart path led nowhere, and the
-  run started no cluster ("The cold reader").
+- **One attempt of the first cold reader, before its first run, was `config-rejected`.** Its chart
+  path led nowhere, and the attempt started no cluster ("The cold reader").
 - **No other check of the plan died.** The cluster runs of Tasks 2, 7, 8 and 10, the twenty, the
   six runs of the page's commands, the cold readers' checks and each floor check gave a result.
 - **The floor compiles the tests under the tag `examples` and does not run them.** They ran by
   hand: the six runs of Tasks 8 and 10, and the twenty.
 - **The page's commands under Helm 3.** Step 3 ran them with Helm 4.3.2 alone on the `PATH`.
 - **The copy with a login from a Secret.** Both cold readers kept the inline `guest` login, so the
-  page's advice on a Secret for `AMQP_URL` was not run.
+  page's advice on a Secret for `AMQP_URL` was not run. The page's step 4 now says who makes the
+  Secret and in which namespace, read from the contract's section 9 and the tool's source, and
+  that was not run either.
 - **Fish's own configuration.** `fish -c` read the user's `config.fish`; what it does was not
   read, beyond `go`, `nerdctl` and `helm` being found and each line doing the same.
 
 ### The runs and their margin
 
-- **The margin is read from the closing note of the whole run.** The page's run of example 2 in
-  bash passed with `slowest_in_time_ms=4970`, above half the deadline, from a stall before its
-  steady window. The harness would have failed that run, though its windows passed.
+- **The margin is read over the judged windows, which departs from the letter of spec section
+  9.** The harness reads it from `evidence/probe.log` and `evidence/windows.json` ("How `S` is
+  read", under "Open point 2"). The page's run of example 2 in bash has `slowest_in_time_ms=4970`
+  in its note, from a stall before its steady window, and 768 in its judged windows. The harness
+  as it was before would have failed that run, though its windows passed.
 - **Why the calls of that run stalled for 5.3 s** after the first call was refused. The cause was
   not looked into. The refused first call is in six of example 2's ten runs among the twenty, and
   passed at the next call.
 - **The harness's own failure paths.** No run had an engine, a Helm binary, a build or an image
-  that failed in `prepareExamples`. None left a results folder without `result.json` or a closing
-  note, ran past its limit of 15 minutes, or had an exit code that does not fit its verdict. Unit
-  tests cover only the reading of a results folder.
-- **The runs under Helm 3** were each seen once: the configurations that pass, in Tasks 8 and 10.
-  The twenty runs were under Helm 4.3.2 alone, as the spec asks.
+  that failed in `prepareExamples`. None left a results folder without `result.json`, a closing
+  note or `evidence/windows.json`, ran past its limit of 15 minutes, or had an exit code that does
+  not fit its verdict. Unit tests cover only the reading of a results folder, the judged margin's
+  paths that fail closed among it.
+- **The runs under Helm 3** were each seen twice: the configurations that pass, in Tasks 8 and 10
+  and in the six runs of the changed harness. The twenty runs were under Helm 4.3.2 alone, as the
+  spec asks.
 - **The page's times come from a warm machine.** The engine held every image it pulls, and Go's
   build cache was warm. A first run on another machine was not timed.
 - **Why `TestExampleAMQPWorkers/helm-4` took 203.49 s in Task 8, and
