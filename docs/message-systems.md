@@ -15,7 +15,13 @@ These statements are run, on one workstation, on 2026-12-09. The engine was nerd
 - Each variant with a fault, `rollproof-bad.yaml`, failed under Helm 4.3.2.
 - Each of these six runs gave its expected verdict once.
 
-The commands of section 6 are not run as written. A cluster run stands for each of the first two blocks (run, 2026-12-09). No cluster run stands for the copy block.
+The commands of section 6 were run as written, each line once in bash and once in fish (run, 2026-12-09). Each line did the same in both shells. Each block ends with a run of the tool, and all six runs gave `rollproof: PASS`.
+
+`nerdctl` stood in the place of `docker`, and `env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0` went before each `rollproof run`. The first two blocks ran from the root of a clean clone. The copy block ran in a new empty repository, with steps 2 to 5 done by hand.
+
+In the copy, the sample system stood for your system. Step 3 named its chart in the clone with the example's own values, and step 4 changed nothing.
+
+The machine had 16 CPUs, rootless nerdctl 2.4.2, Go 1.27.4, and Helm 4.3.2 on the `PATH`. Its engine already held RabbitMQ's image and kind's node image, and Go's build cache was warm. So the times in section 6 hold no pull of an image and no cold build.
 
 ## 2. Find your case
 
@@ -167,7 +173,7 @@ The eight commands do this:
 - The sixth and seventh pull RabbitMQ's image by its digest, and give it the tag that the configuration names.
 - The last runs the test with the Helm driver.
 
-The eight commands took TIME-1 together (run, DATE). On a pass the run prints `rollproof: PASS` and exits with 0 (run, 2026-12-09). The report's last line names the folder that holds `result.json` and the folder `evidence`.
+The eight commands took 2 min 56.6 s together, in bash on the machine of section 1 (run, 2026-12-09). On a pass the run prints `rollproof: PASS` and exits with 0 (run, 2026-12-09). The report's last line names the folder that holds `result.json` and the folder `evidence`.
 
 ### Run example 2
 
@@ -179,7 +185,7 @@ docker build -t rollproof-example-amqp-leader-probe:dev -f examples/amqp-leader/
 ./bin/rollproof run -f examples/amqp-leader/rollproof.yaml
 ```
 
-The three commands took TIME-2 (run, DATE).
+The three commands took 3 min 11.5 s together, in bash on the machine of section 1 (run, 2026-12-09).
 
 ### The variant with a fault
 
@@ -211,7 +217,7 @@ rollproof run -f rollout-test/amqp-workers/rollproof.yaml
 
 The version `v1.17.0` is the one in `examples/go.mod` (read, 2026-12-09). The core imports the standard library alone, so a copy of its folder needs nothing more.
 
-The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbitmq:dev`, which the first block put into your engine. The nine commands of the block took TIME-3 together (run, DATE).
+The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbitmq:dev`, which the first block put into your engine. The nine commands of the block took 2 min 52.9 s together, in bash on the machine of section 1 (run, 2026-12-09).
 
 The copy has five steps. Each is done by a line of the block or by your hand:
 

@@ -58,7 +58,37 @@ the slowest message was in the rollback's window, where the lease passes to a ne
 
 **Date.** 2026-12-09.
 
-Task 13 gives the workstation's number, and Task 14 the hosted runner's.
+### The workstation's number, from twenty runs
+
+**What was checked.** `S` on the workstation, by decision 11: the largest `slowest_in_time_ms` of
+example 2's five runs that pass among the twenty runs under "The cluster runs".
+
+**Command.** The twenty runs under "The cluster runs", whose output is `WORK/twenty`.
+
+**What the runs showed.** The ten runs that pass, in the order they ran:
+
+| Run | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+| --- | --- | --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-4` | 56 | 20 | 52 | 30 | 32 |
+| `TestExampleAMQPLeader/helm-4` | 667 | 539 | 446 | 933 | 380 |
+
+`S` is 933, the largest of example 2's five. It is below 2,500, so by decision 11 the deadline
+stays 5 s and no value changes. The bound from the library's source is 1.1 s for a lease that was
+given up: a retry period of 0.5 s times 2.2 (`k8s.io/client-go` v0.37.3,
+`tools/leaderelection/leaderelection.go`).
+
+**The values as they now stand**, in each of the four configurations:
+
+| Value | Setting |
+| --- | --- |
+| The deadline, `PROBE_DEADLINE` | 5 s |
+| `limits.silence` | 8 s, set in the configuration |
+| `limits.steady` | 10 s, the tool's default |
+| `limits.settle` | 15 s, the tool's default |
+
+**Date.** 2026-12-09.
+
+The hosted runner's number comes in Task 14.
 
 ## Open point 3
 
@@ -102,7 +132,9 @@ nerdctl tag docker.io/library/rabbitmq:4-alpine rollproof-example-rabbitmq:dev
 env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-workers/rollproof.yaml --out <work>/workers
 ```
 
-`<work>/helm-only` holds one link, `helm`, to Helm 4.3.2 in `.tools/helm-4`.
+`<work>/helm-only` holds one link, `helm`, to Helm 4.3.2 in `.tools/helm-4`. The run's evidence
+was then moved to `WORK/workers-run1/`, because the run that passes, below, wrote to
+`<work>/workers`.
 
 **What the run showed.** The verdict was `not-verified` and the exit code was 2. The reasons were
 `probe-exited` ("the probe exited before its first observation, with exit code 1") and
@@ -407,9 +439,133 @@ ran out, about 15 s after the stop.
 
 **Date.** 2026-12-09.
 
+### The twenty runs
+
+**What was checked.** That each of the four configurations gives its expected verdict five times
+in a row under Helm 4 (spec, 9).
+
+**Command**, from the repository's root:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 go test -tags examples -p 1 -count=5 ./e2e/ -run '^TestExample/^helm-4$' -v -timeout 150m
+grep -c -E "^ +--- PASS: TestExample[A-Za-z0-9]+/helm-4 " WORK/twenty
+grep -c -E "^ +--- FAIL" WORK/twenty
+```
+
+Its output is `WORK/twenty`. Each round runs the four configurations in turn, and the next round
+reuses each results folder. So each run's folder was copied to `WORK/twenty-results/` as soon as
+the run was reported.
+
+**Engine and versions.** nerdctl 2.4.2, with kind through the tool. Helm 4.3.2 from `.tools/`.
+Kubernetes v1.37.0, from the first line of each report. RabbitMQ 4.4.1 by the harness's
+`rabbitmqRef`.
+
+**What the runs showed.** The first `grep` printed 20, and the second printed 0. The package
+ended `ok` after 3300.2 s. Each run's `result.json` gave its expected verdict: `pass` with three
+windows that pass for the two configurations that pass; `fail` for the two variants, with the
+deploy's window failed by `late` alone and the rollback not run.
+
+| Run | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+| --- | --- | --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-4` | 190.62 s | 170.85 s | 167.65 s | 168.24 s | 161.66 s |
+| `TestExampleAMQPWorkersBad/helm-4` | 164.95 s | 158.26 s | 164.37 s | 156.40 s | 152.98 s |
+| `TestExampleAMQPLeader/helm-4` | 183.09 s | 174.60 s | 175.04 s | 171.38 s | 173.49 s |
+| `TestExampleAMQPLeaderBad/helm-4` | 159.15 s | 154.79 s | 149.95 s | 153.77 s | 148.96 s |
+
+The times are go test's, and each holds the cluster's creation and removal. The first holds the
+preparation too.
+
+The closing notes' numbers that judge, from the harness's lines:
+
+| Run | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+| --- | --- | --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-4`, `slowest_in_time_ms` | 56 | 20 | 52 | 30 | 32 |
+| `TestExampleAMQPWorkersBad/helm-4`, `never_handled` | 10 | 12 | 12 | 12 | 11 |
+| `TestExampleAMQPLeader/helm-4`, `slowest_in_time_ms` | 667 | 539 | 446 | 933 | 380 |
+| `TestExampleAMQPLeaderBad/helm-4`, `late` | 100 | 98 | 102 | 104 | 95 |
+
+In each run of example 1's variant, `late` equals `never_handled`. In each run of example 2's
+variant, `late_then_handled` equals `late`, and `slowest_late_ms` is 14400 to 15314, about the
+lease of 15 s. Each run that passes has `send_failed=0`, `skipped=0`, `seen_again=0`,
+`unknown=0` and `undecided=0`. One run of example 1's variant, in round 4, has `skipped=1`.
+
+**What the count is worth.** The count shows little: a configuration that fails 45 runs of 100
+still gives five passes in a row once in twenty tries (spec, 9). The stronger evidence is the
+margin. In every run that passed, `slowest_in_time_ms` was below half the deadline of 5 s, which
+is 2,500: the largest was 933, in example 2.
+
+**The broker.** Every run measured the broker, and none logged `broker: not measured`. Its pod
+became ready 12 s to 23 s after it was created, and its memory was 117760000 to 164651008 bytes.
+In the six runs before these the pod became ready in 2 s or 3 s. Why it took longer here was not
+looked into.
+
+After the runs, `nerdctl ps -a` listed no container.
+
+**Date.** 2026-12-09.
+
 ## The page's commands
 
-To come in Task 13.
+**What was checked.** That every line of the three blocks of the page's section 6 runs as it is
+written, and does the same in bash and in fish (spec, 9).
+
+**How the lines ran.** Each line ran once as `bash -c '<line>'` and once as `fish -c '<line>'`,
+with `nerdctl` in the place of `docker` and `env KIND_EXPERIMENTAL_PROVIDER=nerdctl
+CGO_ENABLED=0` before each `rollproof run`. `<work>/helm-only`, which holds Helm 4.3.2, was first
+on the `PATH`. The six runs of the tool ran one at a time.
+
+- **The first two blocks** ran from the root of `<clone>`, a clean clone of the branch
+  `message-system-examples-2` at `702a64a`, made by `git clone --branch
+  message-system-examples-2`. Bash ran the first block and then the second; fish then did the
+  same in the same clone.
+- **The copy block** ran in two new empty repositories outside this one, made by `git init`: one
+  for bash and one for fish. `<clone>/bin`, which the first block built, was also on the `PATH`.
+  In each shell the first six lines ran, and the sixth failed:
+
+  ```
+  amqp-workers/probe/main.go:13:2: package rollproof-examples/internal/msgprobe is not in std (...)
+  FAIL	example.com/team/rollout-test/amqp-workers/probe [setup failed]
+  ok  	example.com/team/rollout-test/internal/msgprobe	1.067s
+  ```
+
+  Then the page's steps were done by hand, as the page says. Step 2 changed the import in
+  `main.go` to `example.com/team/rollout-test/internal/msgprobe`, and the sixth line then passed.
+  Step 4 changed nothing, because the sample system stood for the team's system. Step 3 set both
+  `chart:` lines to `<clone>/examples/system/chart`, with the example's own values. Step 5 set
+  `images.probe.local` to `rollout-test-probe:dev`. Then the seventh to ninth lines ran.
+
+**What the lines showed.** Every line exited 0 in both shells, but for the sixth line of the copy
+block before step 2, which exited 1 in both. Each line printed the same in both shells, but for
+times, counts of checks, the order of two lines of `nerdctl` and the names of results folders.
+Each run of the tool printed `rollproof: PASS` and exited 0.
+
+| Block | Shell | Time of the block | Time of `rollproof run` | Closing note's `slowest_in_time_ms` | Results folder |
+| --- | --- | --- | --- | --- | --- |
+| Example 1 | bash | 176.6 s | 169.2 s | 108 | `WORK/page-bash-block1-results` |
+| Example 2 | bash | 191.5 s | 190.8 s | 4970 | `WORK/page-bash-block2-results` |
+| Example 1 | fish | 170.4 s | 166.9 s | 10 | `WORK/page-fish-block1-results` |
+| Example 2 | fish | 170.2 s | 169.7 s | 420 | `WORK/page-fish-block2-results` |
+| The copy | bash | 172.9 s | 162.5 s | 64 | `WORK/page-bash-block3-results` |
+| The copy | fish | 171.2 s | 168.9 s | 15 | `WORK/page-fish-block3-results` |
+
+Each line's output and time is in `WORK/page-<shell>-block<n>`. A block's time is the sum of its
+lines' times. For the copy it holds each line once, with the sixth line's run that passed, and not
+the first run of the sixth line or the edits by hand. The page gives bash's three times. The
+engine already held RabbitMQ's image and kind's node image from the twenty runs, and Go's build
+cache was warm.
+
+**Example 2's run in bash.** Its verdict was `pass`, with three windows that pass, but its closing
+note was `sent=663 in_time=660 late=3 late_then_handled=3 never_handled=0 ... slowest_in_time_ms=4970
+slowest_late_ms=5269`. Its first call to the probe's Service, at the probe's start, was refused,
+and the leader put the message back (`system: put back message ...-00000001: ... connect:
+connection refused`). No message was handled again until 5.3 s later. The three late lines, and
+the in-time messages of 4970 ms, are stamped before the steady window began, so they judge
+nothing. The same refused first call is in the logs of six of the ten runs of example 2 among the
+twenty, where the next call 0.1 s later passed. Why the calls stalled for 5 s in this run was not
+looked into. The report said so in its lines on the install: `201 checks, 3 failed (late 3), the
+last 19.8 s before the steady window`. The harness reads `slowest_in_time_ms` from the closing note of the whole run, so it
+would have failed this run on its margin, though every window passed.
+
+**Date.** 2026-12-09.
 
 ## The cold reader
 
@@ -438,8 +594,8 @@ To come in Task 14.
   install it (2026-12-09).
 - The probe's own failure line in a cluster. In example 1's first run the probe exited within a
   second, and the tool could not follow its log: `probe.log` was 0 bytes, with the reason
-  `internal-error`. The line `probe: ...` that the probe writes before `Main` was seen only in
-  unit tests (2026-12-09).
+  `internal-error`. The line `probe: ...` that the probe writes before `Main` was not seen. A unit
+  test sees only the error of `connect` that the line carries (2026-12-09).
 - The probe's declares, channel and consumer after a successful dial: no unit test runs them, and
   only the cluster runs of example 1 do (2026-12-09).
 - Example 1 under Helm 3: Task 7 ran it under Helm 4 alone. Task 8's runs cover Helm 3
