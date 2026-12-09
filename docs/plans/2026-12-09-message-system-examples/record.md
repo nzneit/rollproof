@@ -80,7 +80,7 @@ given up: a retry period of 0.5 s times 2.2 (`k8s.io/client-go` v0.37.3,
 **How `S` is read.** Decision 11's `S`, and the margin of spec section 9 that a run that passes
 asserts, are read as "of the judged windows": the largest `ms` of the lines with `"ok":true` in
 `evidence/probe.log` whose `t` is at or after the steady window's start in `evidence/windows.json`.
-This departed from the letter of spec section 9 as it then stood, which names the closing note's
+This departed from the letter of spec section 9 as it then stood, which named the closing note's
 `slowest_in_time_ms`, and the controller ruled it after the whole-branch review. The reason is spec
 section 6: misses before the windows cost nothing. The ten runs above give the same numbers under
 both readings, so `S` stays 933.
