@@ -223,9 +223,23 @@ The copy has five steps. Each is done by a line of the block or by your hand:
 
 1. **The module.** The fourth and fifth lines make a Go module for the copy and add the client of the broker. Use your own module name, and the client of your own broker.
 2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to your module's name followed by `/internal/msgprobe`. The block's module name gives `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
-3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. The values are your own, and `images.system` names your image.
-4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, and the queues' names, which are constants at its top. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take its value from a Secret, for the reason in section 5 (contract, section 2).
+3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. Your values go under `values:`, and `images.system` names your image. The paragraphs after this list say how to write a path and a values file.
+4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, the queues' names at its top, and their tests in `main_test.go`. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take its value from a Secret, for the reason in section 5 (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
+
+A path in `rollproof.yaml` is relative to the folder that holds that file (read, 2026-12-09). So for a chart in the folder `chart` at your repository's root, write `../../chart`. When a chart's path leads nowhere, the tool answers with a text such as `deploy.helm.previous.version: required for a chart that is not a path`.
+
+An entry under `values:` is an inline map or the path of a values file. Helm applies the entries in their order, and a later entry wins over an earlier one, key by key (read, 2026-12-09). So put the path of your values file first, and keep the inline entry that sets `image` and `revision` after it.
+
+To make a run with other values, such as those of a fault, change the path under `values:` in both releases of `rollproof.yaml`. Then run the last line again. You need no second configuration file.
+
+The copy also holds `rollproof-bad.yaml`, which is example 1's own run with a fault. It names the sample system's chart and example 1's probe, so it does not run in your repository. The five steps neither run it nor change it.
+
+When your system carries the id in a field of a JSON body, and not in `CorrelationId`, the two parts change like this:
+
+- **`send`** puts the id into that field of the body that it publishes. `CorrelationId` is then not needed.
+- **`watch`** reads that field from the body of each result, and calls `seen` with its value.
+- **A result that `watch` cannot read**, whose body is not JSON or has no string in that field, goes to `seen` with an empty id. The closing note counts it as `unknown`, and its message gets a line of the class `late`. `watch` does not return for it, because a return means that the trace can no longer be read.
 
 ## 7. What a pass shows, and what it does not show
 
