@@ -157,7 +157,8 @@ The run that passes has `send_failed=0`, `undecided=0` and `seen_again=0`. The v
 how much memory its container's cgroup held. The harness asks the cluster once, when the steady
 window has begun: `.tools/kubectl get pods --namespace mq --output json`, and
 `.tools/kubectl exec deploy/rabbitmq --namespace mq -- cat /sys/fs/cgroup/memory.current`. The
-pod's times are whole seconds.
+pod's times are whole seconds. `memory.current` counts the page cache and the kernel's memory
+too. So the figure is an upper bound of RabbitMQ's own use, at one moment, and not a peak.
 
 **Command.** The three runs under "The cluster runs".
 
@@ -232,13 +233,15 @@ harness's `rabbitmqRef`.
 
 **What the runs showed.** `--- PASS` for all three, and `ok` for the package after 441.4 s. The
 times are go test's, and each holds the cluster's creation and removal. The first holds the
-preparation of the tool and the images too.
+preparation of the tool and the images too. The second run took longer than the first all the
+same. Its windows were about as long: steady 10.0 s, deploy 17.5 s and rollback 17.0 s, against
+10.0 s, 17.6 s and 18.0 s. Why it took longer was not looked into.
 
 | Run | Time | Verdict | Windows |
 | --- | --- | --- | --- |
 | `TestExampleAMQPWorkers/helm-3` | 121.98 s | `rollproof: PASS` | steady 100 checks, deploy 175, rollback 181; none failed |
 | `TestExampleAMQPWorkers/helm-4` | 203.49 s | `rollproof: PASS` | steady 99 checks, deploy 176, rollback 170; none failed |
-| `TestExampleAMQPWorkersBad/helm-4` | 115.93 s | `rollproof: FAIL` | steady pass; deploy fail, `late` 11; rollback not run |
+| `TestExampleAMQPWorkersBad/helm-4` | 115.93 s | `rollproof: FAIL` | steady 100 checks, none failed; deploy 195, 11 failed, `late` 11; rollback not run |
 
 The closing notes, in the same order, as the harness logged them:
 
@@ -296,9 +299,12 @@ To come in Task 14.
   The harness's line `broker: not measured: ...` was not seen, because every run measured
   (2026-12-09).
 - The harness's own failure paths: no run had an engine, a Helm binary, a build or an image that
-  failed in `prepareExamples`, nor a results folder without `result.json` or a closing note. Unit
-  tests cover only the reading of a results folder (2026-12-09).
+  failed in `prepareExamples`, nor a results folder without `result.json` or a closing note, nor
+  a run past its 15-minute limit, nor an exit code that does not fit its verdict. Unit tests cover
+  only the reading of a results folder (2026-12-09).
 - Example 1's three cluster runs under the harness were each seen once (2026-12-09).
+- Why `TestExampleAMQPWorkers/helm-4` took 203.49 s, against 121.98 s for the Helm 3 run before
+  it, which also held the preparation. The cause was not looked into (2026-12-09).
 
 Task 13 completes this list.
 
