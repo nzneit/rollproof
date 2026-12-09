@@ -132,7 +132,7 @@ These closing notes come from the project's cluster runs (run, 2026-12-09):
 - The column "probed" of the second table reads "not known", because the tool cannot say which workloads the probe reaches.
 - On a pass, one line in the list of what the run did not exercise reads "whatever the custom probe does not check".
 
-The report names the probe's image reference as resolved, which carries a digest, and the names of its `env` entries, and no values. It shows `command` and `args` as counts. The evidence folder may hold the values of those (contract, section 11).
+The report names the probe's image reference as resolved, which carries a digest, and the names of its `env` entries, and no values. It shows `command` and `args` as counts. The evidence folder may hold the values, those of the `env` entries among them (contract, section 11).
 
 The tool vouches that the probe ran and reported, and for nothing that it checks.
 
@@ -193,7 +193,9 @@ In example 1 the closing note shows `never_handled` above 0. In example 2 it sho
 
 `<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built.
 
-The block runs from the root of your own repository, and the five steps after it say what you edit by hand. Before the sixth line, do step 2. Before the seventh line, do step 4, and before the last line, do steps 3 and 5.
+The block runs from the root of your own repository. Each of the five steps after it names the line that does it, or what you edit by hand.
+
+Before the sixth line, do step 2. Before the seventh line, do step 4. Before the last line, do steps 3 and 5.
 
 ```sh
 mkdir -p rollout-test/internal
@@ -214,7 +216,7 @@ The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbit
 The copy has five steps. Each is done by a line of the block or by your hand:
 
 1. **The module.** The fourth and fifth lines make a Go module for the copy and add the client of the broker. Use your own module name, and the client of your own broker.
-2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
+2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to your module's name followed by `/internal/msgprobe`. The block's module name gives `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
 3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. The values are your own, and `images.system` names your image.
 4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, and the queues' names, which are constants at its top. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take its value from a Secret, for the reason in section 5 (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
