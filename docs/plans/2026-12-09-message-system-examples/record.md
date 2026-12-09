@@ -43,7 +43,113 @@ To come in Task 13.
 
 ## Open point 3
 
-To come in Task 7.
+Task 7 checked RabbitMQ's image and whether the fixed login works from another pod. The broker's
+time to start and its memory on a hosted runner come in Tasks 8 and 14.
+
+### RabbitMQ's image
+
+**What was checked.** The newest release of RabbitMQ 4 in its `-alpine` form, by the digest of
+the tag's index (decision 12).
+
+**Commands:**
+
+```
+nerdctl pull --platform linux/amd64 docker.io/library/rabbitmq:4-alpine
+nerdctl image inspect --format "{{index .RepoDigests 0}}" docker.io/library/rabbitmq:4-alpine
+nerdctl run --rm docker.io/library/rabbitmq:4-alpine rabbitmqctl version
+nerdctl tag docker.io/library/rabbitmq:4-alpine rollproof-example-rabbitmq:dev
+```
+
+**What they showed.**
+
+- The reference is
+  `docker.io/library/rabbitmq@sha256:c71e1fed771e837b535e8dc6f54f09b6048190b71e85003d02afc07e6542f0df`.
+  The second command printed the short name `rabbitmq@sha256:c71e1fed…`; the record writes it in
+  full.
+- The digest is the tag's index, not the amd64 manifest. The pull named it with the media type
+  `application/vnd.oci.image.index.v1+json`. `nerdctl image inspect --mode=native` gave the same
+  media type and digest. The index lists eight platforms, and its amd64 manifest has another
+  digest, `sha256:8d62b547dafcbae167c87cac2016e03eff132c6a8a4da891adb76120489dbd07`.
+- The version is 4.4.1. The third command printed `4.4.1`, and the image's variable
+  `RABBITMQ_VERSION` is `4.4.1`.
+
+**Date.** 2026-12-09.
+
+### The first run, and durable queues
+
+**Command**, from the repository's root:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-workers/rollproof.yaml --out <work>/workers
+```
+
+`<work>/helm-only` holds one link, `helm`, to Helm 4.3.2 in `.tools/helm-4`.
+
+**What the run showed.** The verdict was `not-verified` and the exit code was 2. The reasons were
+`probe-exited` ("the probe exited before its first observation, with exit code 1") and
+`internal-error` ("the probe's log could not be followed without a gap"). The setup passed. Each
+pod of the sample system connected, and then the broker refused its first declare:
+
+```
+system: open a channel on the broker at rabbitmq.mq:5672: declare the queue orders.new: Exception (541) Reason: "INTERNAL_ERROR - Feature `transient_nonexcl_queues` is deprecated.\nBy default, this feature is not permitted anymore.\n..."
+```
+
+**What was changed.** RabbitMQ 4.4.1 refuses a queue that is neither durable nor exclusive, and an
+exclusive queue cannot be shared by the pods. So the sample system and the probe now declare
+`orders.new` and `orders.done` durable, with the other flags as before. The spec fixes no
+durability; the plan's names said "neither is durable", and now say "both are durable". The
+commit is "Declare the example queues durable, because RabbitMQ 4.4 refuses a queue that is
+neither durable nor exclusive". The messages are not marked persistent.
+
+**Date.** 2026-12-09.
+
+### The login
+
+**What was checked.** Whether the login `guest` works from another pod.
+
+**What the runs showed.** It does. In the first run each pod of the sample system logged
+`connected to the broker at rabbitmq.mq:5672` before the declare. In the two runs below, the
+probe and the pods ran in other namespaces than the broker. The image allows it in
+`/etc/rabbitmq/conf.d/10-defaults.conf`, which holds `loopback_users.guest = false`. That was read
+with `nerdctl run --rm --entrypoint sh docker.io/library/rabbitmq:4-alpine -c '...'`, by `ls` of
+`/etc/rabbitmq/conf.d/` and `cat` of each file. So the broker's charts need no ConfigMap.
+
+**Date.** 2026-12-09.
+
+### The run that passes, and its variant
+
+**Commands**, from the repository's root, after the queues were made durable and the images
+`rollproof-example-system:dev` and `rollproof-example-amqp-workers-probe:dev` were built again:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-workers/rollproof.yaml --out <work>/workers
+tail -n 1 <work>/workers/evidence/probe.log
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-workers/rollproof-bad.yaml --out <work>/workers-bad
+jq -c "[.verdict, (.windows[] | [.name, .result, .failed_by_class])]" <work>/workers-bad/result.json
+tail -n 1 <work>/workers-bad/evidence/probe.log
+```
+
+**What the runs showed.**
+
+| Run | Verdict | Exit code | Windows |
+| --- | --- | --- | --- |
+| `rollproof.yaml` | `rollproof: PASS` | 0 | steady 100 checks, deploy 176, rollback 180; none failed |
+| `rollproof-bad.yaml` | `rollproof: FAIL` | 1 | steady pass; deploy fail, `late` 10; rollback not run |
+
+The `jq` line of the variant was
+`["fail",["steady","pass",{}],["deploy","fail",{"late":10}],["rollback","not-run",{}]]`.
+
+The closing notes, the last line of each `probe.log`, after the tool's timestamp:
+
+```
+msgprobe: done sent=612 in_time=612 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=4 slowest_late_ms=0
+msgprobe: done sent=440 in_time=430 late=10 late_then_handled=0 never_handled=10 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=2 slowest_late_ms=0
+```
+
+The run that passes has `send_failed=0`, `undecided=0` and `seen_again=0`. The variant has
+`never_handled=10`: the messages that the stopped pods took and never handled.
+
+**Date.** 2026-12-09.
 
 ## Open point 4
 
@@ -62,6 +168,9 @@ them above `S` = 1796801460.
 that a probe writes 7 s after it was asked to stop.
 
 **Date.** 2026-12-09.
+
+**With the core.** In both runs of example 1 under "Open point 3", the core's own closing note,
+written at the stop, is the last line of `evidence/probe.log` (2026-12-09).
 
 ## The floor and the third module
 
@@ -108,6 +217,16 @@ To come in Task 14.
 - The chart `probe-service` under Helm 3 in a cluster: Task 2 rendered it with `helm template`
   under both majors and installed it under Helm 4 alone. Task 10's cluster runs under Helm 3
   install it (2026-12-09).
+- The probe's own failure line in a cluster. In example 1's first run the probe exited within a
+  second, and the tool could not follow its log: `probe.log` was 0 bytes, with the reason
+  `internal-error`. The line `probe: ...` that the probe writes before `Main` was seen only in
+  unit tests (2026-12-09).
+- The probe's declares, channel and consumer after a successful dial: no unit test runs them, and
+  only the cluster runs of example 1 do (2026-12-09).
+- Example 1 under Helm 3: Task 7 ran it under Helm 4 alone. Task 8's runs cover Helm 3
+  (2026-12-09).
+- RabbitMQ's time to start and its memory: Task 7 did not measure them (2026-12-09).
+- Example 1's verdicts were each seen once, on the workstation (2026-12-09).
 
 Task 13 completes this list.
 
