@@ -90,8 +90,9 @@ func buildExampleImage(ctx context.Context, tag, pkg, bin string) {
 
 // runExample runs the tool once on config, a path from the repository's root, as a reader does,
 // with helm (helm-3 or helm-4) first on the PATH, after prepareExamples. It fails the test when
-// readExample gives an error or the exit code does not fit the verdict. It logs the closing note
-// and the broker's start and memory.
+// readExample gives an error or the exit code does not fit the verdict. It logs the closing note,
+// the slowest message in time by the note and by the judged windows, and the broker's start and
+// memory.
 func runExample(t *testing.T, config, helm string) exampleResult {
 	t.Helper()
 	prepareExamples(t)
@@ -163,6 +164,7 @@ func runExample(t *testing.T, config, helm string) exampleResult {
 		t.Fatalf("%s (%s): %v", config, helm, err)
 	}
 	t.Log(noteLine(got.note))
+	t.Logf("the slowest message in time: %d ms in the closing note, %d ms in the judged windows", got.note["slowest_in_time_ms"], got.slowestJudgedMS)
 	if want, ok := map[string]int{"pass": 0, "fail": 1, "not-verified": 2}[got.verdict]; !ok || exit != want {
 		t.Errorf("%s (%s): the exit code is %d, which does not fit the verdict %q", config, helm, exit, got.verdict)
 	}
@@ -255,8 +257,9 @@ func noteLine(note map[string]int64) string {
 	return b.String()
 }
 
-// expectPass fails the test unless the verdict is pass, every window passed, and
-// slowest_in_time_ms is below half the deadline.
+// expectPass fails the test unless the verdict is pass, every window passed, and the slowest
+// message in time of the judged windows is below half the deadline. The closing note's
+// slowest_in_time_ms, which also counts the install window, is logged and not asserted.
 func expectPass(t *testing.T, got exampleResult) {
 	t.Helper()
 	if got.verdict != "pass" {
@@ -266,8 +269,8 @@ func expectPass(t *testing.T, got exampleResult) {
 	if diff := cmp.Diff(want, got.windows); diff != "" {
 		t.Errorf("the windows (-want +got):\n%s", diff)
 	}
-	if slowest := time.Duration(got.note["slowest_in_time_ms"]) * time.Millisecond; slowest >= got.deadline/2 {
-		t.Errorf("slowest_in_time_ms is %d, which is not below half the deadline of %v", got.note["slowest_in_time_ms"], got.deadline)
+	if slowest := time.Duration(got.slowestJudgedMS) * time.Millisecond; slowest >= got.deadline/2 {
+		t.Errorf("the slowest message in time of the judged windows took %d ms, which is not below half the deadline of %v", got.slowestJudgedMS, got.deadline)
 	}
 }
 

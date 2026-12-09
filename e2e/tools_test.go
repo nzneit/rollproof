@@ -22,7 +22,8 @@ var root = func() string {
 	return abs
 }()
 
-// engine is the container engine's command name, chosen in TestMain.
+// engine is the container engine's command name, chosen in TestMain, or by prepareExamples for
+// the examples' runs.
 var engine string
 
 // pickEngine returns the engine's command name: KIND_EXPERIMENTAL_PROVIDER when

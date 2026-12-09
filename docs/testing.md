@@ -65,10 +65,10 @@ The six cluster runs are in the package `e2e`, under the build tag `examples`, t
 - `TestExampleAMQPLeader/helm-3` and `/helm-4`, which pass
 - `TestExampleAMQPLeaderBad/helm-4`, which fails
 
-The runs that pass assert that `slowest_in_time_ms`, in the closing note of `evidence/probe.log`, is below half the deadline. The runs with a fault assert that the deploy's window fails with the class `late`, and example 1's also that `never_handled` is above 0.
+The runs that pass assert that the slowest message seen in time in the windows that the tool judges is below half the deadline. That figure is the largest `ms` of the lines with `"ok":true` in `evidence/probe.log` whose `t` is at or after the steady window's start in `evidence/windows.json`. The closing note's `slowest_in_time_ms` also counts the install window, whose misses cost nothing, so it is logged beside the figure and not asserted. The runs with a fault assert that the deploy's window fails with the class `late`, and example 1's also that `never_handled` is above 0.
 
 To run them: `go run ./hack/fetchhelm` fetches Helm and kubectl, and then `go test -tags examples -p 1 -count=1 ./e2e/ -run '^TestExample' -v -timeout 60m` runs all six (with `env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0` before it on nerdctl). The first run builds the images and pulls RabbitMQ's image by its digest, so it takes longer.
 
-A run fails its test when `readExample` in `e2e/examples_helpers_test.go` finds no `result.json`, no final verdict in it, no `evidence/probe.log` or no closing note in that log. No test is skipped for it, so a run that left nothing is never a pass.
+A run fails its test when `readExample` in `e2e/examples_helpers_test.go` finds no `result.json`, no final verdict in it, no `evidence/probe.log`, no closing note in that log, no `evidence/windows.json`, no start of the steady window, or no line with `"ok":true` from that start on. No test is skipped for it, so a run that left nothing is never a pass.
 
 The record of the examples' runs is `docs/plans/2026-12-09-message-system-examples/record.md`. It lists what is not verified.
