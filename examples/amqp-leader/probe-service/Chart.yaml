@@ -1,0 +1,5 @@
+apiVersion: v2
+name: probe-service
+description: A Service in the probe's namespace that leads to the probe's pod, which is the service that a system under test calls.
+type: application
+version: 0.1.0
