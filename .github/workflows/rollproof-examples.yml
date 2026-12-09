@@ -4,8 +4,9 @@ name: rollproof examples
 # (docs/specs/2026-12-06-message-system-examples-design.md, section 9): each example under Helm 3
 # and under Helm 4, and each variant with a fault under Helm 4. The job fails on a commit that
 # has no examples, and when another number than six runs passed, so it never passes with nothing
-# run. go test's limit is below the job's, so that its report is not cut off. A job that fails
-# uploads the results folders that the harness keeps, for three days.
+# run. go test's limit is below the job's, so that its report is not cut off. Before the runs it
+# prints docker version and docker info, so that a run's log names the engine and its image store.
+# A job that fails uploads the results folders that the harness keeps, for three days.
 
 on:
   workflow_dispatch:
@@ -42,6 +43,10 @@ jobs:
             examples/go.sum
       - name: Helm and kubectl
         run: go run ./hack/fetchhelm
+      - name: The engine
+        run: |
+          docker version
+          docker info
       - name: The six runs
         run: go test -tags examples -p 1 -count=1 ./e2e/ -run '^TestExample' -v -timeout 60m 2>&1 | tee "$RUNNER_TEMP/examples.log"
       - name: Six runs passed
