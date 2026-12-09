@@ -190,7 +190,7 @@ These are suggestions, not a complete list. Each names the part of the tool that
 - **In a chart's repository.** Both releases name a chart, from a registry by version or from a path. Both also name their own values. So a change to a chart is tested before the chart's version is published.
 - **Across Kubernetes versions.** One run is one Kubernetes version. Testing several versions is your job matrix. `cluster.node-image` names the image of the nodes.
 - **For a service that is broken today.** With no previous release, a run installs the candidate and restarts it under the probe.
-- **With a probe of your own.** A custom probe is a container image that prints one JSON line per check.
+- **With a probe of your own.** A custom probe is a container image that prints one JSON line per check. For a system that consumes messages, [`docs/message-systems.md`](docs/message-systems.md) has a core and two examples to start from.
 - **Inside your own network.** An organization may fork the tool and run the fork inside its own network. `registries` names mirrors and certificate authorities, and `rollproof version` prints the images to mirror.
 
 More: [`docs/configuration.md`](docs/configuration.md), [`docs/first-run.md`](docs/first-run.md). Sources: [design, section 8](docs/specs/2026-11-13-rollproof-design.md#8-configuration-and-the-action); [design, section 4](docs/specs/2026-11-13-rollproof-design.md#4-what-one-run-does); [design, section 1](docs/specs/2026-11-13-rollproof-design.md#1-purpose).
@@ -251,6 +251,8 @@ More: [`docs/how-it-works.md`](docs/how-it-works.md). Sources: [design, section 
 
 The tool tests Deployments, and StatefulSets and DaemonSets that update by rolling. The built-in probe sends HTTP GET requests. Anything else is a custom probe, which `docs/probe-contract.md` describes.
 
+The page [`docs/message-systems.md`](docs/message-systems.md) shows a custom probe for a system that consumes messages.
+
 What a run needs, in short:
 
 - The tool carries kind as a library. So the `kind` program is not needed.
@@ -304,6 +306,7 @@ More: [`docs/github-actions.md`](docs/github-actions.md), [`docs/registries.md`]
 | One run part by part: what Kubernetes, the workload, Helm, kind and the probe each take care of; the nine things a pass does not exercise; what to do after a fail | [`docs/how-it-works.md`](docs/how-it-works.md) |
 | How to read a report: its two tables, the pods at the first failure, the quickest stop, and `result.json` | [`docs/how-it-works.md`](docs/how-it-works.md#5-what-the-report-tells-you), section 5 |
 | What a probe of your own must print | [`docs/probe-contract.md`](docs/probe-contract.md) |
+| How to probe a system that consumes messages, with two examples | [`docs/message-systems.md`](docs/message-systems.md) |
 | The configuration file: every key, its type, its default and the reason for it | [The design, section 8](docs/specs/2026-11-13-rollproof-design.md#the-config-file), "The config file" and "Defaults, and the reason for each" |
 | The action, its outputs, cancels, the job summary and workflow commands | [`docs/github-actions.md`](docs/github-actions.md) |
 | Registries, credentials, mirrors and what is masked | [`docs/registries.md`](docs/registries.md) |
