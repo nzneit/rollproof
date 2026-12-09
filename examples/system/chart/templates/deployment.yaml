@@ -17,7 +17,12 @@ spec:
       annotations:
         rollproof.example/revision: {{ .Values.revision | quote }}
     spec:
+      {{- if .Values.leader }}
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: true
+      {{- else }}
       automountServiceAccountToken: false
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -44,6 +49,26 @@ spec:
               value: {{ .Values.fault | quote }}
             - name: FAULT_TAKE
               value: {{ .Values.faultTake | quote }}
+            {{- if .Values.leader }}
+            - name: LEADER
+              value: {{ .Values.leader | quote }}
+            - name: LEASE_NAME
+              value: {{ .Release.Name | quote }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LEASE_DURATION
+              value: {{ .Values.lease.duration | quote }}
+            - name: RENEW_DEADLINE
+              value: {{ .Values.lease.renewDeadline | quote }}
+            - name: RETRY_PERIOD
+              value: {{ .Values.lease.retryPeriod | quote }}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

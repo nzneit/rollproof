@@ -276,3 +276,27 @@ func TestWorkError(t *testing.T) {
 		t.Errorf("workError = %v, want an error that names the broker and wraps %v", err, ended)
 	}
 }
+
+func TestRunRefusesALeaderOutsideACluster(t *testing.T) {
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+	logged := quietLog(t)
+	if code := run(leaderEnv(), freeAddr(t)); code != 1 {
+		t.Errorf("run = %d, want 1", code)
+	}
+	if got := lines(logged.String()); len(got) != 1 || !strings.Contains(got[0], "service account") {
+		t.Errorf("log = %q, want one line that names the pod's service account", got)
+	}
+	noLogin(t, logged.String())
+}
+
+func TestGateOfRunsWorkAtOnceWithoutLeader(t *testing.T) {
+	g, err := gateOf(s(t))
+	if err != nil {
+		t.Fatalf("gateOf = %v, want no error", err)
+	}
+	ended := errors.New("the deliveries of orders.new ended")
+	ran := false
+	if err := g(t.Context(), func(context.Context) error { ran = true; return ended }); !ran || !errors.Is(err, ended) {
+		t.Errorf("the gate ran work %v and returned %v, want work run and its error", ran, err)
+	}
+}

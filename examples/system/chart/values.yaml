@@ -13,10 +13,22 @@ trace: publish
 resultQueue: orders.done
 # CALL_URL: with trace call, the address that the system calls.
 callUrl: ""
-# FAULT: "" or ack-on-receipt, which acknowledges a message when it arrives.
+# FAULT: "", ack-on-receipt, which acknowledges a message when it arrives (not with leader), or
+# keep-lease, which keeps the lease when the leader stops (only with leader).
 fault: ""
 # FAULT_TAKE: with ack-on-receipt, how long a stopped pod goes on taking messages.
 faultTake: 2s
+# LEADER: true makes each pod consume only while it holds the lease that is named as the release.
+# It adds a service account that may read and write leases in the namespace.
+leader: false
+# With leader, the election's timings.
+lease:
+  # LEASE_DURATION: how long the lease holds without a renewal.
+  duration: 15s
+  # RENEW_DEADLINE: how long the leader tries to renew the lease before it gives up leading.
+  renewDeadline: 10s
+  # RETRY_PERIOD: how long a pod waits between two tries; a pod that waits adds up to 1.2 of it.
+  retryPeriod: 500ms
 # The system's image, as a repository and a digest. Both are required.
 image:
   # The repository, without a tag or a digest.

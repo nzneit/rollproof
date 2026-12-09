@@ -7,6 +7,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+	"k8s.io/client-go/tools/leaderelection"
 )
 
 // The values that the variables take.
@@ -24,6 +25,9 @@ const (
 type settings struct {
 	url, queue, idFrom, trace, resultQueue, callURL, fault string
 	faultTake                                              time.Duration
+	leader                                                 bool
+	leaseName, podName, podNamespace                       string
+	leaseDuration, renewDeadline, retryPeriod              time.Duration
 }
 
 // Reads the variables of the README's table into settings. An error names
@@ -50,14 +54,22 @@ func readSettings(env func(string) string) (settings, error) {
 	if err := checkTrace(s); err != nil {
 		return settings{}, err
 	}
-	if err := checkFault(s.fault); err != nil {
-		return settings{}, err
-	}
-	take, err := readFaultTake(env("FAULT_TAKE"))
+	leader, err := readLeader(env("LEADER"))
 	if err != nil {
 		return settings{}, err
 	}
-	s.faultTake = take
+	s.leader = leader
+	if err := checkFault(s.fault, s.leader); err != nil {
+		return settings{}, err
+	}
+	if s.faultTake, err = readDuration("FAULT_TAKE", env("FAULT_TAKE"), 2*time.Second); err != nil {
+		return settings{}, err
+	}
+	if s.leader {
+		if err := readElection(env, &s); err != nil {
+			return settings{}, err
+		}
+	}
 	return s, nil
 }
 
@@ -106,26 +118,79 @@ func checkTrace(s settings) error {
 }
 
 // checkFault refuses a FAULT other than "", ack-on-receipt and keep-lease,
-// and keep-lease, which needs the election of LEADER.
-func checkFault(fault string) error {
-	switch fault {
-	case "", faultAckOnReceipt:
+// ack-on-receipt with the election of LEADER, and keep-lease without it.
+func checkFault(fault string, leader bool) error {
+	switch {
+	case fault == faultAckOnReceipt && leader:
+		return errors.New("FAULT is ack-on-receipt, which does not go with LEADER=true: set FAULT to \"\" or keep-lease")
+	case fault == faultKeepLease && !leader:
+		return errors.New("FAULT is keep-lease, which needs LEADER=true: set LEADER to true, or FAULT to \"\" or ack-on-receipt")
+	case fault == "", fault == faultAckOnReceipt, fault == faultKeepLease:
 		return nil
-	case faultKeepLease:
-		return errors.New("FAULT is keep-lease, which needs LEADER=true, and this build has no election: set FAULT to \"\" or ack-on-receipt")
 	}
 	return fmt.Errorf("FAULT is %q: it takes \"\", ack-on-receipt (not with LEADER) or keep-lease (only with LEADER)", fault)
 }
 
-// readFaultTake reads FAULT_TAKE as a duration above 0, 2s when it is
-// empty.
-func readFaultTake(raw string) (time.Duration, error) {
+// readLeader reads LEADER: true, or false when it is false or empty.
+func readLeader(raw string) (bool, error) {
+	switch raw {
+	case "true":
+		return true, nil
+	case "", "false":
+		return false, nil
+	}
+	return false, fmt.Errorf("LEADER is %q: it takes true or false", raw)
+}
+
+// readElection reads the variables of the election into s: the lease, the
+// pod's name and namespace, and the three timings, which it checks
+// together.
+func readElection(env func(string) string, s *settings) error {
+	s.leaseName, s.podName, s.podNamespace = env("LEASE_NAME"), env("POD_NAME"), env("POD_NAMESPACE")
+	for _, v := range []struct{ name, value, want string }{
+		{"LEASE_NAME", s.leaseName, "the lease's name, such as orders"},
+		{"POD_NAME", s.podName, "the pod's name, from the downward API"},
+		{"POD_NAMESPACE", s.podNamespace, "the pod's namespace, from the downward API"},
+	} {
+		if v.value == "" {
+			return fmt.Errorf("%s is empty, and LEADER=true needs it: set it to %s", v.name, v.want)
+		}
+	}
+	var err error
+	if s.leaseDuration, err = readDuration("LEASE_DURATION", env("LEASE_DURATION"), 15*time.Second); err != nil {
+		return err
+	}
+	if s.renewDeadline, err = readDuration("RENEW_DEADLINE", env("RENEW_DEADLINE"), 10*time.Second); err != nil {
+		return err
+	}
+	if s.retryPeriod, err = readDuration("RETRY_PERIOD", env("RETRY_PERIOD"), 500*time.Millisecond); err != nil {
+		return err
+	}
+	return checkTimings(*s)
+}
+
+// checkTimings refuses timings that the election cannot run with. The
+// lease's record holds whole seconds, and client-go wants the lease to
+// last longer than the renew deadline, and the renew deadline to be
+// longer than JitterFactor (1.2) retry periods.
+func checkTimings(s settings) error {
+	if s.leaseDuration < time.Second || s.leaseDuration <= s.renewDeadline ||
+		s.renewDeadline <= time.Duration(leaderelection.JitterFactor*float64(s.retryPeriod)) {
+		return fmt.Errorf("LEASE_DURATION is %s, RENEW_DEADLINE is %s and RETRY_PERIOD is %s: the election needs LEASE_DURATION of 1s or more and above RENEW_DEADLINE, and RENEW_DEADLINE above 1.2 times RETRY_PERIOD, such as 15s, 10s and 500ms",
+			s.leaseDuration, s.renewDeadline, s.retryPeriod)
+	}
+	return nil
+}
+
+// readDuration reads the variable name as a duration above 0, def when
+// raw is empty.
+func readDuration(name, raw string, def time.Duration) (time.Duration, error) {
 	if raw == "" {
-		return 2 * time.Second, nil
+		return def, nil
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		return 0, fmt.Errorf("FAULT_TAKE is %q: it takes a duration above 0, with its unit, such as 2s", raw)
+		return 0, fmt.Errorf("%s is %q: it takes a duration above 0, with its unit, such as %s", name, raw, def)
 	}
 	return d, nil
 }

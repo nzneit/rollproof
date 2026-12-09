@@ -1,7 +1,8 @@
 // The sample system: one program that plays a team's consumer in every
 // example. One instance is one pod. Its environment says which queue it
-// consumes, where a handled message shows, and which fault it has. It
-// hides the client's calls. It connects once and ends when the broker goes.
+// consumes, where a handled message shows, which fault it has, and whether
+// it consumes only while it holds a lease. It hides the client's calls. It
+// connects once and ends when the broker goes.
 package main
 
 import (
@@ -19,6 +20,8 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 // How many unacknowledged messages the broker sends ahead to the consumer.
@@ -33,17 +36,22 @@ func main() {
 
 // run is the program, with its environment and the address of /readyz
 // passed in. It returns the exit code: 0 after a stop by SIGTERM, 1 after
-// a bad setting, a broker that is not there or one that went away. Every
-// line that it writes goes to the standard logger.
+// a bad setting, a broker that is not there or one that went away, or a
+// lease that was lost. Every line that it writes goes to the standard
+// logger.
 func run(env func(string) string, addr string) int {
 	s, err := readSettings(env)
+	var g gate
+	if err == nil {
+		g, err = gateOf(s)
+	}
 	if err != nil {
 		log.Printf("system: %v", err)
 		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	if err := serve(ctx, s, addr); err != nil {
+	if err := serve(ctx, s, addr, g); err != nil {
 		log.Printf("system: %v", err)
 		return 1
 	}
@@ -51,10 +59,34 @@ func run(env func(string) string, addr string) int {
 	return 0
 }
 
+// A gate runs work for the pod until ctx ends: at once, or only while the
+// pod holds the lease. It returns work's error, or its own.
+type gate func(ctx context.Context, work func(context.Context) error) error
+
+// gateOf is the gate of s. Without LEADER it runs work at once. With it,
+// it runs lead with a client of the cluster from the pod's own service
+// account.
+func gateOf(s settings) (gate, error) {
+	if !s.leader {
+		return func(ctx context.Context, work func(context.Context) error) error { return work(ctx) }, nil
+	}
+	cfg, err := rest.InClusterConfig()
+	if err != nil {
+		return nil, fmt.Errorf("make a client of the cluster from the pod's service account: %w", err)
+	}
+	client, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("make a client of the cluster from the pod's service account: %w", err)
+	}
+	return func(ctx context.Context, work func(context.Context) error) error {
+		return lead(ctx, client, s, work)
+	}, nil
+}
+
 // serve answers /readyz on addr, connects to the broker once, and consumes
-// until ctx ends. A nil error means that the consumer stopped and the
-// connection closed. Its errors name the broker as host and port.
-func serve(ctx context.Context, s settings, addr string) error {
+// through g until ctx ends. A nil error means that the consumer stopped
+// and the connection closed. Its errors name the broker as host and port.
+func serve(ctx context.Context, s settings, addr string, g gate) error {
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("listen for /readyz: %w", err)
@@ -76,7 +108,7 @@ func serve(ctx context.Context, s settings, addr string) error {
 	}
 	conn.Store(c)
 	log.Printf("system: connected to the broker at %s; consuming from %s", broker, s.queue)
-	if err := attach(ctx, c, s, broker); err != nil {
+	if err := attach(ctx, c, s, broker, g); err != nil {
 		// The broker puts back what was not acknowledged when the
 		// process's connection ends.
 		return err
@@ -87,19 +119,22 @@ func serve(ctx context.Context, s settings, addr string) error {
 	return nil
 }
 
-// attach opens the channel on c and runs work on it until work returns or
-// c closes by itself.
-func attach(ctx context.Context, c *amqp.Connection, s settings, broker string) error {
+// attach opens the channel on c and runs work on it through g until g
+// returns or c closes by itself.
+func attach(ctx context.Context, c *amqp.Connection, s settings, broker string, g gate) error {
 	closed := c.NotifyClose(make(chan *amqp.Error, 1))
 	ch, err := open(c, s)
 	if err != nil {
 		return fmt.Errorf("open a channel on the broker at %s: %w", broker, err)
 	}
+	show := traceOf(ch, s)
 	done := make(chan error, 1)
-	go func() { done <- work(ctx, ch, s, traceOf(ch, s)) }()
+	go func() {
+		done <- g(ctx, func(ctx context.Context) error { return workError(broker, work(ctx, ch, s, show)) })
+	}()
 	select {
 	case err := <-done:
-		return workError(broker, err)
+		return err
 	case e := <-closed:
 		return connectionClosed(broker, e)
 	}
