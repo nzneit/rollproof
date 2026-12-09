@@ -90,7 +90,13 @@ To come in Task 14.
 
 ## Not verified
 
-To come in Task 13.
+- The Service's reach was shown by one run, with a busybox probe and a caller that connects every
+  0.2 s. It is not verified under another load or with another probe (2026-12-09).
+- The chart `probe-service` under Helm 3 in a cluster: Task 2 rendered it with `helm template`
+  under both majors and installed it under Helm 4 alone. Task 10's cluster runs under Helm 3
+  install it (2026-12-09).
+
+Task 13 completes this list.
 
 ## The agents
 
