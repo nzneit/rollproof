@@ -27,6 +27,7 @@ import (
 var exampleImages = []struct{ tag, pkg, bin string }{
 	{"rollproof-example-system:dev", "system", "system"},
 	{"rollproof-example-amqp-workers-probe:dev", "amqp-workers/probe", "probe"},
+	{"rollproof-example-amqp-leader-probe:dev", "amqp-leader/probe", "probe"},
 }
 
 // brokerImage is the tag under which the configurations list RabbitMQ's image.
@@ -302,5 +303,19 @@ func TestExampleAMQPWorkersBad(t *testing.T) {
 		if got.note["never_handled"] == 0 {
 			t.Errorf("never_handled is 0; the fault loses messages, so it is above 0")
 		}
+	})
+}
+
+func TestExampleAMQPLeader(t *testing.T) {
+	for _, helm := range []string{"helm-3", "helm-4"} {
+		t.Run(helm, func(t *testing.T) {
+			expectPass(t, runExample(t, "examples/amqp-leader/rollproof.yaml", helm))
+		})
+	}
+}
+
+func TestExampleAMQPLeaderBad(t *testing.T) {
+	t.Run("helm-4", func(t *testing.T) {
+		expectLateInTheDeploy(t, runExample(t, "examples/amqp-leader/rollproof-bad.yaml", "helm-4"))
 	})
 }

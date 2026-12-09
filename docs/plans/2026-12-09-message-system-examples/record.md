@@ -39,7 +39,26 @@ Service needs no `publishNotReadyAddresses`.
 
 ## Open point 2
 
-To come in Task 13.
+### A first reading, from example 2's cluster runs
+
+**What was checked.** The `slowest_in_time_ms` of example 2's runs that pass, which decision 11
+calls `S`.
+
+**Command.** The three runs of example 2 under "The cluster runs".
+
+**What the runs showed.** These are a first reading on the workstation, not the rule's number.
+
+| Run | `slowest_in_time_ms` |
+| --- | --- |
+| `TestExampleAMQPLeader/helm-3` | 229 |
+| `TestExampleAMQPLeader/helm-4` | 440 |
+
+The larger is 440, below 2,500. The run by hand under "The cluster runs" gave 178. In each run
+the slowest message was in the rollback's window, where the lease passes to a new pod.
+
+**Date.** 2026-12-09.
+
+Task 13 gives the workstation's number, and Task 14 the hosted runner's.
 
 ## Open point 3
 
@@ -173,6 +192,25 @@ measured; none logged `broker: not measured`.
 
 **Date.** 2026-12-09.
 
+### The broker's start and memory in example 2's runs, on the workstation
+
+**What was checked.** The same two numbers, measured in the same way: the pod's times in whole
+seconds, and the container cgroup's `memory.current`, which also counts the page cache and the
+kernel's memory.
+
+**Command.** The three runs of example 2 under "The cluster runs".
+
+**What the runs showed.** These are the workstation's numbers, not a hosted runner's. Each run
+measured; none logged `broker: not measured`.
+
+| Run | The harness's `broker:` line |
+| --- | --- |
+| `TestExampleAMQPLeader/helm-3` | `broker: ready 2s after its pod was created; 137789440 bytes of memory` |
+| `TestExampleAMQPLeader/helm-4` | `broker: ready 2s after its pod was created; 135032832 bytes of memory` |
+| `TestExampleAMQPLeaderBad/helm-4` | `broker: ready 3s after its pod was created; 126484480 bytes of memory` |
+
+**Date.** 2026-12-09.
+
 ## Open point 4
 
 **What was checked.** Whether a line that the probe writes 7 s after the tool asked it to stop
@@ -256,6 +294,118 @@ After the runs, `nerdctl ps -a` listed no container.
 
 **Date.** 2026-12-09.
 
+### Example 2 by hand
+
+**What was checked.** That example 2 passes once under Helm 4, and that its variant with the
+fault fails in the deploy's window with the class `late`, before the harness runs them.
+
+**Commands**, from the repository's root, after `bin/system` and `rollproof-example-system:dev`
+were built again from the tip that holds the election:
+
+```
+env CGO_ENABLED=0 go -C examples build -trimpath -ldflags "-s -w" -o ../bin/probe ./amqp-leader/probe
+nerdctl build -t rollproof-example-amqp-leader-probe:dev -f examples/amqp-leader/probe/Dockerfile bin
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-leader/rollproof.yaml --out <work>/leader
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 PATH=<work>/helm-only:/usr/local/bin:/usr/bin:/bin ./bin/rollproof run -f examples/amqp-leader/rollproof-bad.yaml --out <work>/leader-bad
+tail -n 1 <work>/leader/evidence/probe.log
+jq -c "[.verdict, (.windows[] | [.name, .result, .failed_by_class])]" <work>/leader-bad/result.json
+```
+
+**What the runs showed.**
+
+| Run | Verdict | Exit code | Windows |
+| --- | --- | --- | --- |
+| `rollproof.yaml` | `rollproof: PASS` | 0 | steady 100 checks, deploy 184, rollback 180; none failed |
+| `rollproof-bad.yaml` | `rollproof: FAIL` | 1 | steady pass; deploy fail, `late` 100; rollback not run |
+
+The `jq` line of the variant was
+`["fail",["steady","pass",{}],["deploy","fail",{"late":100}],["rollback","not-run",{}]]`. The
+closing notes, after the tool's timestamp:
+
+```
+msgprobe: done sent=620 in_time=620 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=178 slowest_late_ms=0
+msgprobe: done sent=441 in_time=341 late=100 late_then_handled=100 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=4996 slowest_late_ms=14992
+```
+
+In the variant every late message was handled at last: `slowest_late_ms` is about the lease of
+15 s.
+
+**Date.** 2026-12-09.
+
+### Example 2's three runs
+
+**What was checked.** That example 2 passes under Helm 3 and Helm 4 with `slowest_in_time_ms`
+below half the deadline, and that its variant with the fault fails under Helm 4 in the deploy's
+window, with the class `late`.
+
+**Command**, from the repository's root:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 go test -tags examples -p 1 -count=1 ./e2e/ -run "^TestExampleAMQPLeader" -v -timeout 40m
+```
+
+Its output is `WORK/runs-leader`.
+
+**Engine and versions.** nerdctl 2.4.2, with kind through the tool. Helm 3.22.1 and 4.3.2 from
+`.tools/`. Kubernetes v1.37.0, from the first line of each report. RabbitMQ 4.4.1 by the
+harness's `rabbitmqRef`.
+
+**What the runs showed.** `--- PASS` for all three, and `ok` for the package after 399.7 s. The
+times are go test's, and each holds the cluster's creation and removal; the first holds the
+preparation too.
+
+| Run | Time | Verdict | Windows |
+| --- | --- | --- | --- |
+| `TestExampleAMQPLeader/helm-3` | 123.69 s | `rollproof: PASS` | steady 100 checks, deploy 183, rollback 190; none failed |
+| `TestExampleAMQPLeader/helm-4` | 152.66 s | `rollproof: PASS` | steady 100 checks, deploy 177, rollback 180; none failed |
+| `TestExampleAMQPLeaderBad/helm-4` | 123.30 s | `rollproof: FAIL` | steady 100 checks, none failed; deploy 179, 101 failed, `late` 101; rollback not run |
+
+The closing notes, in the same order, as the harness logged them:
+
+```
+msgprobe: done sent=628 in_time=628 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=229 slowest_late_ms=0
+msgprobe: done sent=612 in_time=612 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=440 slowest_late_ms=0
+msgprobe: done sent=451 in_time=350 late=101 late_then_handled=101 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=4993 slowest_late_ms=15089
+```
+
+The largest `slowest_in_time_ms` of a run that passes is 440, below half the deadline of 5 s.
+Each `probe.log` holds the contract's lines and the core's two lines `msgprobe: start` and
+`msgprobe: done`, and no line of the probe's server. After the runs, `nerdctl ps -a` listed no
+container.
+
+**Date.** 2026-12-09.
+
+### The election in example 2's runs
+
+**What was checked.** What the system pods' logs, under `evidence/pods/<pod>/system.log` of each
+results folder, show of the election. The logs hold client-go's lines `Attempting to acquire
+leader lease...` and `Successfully acquired lease`, with `lock="orders/orders"`, and the system's
+line `system: stopped`. The system writes `system: stopped` after it has given up the lease.
+
+**What the runs showed.**
+
+- In every run one pod at a time logged `Successfully acquired lease`; the other pods logged only
+  that they tried. No log holds `forbidden`.
+- The second pod of each install logged `Error initially creating lease lock` with `already
+  exists`: the API server took its create of the lease and refused it only because the first pod
+  had made the lease.
+- The time from the leader's `system: stopped` to the next `Successfully acquired lease`:
+
+| Run | Deploy | Rollback |
+| --- | --- | --- |
+| By hand, `rollproof.yaml` | 0.07 s | 0.20 s |
+| `TestExampleAMQPLeader/helm-3` | 0.16 s | 0.31 s |
+| `TestExampleAMQPLeader/helm-4` | 0.35 s | 0.47 s, then 0.13 s |
+| By hand, `rollproof-bad.yaml` | 15.09 s | not run |
+| `TestExampleAMQPLeaderBad/helm-4` | 15.16 s | not run |
+
+In the rollback of `TestExampleAMQPLeader/helm-4` the lease went first to the candidate's other
+pod, which was stopped 0.5 s later, and then to a pod of the previous release. That run's
+slowest message, 440 ms, falls in this window. With `keep-lease` the lease was taken only when it
+ran out, about 15 s after the stop.
+
+**Date.** 2026-12-09.
+
 ## The page's commands
 
 To come in Task 13.
@@ -305,6 +455,27 @@ To come in Task 14.
 - Example 1's three cluster runs under the harness were each seen once (2026-12-09).
 - Why `TestExampleAMQPWorkers/helm-4` took 203.49 s, against 121.98 s for the Helm 3 run before
   it, which also held the preparation. The cause was not looked into (2026-12-09).
+- Example 2's verdicts were each seen once by hand and once under the harness, on the
+  workstation (2026-12-09).
+- The sample system's Role, ServiceAccount and RoleBinding were not read from the cluster. The
+  runs show them only through the election: the pods ran as the service account `orders`, read,
+  made and renewed the lease, and logged no `forbidden` (2026-12-09).
+- Which pod held the lease is read from each pod's own log, by the line `Successfully acquired
+  lease`. The Lease object's `holderIdentity` was not read, so that it is the pod's name from
+  `POD_NAME` is not seen directly (2026-12-09).
+- The times of the lease's hand-over come from the pods' log lines, one reading each, and are not
+  measured by the tool (2026-12-09).
+- Example 2's probe under a request that is not the system's call: no run sent one, so its
+  answer of the class 4xx was seen only in unit tests. That such a request writes no line of
+  output is checked by no test (2026-12-09).
+- The paths of the probe's `watch` after it listens: a `Serve` that fails before the stop, and a
+  shutdown that passes its limit of 1 s. No test and no run went through them (2026-12-09).
+- That the probe's server writes no log is shown by the three cluster runs, whose `probe.log`
+  holds no line of it, and by no unit test (2026-12-09).
+- Example 2's probe's channel and declare after a successful dial: no unit test runs them, and
+  only example 2's runs do (2026-12-09).
+- Why `TestExampleAMQPLeader/helm-4` took 152.66 s, against 123.69 s for the Helm 3 run before
+  it. The cause was not looked into (2026-12-09).
 
 Task 13 completes this list.
 
