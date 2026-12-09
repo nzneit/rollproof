@@ -9,6 +9,7 @@ design and the repository. The session checked the findings that change the desi
 sources. This text carries the corrections. Section 13 lists the choices that the session made
 alone. Section 14 lists what the review changed, what was not taken, and the maintainer's ruling
 on the one question that it left. The maintainer has not yet approved this written form.
+The plan is `docs/plans/2026-12-09-message-system-examples/`.
 
 ## 1. Purpose
 
