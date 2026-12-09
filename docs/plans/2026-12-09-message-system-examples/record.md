@@ -380,20 +380,21 @@ container.
 **What was checked.** What the system pods' logs, under `evidence/pods/<pod>/system.log` of each
 results folder, show of the election. The logs hold client-go's lines `Attempting to acquire
 leader lease...` and `Successfully acquired lease`, with `lock="orders/orders"`, and the system's
-line `system: stopped`. The system writes `system: stopped` after it has given up the lease.
+line `system: stopped`. The system writes `system: stopped` after it has given up the lease,
+except with `keep-lease`.
 
 **What the runs showed.**
 
 - In every run one pod at a time logged `Successfully acquired lease`; the other pods logged only
   that they tried. No log holds `forbidden`.
-- The second pod of each install logged `Error initially creating lease lock` with `already
-  exists`: the API server took its create of the lease and refused it only because the first pod
-  had made the lease.
+- The second pod of each run's first install logged `Error initially creating lease lock` with
+  `already exists`: the API server took its create of the lease and refused it only because the
+  first pod had made the lease.
 - The time from the leader's `system: stopped` to the next `Successfully acquired lease`:
 
 | Run | Deploy | Rollback |
 | --- | --- | --- |
-| By hand, `rollproof.yaml` | 0.07 s | 0.20 s |
+| By hand, `rollproof.yaml` | 0.06 s | 0.20 s |
 | `TestExampleAMQPLeader/helm-3` | 0.16 s | 0.31 s |
 | `TestExampleAMQPLeader/helm-4` | 0.35 s | 0.47 s, then 0.13 s |
 | By hand, `rollproof-bad.yaml` | 15.09 s | not run |
@@ -465,6 +466,13 @@ To come in Task 14.
   `POD_NAME` is not seen directly (2026-12-09).
 - The times of the lease's hand-over come from the pods' log lines, one reading each, and are not
   measured by the tool (2026-12-09).
+- That one pod at a time led is inferred from each pod's own lines `Successfully acquired lease`
+  and `system: stopped`, in their order. The Lease object was not read (2026-12-09).
+- Every hand-over time is measured from a line `system: stopped`. That the leader had given up
+  the lease when it wrote that line rests on Task 9's code, not on the runs' evidence
+  (2026-12-09).
+- The service account `orders` is shown only in the previous release's render,
+  `evidence/pods/deploy-before.json`. The candidate's pods were not read for it (2026-12-09).
 - Example 2's probe under a request that is not the system's call: no run sent one, so its
   answer of the class 4xx was seen only in unit tests. That such a request writes no line of
   output is checked by no test (2026-12-09).

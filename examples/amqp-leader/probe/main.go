@@ -65,8 +65,10 @@ type publisher interface {
 	PublishWithContext(ctx context.Context, exchange, key string, mandatory, immediate bool, msg amqp.Publishing) error
 }
 
-// The same as example 1's, with its publisher and its brokerError: each
-// example's folder stands alone (decision 18).
+// A Send that publishes one test message to queue through the default
+// exchange: CorrelationId is the id, and the body is {"order":"ID"}. Its
+// error is a brokerError. It is example 1's, copied so that each example's
+// folder stands alone (decision 18).
 func send(ch publisher, queue, url string) msgprobe.Send {
 	return func(ctx context.Context, id string) error {
 		// A struct of one string always encodes.
