@@ -711,7 +711,7 @@ Each figure is the page's. The page's section 1 now marks the sentence "run, 202
 **The choice of engine** (finding 2b). The page's section 6 says that the tool takes the engine
 that `KIND_EXPERIMENTAL_PROVIDER` names, and otherwise the first of `docker`, `nerdctl` and
 `podman` that answers. Both statements are read from `docs/first-run.md`, line 57, and from the
-tool's design, section 8, "The action" (lines 1562 to 1564). Each was checked on 2026-12-09. No run
+tool's design, section 8, "The action" (lines 1560 to 1564). Each was checked on 2026-12-09. No run
 let the tool choose: see "What the acceptance named" under "Not verified". The page marks both
 sentences "read, 2026-12-09".
 
@@ -930,6 +930,92 @@ block's `docker build` of a team's own image, and any engine other than Docker 2
 
 **Date.** 2026-12-09.
 
+## The final acceptance
+
+**What was checked.** Whether the record shows each of the four criteria of the spec's section 1
+and each of the four items of its section 9, which claims of `docs/message-systems.md` have no run
+or source behind them, and whether the list "Not verified" is complete.
+
+**The brief.** `PLAN/07-the-page-and-delivery.md`, Task 14, Step 5 (lines 317 to 328). The agent
+had that brief word for word.
+
+**Its setting.** The controller put three lines beside the brief and outside it (ruling R46), as it
+did for the cold readers. They are not part of the brief:
+
+- the agent works in the repository's worktree, which the brief's relative paths and
+  `git diff main...HEAD` need;
+- it starts no other agent and changes no file but its verdict file;
+- it writes its verdict to a file outside the commit, and answers with the file's place, its
+  verdict and one line for each finding. The lines say nothing of the spec, the plan or the record.
+
+**The agent.** One agent, the only one on a Fable model in the plan, resumed for its second
+reading. The run's record gives it as: "Final acceptance of the examples plan | model=fable |
+effort=high | answers: 94 claude-fable-5-2". It ran nothing that starts a cluster. Its
+`git diff main...HEAD` also held pull request 1, because local `main` is behind `origin/main`
+(ruling R45).
+
+### First reading: send back (2026-12-09, at `ef4c480`)
+
+All eight items were shown. The agent sent the work back for text alone, with no change of code and
+no cluster run. Its findings, with its own numbers:
+
+- **1. The list "Not verified" lacked five names.** (a) Five in a row for the code as it stands:
+  the twenty runs named no commit, and `917ae4a` and `0380bb5` came after them. (b) The run line as
+  the page writes it: every run set `KIND_EXPERIMENTAL_PROVIDER`. (c) A copy of example 2. (d) The
+  table "Find your case". (e) The page as it stands, before a cold reader.
+- **2. Claims of the page without a source in the record.** (a) Section 1's "16 CPUs, rootless
+  nerdctl 2.4.2, Go 1.27.4". (b) Section 6's choice of engine, and its paragraph on two engines.
+  (c) Three statements of step 4 marked "read", with no source named.
+- **3. The margin's reading is the maintainer's to rule.** The harness asserts the margin over the
+  judged windows, where spec section 9 names the closing note. The agent found the reading sound,
+  and asked for one sentence that the maintainer has not ruled, and the same question in pull
+  request 2's body.
+- **4. Criterion 4 had no line in the record.** It asked for `git diff --name-only
+  origin/main...HEAD`, with no path of the tool.
+- **5. Two statements marked "run" whose run the record did not quote:** the line `msgprobe: start`,
+  and the report's last line that names the results folder. (No mend needed before acceptance.)
+- **6. The record showed the floor once, at Task 3.** At `ef4c480` it gave `Result: PASS`.
+  (No mend needed.)
+- **7. "The branch's tip" in the hosted run's table** was true only when the run began. (No mend
+  needed.)
+- **8. For the maintainer, already in the record:** the controller's first 87 answers came from a
+  Fable model, where spec section 10 has one agent on a Fable model. The 5.3 s stall of example 2's
+  run in bash, and `seen_again=1` in the hosted run, have no cause found.
+
+Its verdict on the list: not complete, for the five names of finding 1.
+
+### The mend
+
+One commit, `d641636`, changed `docs/message-systems.md` by two lines and this record. It put the
+five names into "Not verified" (under "What the acceptance named"), added "What the page's
+statements rest on" (findings 2a, 2b, 2c and 5), the maintainer's word on the margin (finding 3),
+"The tool did not change" (finding 4), the floor at `ef4c480` (finding 6) and "the branch's tip at
+the time" (finding 7). The page now marks section 1's machine "run" and the two engine sentences
+"read".
+
+### Second reading: accept (2026-12-09, at `d641636`)
+
+The same agent read the commit's diff and checked each statement of the mend against its source.
+Findings 1 to 7 are mended. For finding 3 it read the question and the answer in the session's
+transcript. The question held the sentence that the record quotes. The answer was "Push and run
+(Recommended)", and the option "Revert R42 first, then push" was offered and not taken. So the
+maintainer chose the hosted run with the other reading before them.
+
+Its open items at that reading were two: the floor at `d641636`, because its file had no `Result:`
+line when the agent looked, and the question in pull request 2's body, because the body did not
+exist. Both are under "Not verified" below. It gave two new findings, which do not need a mend
+before acceptance. Their numbers restart in its second reading:
+
+- **8 (second reading). The record's new parts cite "finding 2a", "2b", "2c" and "5".** Those
+  findings were not in the repository. They are written above with the agent's numbers, so that each
+  citation has its place.
+- **9. A line range.** The record named lines 1562 to 1564 of the tool's design for the sentence
+  on finding the engine. The sentence runs from line 1560 to line 1564. This was checked and mended
+  in this record, under "What the page's statements rest on".
+
+Its verdict on the list "Not verified": complete, as far as it could find, once the floor and the
+question are added.
+
 ## Needs of the tool
 
 - **A deadline above 8 s needs a tool whose time for a probe to stop can be set.** The tool gives
@@ -1002,6 +1088,16 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   brief named example 1.
 - **The page as it stands, before a cold reader.** Reader 2 read the page at `83f7bc5`. `d68ec20`,
   `6d34095` and `ef4c480` changed step 4 of section 6 and section 7 since. No reader read them.
+
+### After the acceptance
+
+- **Closed: the floor at `d641636`.** The acceptance saw `WORK/floor-after-acceptance-mend.txt`
+  with no `Result:` line while the check still ran. The controller's run gave `Result: PASS`, exit
+  0, in that file (2026-12-09).
+- **Pull request 2 is not yet opened.** Its body is `WORK/pr2-body`. It asks the maintainer
+  whether the text of spec section 9 changes to match the margin's reading, and the maintainer has
+  not answered. Until the pull request is opened and merged, nothing says that it carries these
+  commits.
 
 ### What the review wrote from memory (spec, 14)
 
@@ -1147,10 +1243,10 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 ## The agents
 
-Each agent that worked on the plan up to Task 14's first part, from the run's record. The record
-gives each agent's model and effort, and the model that wrote its answers. The worker of Task 13 is
-one agent, resumed for the record's last parts after each cold reader. The acceptance is added when
-it has given its verdict.
+Each agent that worked on the plan, from the run's record. The record gives each agent's model
+and effort, and the model that wrote its answers. The worker of Task 13 is one agent, resumed for
+the record's last parts after each cold reader. The worker of Task 14 is one agent, resumed for its
+later parts. The acceptance is the only agent on a Fable model in the plan.
 
 The controller is not in the run's record, which lists the agents it started. It is the session's
 main agent, and it started every agent in the table below. Its answers came from
@@ -1201,9 +1297,15 @@ session's transcript. Its effort is not recorded.
 | Whole branch | R7 fix: whole-branch review fixes | opus | high | `claude-opus-5-5` |
 | Whole branch | Re-review the whole-branch fixes | opus | high | `claude-opus-5-5` |
 | 14 | Task 14 Part 1: record the hosted run | sonnet | high | `claude-sonnet-5-5` |
+| 14 | Final acceptance of the examples plan | fable | high | `claude-fable-5-2` |
 
 Since the last table, the controller did Task 14's Step 1 itself (ruling R44): it fetched the
 default branch, saw that it was not an ancestor of the branch, and merged it as `7020a30`, a
 one-file merge of the spec's status line, with the floor at `Result: PASS`. It then pushed the
 branch and started the hosted run, both at the maintainer's word of 2026-12-09. The number of its
 answers since the last table was not counted.
+
+The controller's own first 87 answers came from a Fable model, as the paragraph above says. So
+the Fable model wrote answers in the plan twice: the controller's first 87, and the acceptance. Spec
+section 10 has one agent on a Fable model. The controller is not an agent that it started, and the
+maintainer may rule on that.
