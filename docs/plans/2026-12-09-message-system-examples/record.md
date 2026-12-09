@@ -151,6 +151,27 @@ The run that passes has `send_failed=0`, `undecided=0` and `seen_again=0`. The v
 
 **Date.** 2026-12-09.
 
+### The broker's start and memory, on the workstation
+
+**What was checked.** How long RabbitMQ's pod took from its creation to its Ready condition, and
+how much memory its container's cgroup held. The harness asks the cluster once, when the steady
+window has begun: `.tools/kubectl get pods --namespace mq --output json`, and
+`.tools/kubectl exec deploy/rabbitmq --namespace mq -- cat /sys/fs/cgroup/memory.current`. The
+pod's times are whole seconds.
+
+**Command.** The three runs under "The cluster runs".
+
+**What the runs showed.** These are the workstation's numbers, not a hosted runner's. Each run
+measured; none logged `broker: not measured`.
+
+| Run | The harness's `broker:` line |
+| --- | --- |
+| `TestExampleAMQPWorkers/helm-3` | `broker: ready 2s after its pod was created; 134832128 bytes of memory` |
+| `TestExampleAMQPWorkers/helm-4` | `broker: ready 3s after its pod was created; 136941568 bytes of memory` |
+| `TestExampleAMQPWorkersBad/helm-4` | `broker: ready 3s after its pod was created; 156557312 bytes of memory` |
+
+**Date.** 2026-12-09.
+
 ## Open point 4
 
 **What was checked.** Whether a line that the probe writes 7 s after the tool asked it to stop
@@ -191,7 +212,46 @@ crap              ok      0.1 s   14 functions judged
 
 ## The cluster runs
 
-To come in Task 8.
+### Example 1's three runs
+
+**What was checked.** That example 1 passes under Helm 3 and Helm 4 with `slowest_in_time_ms`
+below half the deadline, and that its variant with the fault fails under Helm 4 in the deploy's
+window, with the class `late` and `never_handled` above 0.
+
+**Command**, from the repository's root:
+
+```
+env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0 go test -tags examples -p 1 -count=1 ./e2e/ -run "^TestExampleAMQPWorkers" -v -timeout 40m
+```
+
+Its output is `WORK/runs-workers`.
+
+**Engine and versions.** nerdctl 2.4.2, with kind through the tool. Helm 3.22.1 and 4.3.2 from
+`.tools/`. Kubernetes v1.37.0, from the first line of each report. RabbitMQ 4.4.1 by the
+harness's `rabbitmqRef`.
+
+**What the runs showed.** `--- PASS` for all three, and `ok` for the package after 441.4 s. The
+times are go test's, and each holds the cluster's creation and removal. The first holds the
+preparation of the tool and the images too.
+
+| Run | Time | Verdict | Windows |
+| --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-3` | 121.98 s | `rollproof: PASS` | steady 100 checks, deploy 175, rollback 181; none failed |
+| `TestExampleAMQPWorkers/helm-4` | 203.49 s | `rollproof: PASS` | steady 99 checks, deploy 176, rollback 170; none failed |
+| `TestExampleAMQPWorkersBad/helm-4` | 115.93 s | `rollproof: FAIL` | steady pass; deploy fail, `late` 11; rollback not run |
+
+The closing notes, in the same order, as the harness logged them:
+
+```
+msgprobe: done sent=610 in_time=610 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=2 slowest_late_ms=0
+msgprobe: done sent=599 in_time=599 late=0 late_then_handled=0 never_handled=0 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=9 slowest_late_ms=0
+msgprobe: done sent=447 in_time=436 late=11 late_then_handled=0 never_handled=11 send_failed=0 skipped=0 seen_again=0 unknown=0 undecided=0 slowest_in_time_ms=13 slowest_late_ms=0
+```
+
+The largest `slowest_in_time_ms` of a run that passes is 9, far below half the deadline of 5 s.
+After the runs, `nerdctl ps -a` listed no container.
+
+**Date.** 2026-12-09.
 
 ## The page's commands
 
@@ -232,6 +292,13 @@ To come in Task 14.
   (2026-12-09).
 - RabbitMQ's time to start and its memory: Task 7 did not measure them (2026-12-09).
 - Example 1's verdicts were each seen once, on the workstation (2026-12-09).
+- The broker's start and memory on a hosted runner: Task 8 measured them on the workstation alone.
+  The harness's line `broker: not measured: ...` was not seen, because every run measured
+  (2026-12-09).
+- The harness's own failure paths: no run had an engine, a Helm binary, a build or an image that
+  failed in `prepareExamples`, nor a results folder without `result.json` or a closing note. Unit
+  tests cover only the reading of a results folder (2026-12-09).
+- Example 1's three cluster runs under the harness were each seen once (2026-12-09).
 
 Task 13 completes this list.
 
