@@ -933,8 +933,9 @@ so none failed.
 
 The run settles part of Docker. The page's list of what was not verified names the rest, and so
 does "What the page names" below: the page's commands typed as written under Docker, the copy
-block's `docker build` of a team's own image, and any Docker other than 28.0.4 with the `overlay2`
-store.
+block's `docker build` of a team's own image, and any other Docker: another version, another image
+store such as the containerd store, or a machine other than the hosted runner, such as Docker
+Desktop.
 
 **Date.** 2026-12-09.
 
@@ -1061,8 +1062,9 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **Docker, beyond the hosted run.** Every run on the workstation used nerdctl 2.4.2. One hosted
   run, on 2026-12-09, ran the harness's pull, tag and three builds under Docker 28.0.4 ("The
   hosted run"). Not verified: the page's commands typed as written under Docker; the copy block's
-  `docker build` of a team's own probe image; any other Docker, such as Docker Desktop or the
-  containerd image store; any machine other than a hosted runner.
+  `docker build` of a team's own probe image; and any other Docker: another version, another image
+  store such as the containerd store, or a machine other than the hosted runner, such as Docker
+  Desktop.
 - **Podman.** No run used it.
 - **The three planned examples**, MQTT, Kafka and gRPC. None is built.
 
@@ -1070,9 +1072,10 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 - **One run.** The hosted numbers are one reading each: two runs of example 2 that passed for `S`,
   and six readings of the broker. Another run, another day or another runner image may differ.
-- **Only its log was read.** A run that passes uploads no results folder (the workflow uploads
-  them on failure alone). So no `result.json`, `windows.json`, `probe.log` or pod log of the hosted
-  run was read; each fact above is one of the log's lines.
+- **Only the log and two small files were read.** They are `WORK/hosted-log`,
+  `WORK/hosted-watch.txt` and `WORK/hosted-run.json`. A run that passes uploads no results folder
+  (the workflow uploads them on failure alone). So no `result.json`, `windows.json`, `probe.log` or
+  pod log of the hosted run was read; each fact above is a line of one of the three files.
 - **The cause of `seen_again=1`** in `TestExampleAMQPLeader/helm-4` was not looked into ("The
   sample system").
 - **The workflow's failure paths on GitHub.** The step "Six runs passed" and the step that looks
@@ -1166,7 +1169,9 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   to the maintainer, and pull request 2's body asks it.
 - **Why the calls of that run stalled for 5.3 s** after the first call was refused. The cause was
   not looked into. The refused first call is in six of example 2's ten runs among the twenty, and
-  passed at the next call.
+  passed at the next call. The whole-branch review proposed a test of the cause: example 2's probe
+  could listen before `msgprobe.Main`, and hand the listener to `watch`. This branch does not make
+  it.
 - **The harness's own failure paths.** No run had an engine, a Helm binary, a build or an image
   that failed in `prepareExamples`. None left a results folder without `result.json`, a closing
   note or `evidence/windows.json`, ran past its limit of 15 minutes, or had an exit code that does
