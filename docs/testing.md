@@ -4,7 +4,7 @@ This page is for a reader who will change the tool and run its tests. The README
 
 ## 1. Status
 
-This page is written from section 12 ("How the project tests itself") and section 13 ("Layout, incubation and graduation") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`. Section 8 is written from section 9 of `docs/specs/2026-12-06-message-system-examples-design.md` and from `docs/plans/2026-12-09-message-system-examples/record.md`. Where the page and the design differ, the design wins.
+This page is written from section 12 ("How the project tests itself") and section 13 ("Layout, incubation and graduation") of `docs/specs/2026-11-13-rollproof-design.md`, and from the README as it stood on 2026-11-27. The sentences that it received on 2026-12-04 come from the README at commit `cfd7e76`. Section 8 is written from section 9 of `docs/specs/2026-12-06-message-system-examples-design.md` and from `docs/plans/2026-12-09-message-system-examples/record.md`. Where the page and either design differ, that design wins.
 
 The README says what has run, and on which engines.
 
@@ -61,9 +61,9 @@ The examples under `examples/` are tested in two ways: by unit tests that run wi
 The six cluster runs are in the package `e2e`, under the build tag `examples`, three for each example:
 
 - `TestExampleAMQPWorkers/helm-3` and `/helm-4`, which pass
-- `TestExampleAMQPWorkersBad/helm-4`, which fails
+- `TestExampleAMQPWorkersBad/helm-4`, whose run must give a fail
 - `TestExampleAMQPLeader/helm-3` and `/helm-4`, which pass
-- `TestExampleAMQPLeaderBad/helm-4`, which fails
+- `TestExampleAMQPLeaderBad/helm-4`, whose run must give a fail
 
 The runs that pass assert that the slowest message seen in time in the windows that the tool judges is below half the deadline. That figure is the largest `ms` of the lines with `"ok":true` in `evidence/probe.log` whose `t` is at or after the steady window's start in `evidence/windows.json`. The closing note's `slowest_in_time_ms` also counts the install window, whose misses cost nothing, so it is logged beside the figure and not asserted. The runs with a fault assert that the deploy's window fails with the class `late`, and example 1's also that `never_handled` is above 0.
 
