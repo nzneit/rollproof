@@ -261,7 +261,7 @@ This work did not verify these:
 
 - A broker as a managed service.
 - arm64. The first block pulls the image for `linux/amd64` alone.
-- Docker. Every run used nerdctl.
+- Docker. One hosted run on 2026-12-09, with Docker 28.0.4, ran the pull, the tag and the three builds of the examples' images. No one typed the page's commands under Docker, and the copy's own build was not run.
 - Podman.
 - The three examples that are planned.
 

@@ -96,12 +96,37 @@ both readings, so `S` stays 933.
 
 **Date.** 2026-12-09.
 
-The hosted runner's number comes in Task 14.
+### The hosted runner's number
+
+**What was checked.** `S` on a hosted runner, and decision 11's rule with both numbers.
+
+**Command.** The hosted run, under "The hosted run". Its log is `WORK/hosted-log`.
+
+**What the runs showed.** The two runs of example 2 that passed gave the same figure in the closing
+note and in the judged windows:
+
+| Run | `slowest_in_time_ms`, closing note and judged windows |
+| --- | --- |
+| `TestExampleAMQPLeader/helm-3` | 423 |
+| `TestExampleAMQPLeader/helm-4` | 478 |
+
+The run of the variant, `TestExampleAMQPLeaderBad/helm-4`, gave 4922 in both. It does not count:
+decision 11 takes the runs that pass, and a variant's run passes its test by failing the tool's
+check.
+
+**The rule once more.** `S` is the largest figure of example 2's runs that pass, on the workstation
+and on the hosted runner: 933 from the workstation's twenty runs, and 478 at most from the hosted
+runner. `S` stays 933, below 2,500, so by decision 11 the deadline stays 5 s, `limits.silence`
+stays 8 s, and no value changes. Task 13's Steps 1 and 2 are not done again, and no second hosted
+run is asked for. The values in the table above stand.
+
+**Date.** 2026-12-09.
 
 ## Open point 3
 
 Task 7 checked RabbitMQ's image and whether the fixed login works from another pod. The broker's
-time to start and its memory on a hosted runner come in Tasks 8 and 14.
+time to start and its memory were measured on the workstation in Tasks 8, 10 and 13, and on a
+hosted runner in Task 14.
 
 ### RabbitMQ's image
 
@@ -248,6 +273,30 @@ measured; none logged `broker: not measured`.
 | `TestExampleAMQPLeader/helm-3` | `broker: ready 2s after its pod was created; 137789440 bytes of memory` |
 | `TestExampleAMQPLeader/helm-4` | `broker: ready 2s after its pod was created; 135032832 bytes of memory` |
 | `TestExampleAMQPLeaderBad/helm-4` | `broker: ready 3s after its pod was created; 126484480 bytes of memory` |
+
+**Date.** 2026-12-09.
+
+### The broker's start and memory on a hosted runner
+
+**What was checked.** The same two numbers, measured in the same way, in the six runs of the hosted
+run: the pod's times in whole seconds, and the container cgroup's `memory.current`, which also
+counts the page cache and the kernel's memory.
+
+**Command.** The hosted run, under "The hosted run". Its log is `WORK/hosted-log`.
+
+**What the runs showed.** Each run measured; none logged `broker: not measured`.
+
+| Run | The harness's `broker:` line |
+| --- | --- |
+| `TestExampleAMQPWorkers/helm-3` | `broker: ready 4s after its pod was created; 102367232 bytes of memory` |
+| `TestExampleAMQPWorkers/helm-4` | `broker: ready 4s after its pod was created; 100003840 bytes of memory` |
+| `TestExampleAMQPWorkersBad/helm-4` | `broker: ready 3s after its pod was created; 104542208 bytes of memory` |
+| `TestExampleAMQPLeader/helm-3` | `broker: ready 4s after its pod was created; 100061184 bytes of memory` |
+| `TestExampleAMQPLeader/helm-4` | `broker: ready 4s after its pod was created; 100024320 bytes of memory` |
+| `TestExampleAMQPLeaderBad/helm-4` | `broker: ready 4s after its pod was created; 102486016 bytes of memory` |
+
+The broker was ready 3 s to 4 s after its pod was created, and held 100003840 to 104542208 bytes
+(about 95 to 100 MiB). The runner had 4 CPUs and 15.61 GiB of memory.
 
 **Date.** 2026-12-09.
 
@@ -772,7 +821,61 @@ left it.
 
 ## The hosted run
 
-To come in Task 14.
+**What was checked.** That the workflow `rollproof-examples.yml` runs on a hosted runner, under
+Docker, from the branch's tip, and that each of its six cluster runs gives its expected verdict.
+
+**Command.** The workflow, started by hand for the branch `message-system-examples-2` at the
+maintainer's word of 2026-12-09, after the branch was pushed. Its log, read with `gh run view`
+and not changed, is `WORK/hosted-log`. Each figure below is read from it.
+
+**The run.**
+
+| What | Value |
+| --- | --- |
+| Run | number 1, id 48335448690 |
+| Commit | `7020a30d366f6d5da0b8a354ed3d3807c5ddb0f5`, the branch's tip |
+| Date | 2026-12-09, from 15:22:23Z to 15:37:34Z |
+| Conclusion | `success` |
+| Job `examples` | 15 min 5 s |
+| `go test` | `ok` after 855.077 s |
+| The step "Six runs passed" | printed `runs that passed: 6` |
+| The runner | image `ubuntu-24.04`, version `20261129.29.1`, runner version `2.338.2`, Ubuntu 24.04.5 LTS, kernel `7.0.0-1020-azure`, 4 CPUs, 15.61 GiB |
+| The engine | Docker 28.0.4 (client and server), storage driver `overlay2`, containerd v2.4.2, runc 1.5.3, cgroup version 2, `KIND_EXPERIMENTAL_PROVIDER: docker` |
+| Kubernetes | v1.37.0 |
+
+The step "The engine", which runs `docker version` and `docker info` (`fb069c4`), ran and printed
+the engine's version and its store.
+
+**The six runs.** The log has the six lines of a passed run:
+
+| Run | Time | Closing note | Closing note's `slowest_in_time_ms` and the judged windows' |
+| --- | --- | --- | --- |
+| `TestExampleAMQPWorkers/helm-3` | 260.99 s | `sent=613 in_time=613 late=0 seen_again=0` | 6 and 6 |
+| `TestExampleAMQPWorkers/helm-4` | 123.16 s | `sent=610 in_time=610 late=0 seen_again=0` | 4 and 4 |
+| `TestExampleAMQPWorkersBad/helm-4` | 106.39 s | `sent=455 in_time=444 late=11 never_handled=11` | 3 and 3 |
+| `TestExampleAMQPLeader/helm-3` | 130.48 s | `sent=619 in_time=619 late=0 seen_again=0` | 423 and 423 |
+| `TestExampleAMQPLeader/helm-4` | 128.75 s | `sent=617 in_time=617 late=0 seen_again=1` | 478 and 478 |
+| `TestExampleAMQPLeaderBad/helm-4` | 105.29 s | `sent=440 in_time=340 late=100 late_then_handled=100 never_handled=0` | 4922 and 4922 |
+
+The four configurations that pass gave a pass, with `slowest_in_time_ms` below half the deadline.
+Each variant gave the tool's `FAIL`, with the deploy's window failed by `late` alone (11 checks in
+example 1, 100 in example 2) and the rollback not run. Each closing note has `send_failed=0`,
+`skipped=0`, `unknown=0` and `undecided=0`. The `broker:` lines are under "Open point 3", and the
+margins under "Open point 2".
+
+**Docker (ruling R31).** The harness ran under Docker 28.0.4 the engine commands that the page's
+`docker` lines show: `pull --platform linux/amd64` of RabbitMQ's image, `tag`, and the `build` of
+the system's image and of each example's probe. They have the same arguments as the page's lines,
+but a temporary folder is their build context, where the page's lines name `bin`. The log does not
+print them, because the harness prints an engine command only when it fails. All six runs passed,
+so none failed.
+
+The run settles part of Docker. The page's list of what was not verified now names the rest, and
+so does "What the page names" below: the page's commands typed as written under Docker, the copy
+block's `docker build` of a team's own image, and any engine other than Docker 28.0.4 with the
+`overlay2` store on a hosted runner.
+
+**Date.** 2026-12-09.
 
 ## Needs of the tool
 
@@ -794,19 +897,26 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **A broker as a managed service.** Every run used RabbitMQ 4.4.1 in a pod of the test cluster.
 - **arm64.** Every run was on linux/amd64, and the first block pulls RabbitMQ's image for
   `linux/amd64` alone.
-- **Docker.** Every run on the workstation used nerdctl 2.4.2. The workflow runs on Docker, and
-  has not run (below).
+- **Docker, beyond the hosted run.** Every run on the workstation used nerdctl 2.4.2. One hosted
+  run, on 2026-12-09, ran the harness's pull, tag and three builds under Docker 28.0.4 ("The
+  hosted run"). Not verified: the page's commands typed as written under Docker; the copy block's
+  `docker build` of a team's own probe image; any other Docker, such as Docker Desktop or the
+  containerd image store; any machine other than a hosted runner.
 - **Podman.** No run used it.
 - **The three planned examples**, MQTT, Kafka and gRPC. None is built.
 
-### Until Task 14
+### The hosted run
 
-- **The workflow `rollproof-examples.yml`** has not run on GitHub. It starts at the maintainer's
-  word, in Task 14.
-- **Open point 2 on a hosted runner.** `S` is the workstation's alone (933); the hosted runner's
-  number comes from Task 14's run.
-- **Open point 3 on a hosted runner.** The broker's time to start and its memory were measured on
-  the workstation alone.
+- **One run.** The hosted numbers are one reading each: two runs of example 2 that passed for `S`,
+  and six readings of the broker. Another run, another day or another runner image may differ.
+- **Only its log was read.** A run that passes uploads no results folder (the workflow uploads
+  them on failure alone). So no `result.json`, `windows.json`, `probe.log` or pod log of the hosted
+  run was read; each fact above is one of the log's lines.
+- **The cause of `seen_again=1`** in `TestExampleAMQPLeader/helm-4` was not looked into ("The
+  sample system").
+- **The workflow's failure paths on GitHub.** The step "Six runs passed" and the step that looks
+  for the folders did not fail in the run. Their planted faults ran under `bun test` in Task 1, not
+  on GitHub.
 
 ### What the review wrote from memory (spec, 14)
 
@@ -817,15 +927,17 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   it. No run had a broker that stopped reading, and the rule "one send at a time" does not depend
   on it.
 - **Docker Hub's limits on pulls.** This work showed nothing of them. The workstation pulled
-  RabbitMQ's image once and then took it from the engine's store.
+  RabbitMQ's image once and then took it from the engine's store. The hosted run pulled it once,
+  without a login, and was not limited; that is all it showed.
 
 ### The broker's measurement
 
-- **No run logged `broker: not measured`.** Every one of the 32 runs under the harness measured
-  the broker: three of Task 8, three of Task 10, the twenty and the six of the changed harness.
-  So the harness's path for a failed measurement never ran.
+- **No run logged `broker: not measured`.** Every one of the 38 runs under the harness measured
+  the broker: three of Task 8, three of Task 10, the twenty, the six of the changed harness and
+  the six of the hosted run. So the harness's path for a failed measurement never ran.
 - **Why the broker became ready in 12 s to 23 s in the twenty runs**, against 2 s to 3 s in the
-  six runs before them. The cause was not looked into.
+  six runs before them. The hosted runner's six runs gave 3 s to 4 s. The cause was not looked
+  into.
 
 ### Checks that died or were skipped
 
@@ -844,9 +956,11 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   hand: the six runs of Tasks 8 and 10, and the twenty.
 - **The page's commands under Helm 3.** Step 3 ran them with Helm 4.3.2 alone on the `PATH`.
 - **The copy with a login from a Secret.** Both cold readers kept the inline `guest` login, so the
-  page's advice on a Secret for `AMQP_URL` was not run. The page's step 4 now says who makes the
-  Secret and in which namespace, read from the contract's section 9 and the tool's source, and
-  that was not run either.
+  page's advice on a Secret for `AMQP_URL` was not run. The page's step 4 says who makes the Secret
+  and in which namespace, read from the contract's section 9 and the tool's source. Since
+  `6d34095` it has a `setup` command read the login through `[sh, -c, '… "$NAME"']`. No run made
+  a Secret that way, read it with `valueFrom`, or looked in `evidence/commands/setup` to see that
+  the line holds `$NAME` and no login.
 - **Fish's own configuration.** `fish -c` read the user's `config.fish`; what it does was not
   read, beyond `go`, `nerdctl` and `helm` being found and each line doing the same.
 
@@ -879,6 +993,10 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **Rules seen only through a stand-in.** The id `…02` of the test of a skipped send is checked
   only through the stand-in's `Send`. The counts of the closing note in `TestMainStopsOnSIGTERM`
   are not asserted.
+- **An early SIGTERM against the handler of `TestMainStopsOnSIGTERM`** (`0380bb5`). The test takes
+  SIGTERM on a channel of its own, so that a signal sent before `Main` asks for it cannot end the
+  test's process. No test forced a signal before `Main`'s own handler to see that it does not.
+  That rests on the comment and on the language's rule (reasoned).
 - **Races of the stop.** A stop in the microseconds after the loop's check that does not block,
   and `stop` and `watchDone` ready at the same time, which gives code 0 or 1. No test makes either.
 - **When the deadline starts.** No test pins that the deadline's instant is read after the id is
@@ -894,8 +1012,10 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **Whether `putBack` had a message to put back.** The log does not say.
 - **Three paths that no test runs:** the log of `settle` after a failed `Ack` or `Nack`,
   `takeAndDrop` with a channel that closes early, and the `Close` error after a clean stop.
-- **A trace in flight at SIGTERM, shown and then put back.** Every run that passed had
-  `seen_again=0`, so no run showed the case.
+- **A trace in flight at SIGTERM, shown and then put back.** Every run that passed on the
+  workstation had `seen_again=0`, so no run there showed the case. The hosted run of
+  `TestExampleAMQPLeader/helm-4` passed with `seen_again=1`. Its cause was not looked into: the
+  log holds the closing note and no pod's log, and no results folder was kept.
 
 ### The charts
 
@@ -938,11 +1058,10 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 ## The agents
 
-Each agent that worked on the plan up to the second cold reader, from the run's record. The
-record gives each agent's model and effort, and the model that wrote its answers. The worker of
-Task 13 is one agent, resumed for the record's last parts after each cold reader. The agents after
-this commit, Task 13's reviewer, the whole-branch review, Task 14's agents and the acceptance, are
-added in Task 14.
+Each agent that worked on the plan up to Task 14's first part, from the run's record. The record
+gives each agent's model and effort, and the model that wrote its answers. The worker of Task 13 is
+one agent, resumed for the record's last parts after each cold reader. The acceptance is added when
+it has given its verdict.
 
 The controller is not in the run's record, which lists the agents it started. It is the session's
 main agent, and it started every agent in the table below. Its answers came from
@@ -987,3 +1106,15 @@ session's transcript. Its effort is not recorded.
 | 13 | Implement Task 13 Part A: the runs | opus | high | `claude-opus-5-5` |
 | 13 | Cold reader: follow the message-systems page | sonnet | high | `claude-sonnet-5-5` |
 | 13 | Cold reader 2: follow the message-systems page | sonnet | high | `claude-sonnet-5-5` |
+| 13 | Review Task 13: the verification | opus | high | `claude-opus-5-5` |
+| 13 | Re-review Task 13 fix round 1 | opus | high | `claude-opus-5-5` |
+| Whole branch | R7: whole-branch review | opus | xhigh | `claude-opus-5-5` |
+| Whole branch | R7 fix: whole-branch review fixes | opus | high | `claude-opus-5-5` |
+| Whole branch | Re-review the whole-branch fixes | opus | high | `claude-opus-5-5` |
+| 14 | Task 14 Part 1: record the hosted run | sonnet | high | `claude-sonnet-5-5` |
+
+Since the last table, the controller did Task 14's Step 1 itself (ruling R44): it fetched the
+default branch, saw that it was not an ancestor of the branch, and merged it as `7020a30`, a
+one-file merge of the spec's status line, with the floor at `Result: PASS`. It then pushed the
+branch and started the hosted run, both at the maintainer's word of 2026-12-09. The number of its
+answers since the last table was not counted.
