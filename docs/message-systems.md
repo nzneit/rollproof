@@ -61,7 +61,7 @@ The core calls `Send` from one goroutine and never twice at once. `Send` returns
 Your system must meet two conditions:
 
 - **The id must travel from the message to the trace**, in a header, in a field of the payload or in a key. The core matches a trace to a message by its id alone. A trace without the id judges nothing.
-- **A service that the probe replaces.** Where the probe takes the place of a service that your system calls, the system must become ready without that service. The tool starts the probe only when the install is ready (contract, section 7), so the way out is a values file for the test. No other pod may carry the probe's label, because the Service would select it too.
+- **A service that the probe replaces.** Where the probe takes the place of a service that your system calls, the system must become ready without that service. The tool starts the probe only when the install is ready (contract, section 7), so the way out is a values file for the test. No other pod may carry the probe's label, `app.kubernetes.io/name: rollproof-probe`, because the Service would select it too (contract, section 9).
 
 Example 2 is the case of the second condition. The sample system there becomes ready without the service that it calls (read, 2026-12-09).
 
@@ -197,9 +197,9 @@ In example 1 the closing note shows `never_handled` above 0. In example 2 it sho
 
 ### Copy example 1
 
-`<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built.
+`<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built. Run the first block first: the copy needs RabbitMQ's image, which that block pulls and tags.
 
-The block runs from the root of your own repository. Each of the five steps after it names the line that does it, or what you edit by hand.
+The block runs from the root of your own repository. Each of the five steps after it names the lines that do it, or what you edit by hand.
 
 Before the sixth line, do step 2. Before the seventh line, do step 4. Before the last line, do steps 3 and 5.
 
@@ -219,17 +219,21 @@ The version `v1.17.0` is the one in `examples/go.mod` (read, 2026-12-09). The co
 
 The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbitmq:dev`, which the first block put into your engine. The nine commands of the block took 2 min 52.9 s together, in bash on the machine of section 1 (run, 2026-12-09).
 
-The copy has five steps. Each is done by a line of the block or by your hand:
+The five steps:
 
 1. **The module.** The fourth and fifth lines make a Go module for the copy and add the client of the broker. Use your own module name, and the client of your own broker.
 2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to your module's name followed by `/internal/msgprobe`. The block's module name gives `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
 3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. Your values go under `values:`, and `images.system` names your image. The paragraphs after this list say how to write a path and a values file.
-4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, the queues' names at its top, and their tests in `main_test.go`. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take its value from a Secret, for the reason in section 5 (contract, section 2).
+4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, the queues' names at its top, and their tests in `main_test.go`. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. The login in `AMQP_URL` follows these rules:
+   - **The example's own login,** `guest` and `guest`, is the default of the test broker's image. It needs no Secret, and may stay inline.
+   - **Where your broker needs a real login,** keep it out of the file, for the reason in section 5. A `setup` command then makes a Secret in the namespace `rollproof-probe`, where the probe's pod runs (read, 2026-12-09).
+   - **The tool makes that namespace before the `setup` commands run** (contract, section 9). A `setup` command can take the login from the runner's environment as `${env.NAME}` (read, 2026-12-09).
+   - **The `env` entry of `AMQP_URL`** then takes its value from that Secret with `valueFrom` and `secretKeyRef` (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
 
 A path in `rollproof.yaml` is relative to the folder that holds that file (read, 2026-12-09). So for a chart in the folder `chart` at your repository's root, write `../../chart`. When a chart's path leads nowhere, the tool answers with a text such as `deploy.helm.previous.version: required for a chart that is not a path`.
 
-An entry under `values:` is an inline map or the path of a values file. Helm applies the entries in their order, and a later entry wins over an earlier one, key by key (read, 2026-12-09). So put the path of your values file first, and keep the inline entry that sets `image` and `revision` after it.
+An entry under `values:` is an inline map or the path of a values file. Helm applies the entries in their order, and a later entry wins over an earlier one, key by key (read, 2026-12-09). So put the path of your values file first, relative to the same folder, such as `../../values.yaml`, then the inline entry for `image` and `revision`.
 
 To make a run with other values, such as those of a fault, change the path under `values:` in both releases of `rollproof.yaml`. Then run the last line again. You need no second configuration file.
 

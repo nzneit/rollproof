@@ -572,3 +572,30 @@ func TestThePageNamesTheBrokersImage(t *testing.T) {
 		}
 	}
 }
+
+// TestThePageNamesTheClientsVersion holds the page to examples/go.mod: the copy block's command
+// that adds RabbitMQ's client, and the sentence after the block, each name the version of
+// github.com/rabbitmq/amqp091-go that the examples' module requires.
+func TestThePageNamesTheClientsVersion(t *testing.T) {
+	mod, err := os.ReadFile(filepath.Join("..", "examples", "go.mod"))
+	if err != nil {
+		t.Fatalf("the examples' module: %v", err)
+	}
+	required := regexp.MustCompile(`(?m)^\s*github\.com/rabbitmq/amqp091-go (v\S+)`).FindSubmatch(mod)
+	if required == nil {
+		t.Fatal("examples/go.mod requires no github.com/rabbitmq/amqp091-go")
+	}
+	version := string(required[1])
+	page, err := os.ReadFile(filepath.Join("..", "docs", "message-systems.md"))
+	if err != nil {
+		t.Fatalf("the page that leads to the examples: %v", err)
+	}
+	for name, text := range map[string]string{
+		"the command that adds the client":    "go -C rollout-test get github.com/rabbitmq/amqp091-go@" + version + "\n",
+		"the sentence that names the version": "The version `" + version + "` is the one in `examples/go.mod`",
+	} {
+		if !strings.Contains(string(page), text) {
+			t.Errorf("docs/message-systems.md lacks %s: want %q", name, text)
+		}
+	}
+}
