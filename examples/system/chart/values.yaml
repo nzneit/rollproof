@@ -1,0 +1,29 @@
+# The defaults are example 1's, so a configuration of example 1 sets the image and the revision
+# alone. The program reads each value from the variable that is named beside it.
+
+# AMQP_URL: the broker, with its login. Required.
+amqpUrl: "amqp://guest:guest@rabbitmq.mq:5672/"
+# QUEUE: the queue that the system consumes. Required.
+queue: orders.new
+# ID_FROM: where a message carries its id, correlation-id or field:NAME for a JSON body.
+idFrom: correlation-id
+# TRACE: where a handled message shows, publish or call.
+trace: publish
+# RESULT_QUEUE: with trace publish, the queue of the results.
+resultQueue: orders.done
+# CALL_URL: with trace call, the address that the system calls.
+callUrl: ""
+# FAULT: "" or ack-on-receipt, which acknowledges a message when it arrives.
+fault: ""
+# FAULT_TAKE: with ack-on-receipt, how long a stopped pod goes on taking messages.
+faultTake: 2s
+# The system's image, as a repository and a digest. Both are required.
+image:
+  # The repository, without a tag or a digest.
+  repository: ""
+  # The digest, as sha256:HEX.
+  digest: ""
+# An annotation of the pod's template, so that another value replaces every pod.
+revision: ""
+# The number of pods.
+replicas: 2

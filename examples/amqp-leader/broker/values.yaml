@@ -1,0 +1,3 @@
+# The broker's image, as a whole reference. Required: a run passes the image that it lists
+# under images, from the run's registry.
+image: ""
