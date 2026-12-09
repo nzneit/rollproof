@@ -1,0 +1,5 @@
+apiVersion: v2
+name: rabbitmq
+description: A RabbitMQ broker that lives for one run of an example, with one pod, no stored data and the login guest.
+type: application
+version: 0.1.0

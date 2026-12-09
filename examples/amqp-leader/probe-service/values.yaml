@@ -1,0 +1,7 @@
+# The Service's name. A caller uses it as the host of its address.
+name: orders-downstream
+# The port that a caller names.
+port: 80
+# The port that the probe's program listens on. It is 1024 or above, because the probe's
+# program does not run as root.
+targetPort: 8080

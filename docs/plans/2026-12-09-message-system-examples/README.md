@@ -292,7 +292,7 @@ its Interfaces block, with these words.
 | The images | `rollproof-example-system:dev`, `rollproof-example-amqp-workers-probe:dev`, `rollproof-example-amqp-leader-probe:dev`, `rollproof-example-rabbitmq:dev` |
 | The namespaces | `mq` for the broker, `orders` for the sample system, `rollproof-probe` for the probe |
 | The broker | The Helm release `rabbitmq`; the Service `rabbitmq` in `mq`, port 5672; the URL `amqp://guest:guest@rabbitmq.mq:5672/` |
-| The queues | `orders.new` for the test messages, `orders.done` for the results of example 1; neither is durable |
+| The queues | `orders.new` for the test messages, `orders.done` for the results of example 1; both are durable (`record.md`, "Open point 3") |
 | A test message | Published to the default exchange with the queue's name as its key; `CorrelationId` is the id; the body is `{"order":"ID"}`; the content type is `application/json` |
 | The call of example 2 | `POST http://orders-downstream.rollproof-probe/handled` with the header `X-Message-Id: ID`; the probe answers 204 |
 | The probe's Service | The Helm release `probe-service`; the Service `orders-downstream` in `rollproof-probe`, port 80 to the pod's port 8080 |

@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rabbitmq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: {{ required "image is required: set it to the broker's image, such as --set image=REGISTRY/rabbitmq@sha256:DIGEST" .Values.image | quote }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            periodSeconds: 1

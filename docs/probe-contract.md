@@ -60,6 +60,8 @@ The loop works in busybox 1.37.0 as user 65532 (section 16). The `trap` matters:
 runs as the first process of its container ignores SIGTERM without one (sections 6 and 16), and
 the tool stops the probe with SIGTERM (section 6).
 
+A probe for a system that consumes messages need not be written from this page, because `docs/message-systems.md` has a core that keeps the contract.
+
 ## 3. Lines
 
 The probe writes one JSON object per line. The tool reads the pod's log, which carries the

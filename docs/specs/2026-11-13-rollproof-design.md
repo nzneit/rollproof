@@ -2768,6 +2768,16 @@ that number is set with the series.
   check came, which sizes the install's use of the same time.
 - **A large image.** The fixture padded to about 1 GB (section 14, point 16).
 
+**The examples.** The examples under `examples/`
+(`docs/specs/2026-12-06-message-system-examples-design.md`, section 9) are tested as the project's
+third Go module and by six cluster runs. The floor runs the module's unit tests. The cluster runs
+are in `e2e` under the build tag `examples`, and the workflow `rollproof-examples.yml` starts them
+by hand. A run fails its test when it leaves no `result.json`, no final verdict in it, no
+`evidence/probe.log`, no closing note in that log, no `evidence/windows.json`, no start of the
+steady window, or no line with `"ok":true` from that start on. `docs/testing.md`, section 8, says
+how to run them, and the record of the work is
+`docs/plans/2026-12-09-message-system-examples/record.md`. Written on 2026-12-09.
+
 ## 13. Layout, incubation and graduation
 
 ```
@@ -2777,6 +2787,7 @@ projects/rollproof/
   internal/   config cluster images deploy watch probe run verdict report
   fixtures/   service/ chart/
   e2e/
+  examples/   internal/msgprobe system/ amqp-workers/ amqp-leader/
   docs/       specs/ plans/ probe-contract.md
 ```
 
@@ -2853,7 +2864,9 @@ branch, and its scan of `vulnerabilities` and `compromised` every week and by ha
 linked. The cluster suite, the mirror job, the action's own test and the proofs that need a hosted
 runner start by hand only, as they did. So does `rollproof-go-install.yml`, which installs the tool
 with `go install` and starts it with a plain step, to verify the job that the README shows
-(`docs/specs/2026-12-03-readme-landing-page-design.md`, section 5). `floor.yml` is the one workflow
+(`docs/specs/2026-12-03-readme-landing-page-design.md`, section 5). So does
+`rollproof-examples.yml`, which runs the six cluster runs of the examples (`docs/testing.md`,
+section 8). `floor.yml` is the one workflow
 on `ubuntu-latest`: the repository keeps it byte for byte as `init` wrote it, and its job runs no
 Helm and no container engine, so the image's versions do not reach it (section 14, point 5). The
 adoption is the quality floor's paragraph of the build order.

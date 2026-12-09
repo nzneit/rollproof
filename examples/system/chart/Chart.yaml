@@ -1,0 +1,5 @@
+apiVersion: v2
+name: orders
+description: The sample system of rollproof's examples, as pods that consume from a queue.
+type: application
+version: 0.1.0

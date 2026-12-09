@@ -1,0 +1,15 @@
+{{- if lt (int .Values.targetPort) 1024 }}
+{{- fail (printf "targetPort is %v: the probe's program does not run as root, so it needs a port of 1024 or above" .Values.targetPort) }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: rollproof-probe
+  ports:
+    - name: http
+      port: {{ int .Values.port }}
+      targetPort: {{ int .Values.targetPort }}

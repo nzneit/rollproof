@@ -1,0 +1,35 @@
+# Example 1 with a fault: the pods acknowledge a message when they receive it, and the run fails.
+# docs/message-systems.md says how to run this file and how to copy it.
+# Every path is relative to this file.
+version: 1
+images:                       # built on the runner; the tool stores each in the run's registry
+  system: { local: rollproof-example-system:dev }
+  probe:  { local: rollproof-example-amqp-workers-probe:dev }
+  broker: { local: rollproof-example-rabbitmq:dev }
+setup:                        # the broker, in a namespace of its own, before the install
+  - [helm, upgrade, --install, rabbitmq, ./broker, --namespace, mq, --create-namespace,
+     --set, "image=${images.broker.ref}", --wait]
+deploy:
+  namespace: orders
+  helm:
+    release: orders
+    previous:
+      chart: ../system/chart
+      values:
+        - image: { repository: "${images.system.repository}", digest: "${images.system.digest}" }
+          revision: previous  # the two releases are one image; this value replaces every pod
+          fault: ack-on-receipt
+    candidate:
+      chart: ../system/chart
+      values:
+        - image: { repository: "${images.system.repository}", digest: "${images.system.digest}" }
+          revision: candidate
+          fault: ack-on-receipt
+probe:
+  custom:
+    image: "${images.probe.ref}"
+    env:
+      - { name: PROBE_DEADLINE, value: 5s }   # how long the system may take for a message
+      - { name: AMQP_URL, value: "amqp://guest:guest@rabbitmq.mq:5672/" }
+limits:
+  silence: 8s                 # above the deadline plus the time from one send to the next
