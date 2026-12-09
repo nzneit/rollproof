@@ -21,7 +21,7 @@ The commands of section 6 were run as written, each line once in bash and once i
 
 In the copy, the sample system stood for your system. Step 3 named its chart in the clone with the example's own values, and step 4 changed nothing.
 
-The machine had 16 CPUs, rootless nerdctl 2.4.2, Go 1.27.4, and Helm 4.3.2 on the `PATH`. Its engine already held RabbitMQ's image and kind's node image, and Go's build cache was warm. So the times in section 6 hold no pull of an image and no cold build.
+The machine had 16 CPUs, rootless nerdctl 2.4.2, Go 1.27.4, and Helm 4.3.2 on the `PATH` (run, 2026-12-09). Its engine already held RabbitMQ's image and kind's node image, and Go's build cache was warm. So the times in section 6 hold no pull of an image and no cold build.
 
 ## 2. Find your case
 
@@ -148,7 +148,7 @@ The commands run from the root of a clone, and they need `go`, `helm` and a cont
 
 The commands use `docker`. If your container engine is nerdctl, write `nerdctl` in the place of `docker` in each command that begins with it.
 
-The tool takes the engine that `KIND_EXPERIMENTAL_PROVIDER` names. When the variable names none, the tool takes the first of `docker`, `nerdctl` and `podman` that answers.
+The tool takes the engine that `KIND_EXPERIMENTAL_PROVIDER` names (read, 2026-12-09). When the variable names none, the tool takes the first of `docker`, `nerdctl` and `podman` that answers (read, 2026-12-09).
 
 If your machine has two engines, build and pull the images with the engine that you want the tool to use. Then put `env KIND_EXPERIMENTAL_PROVIDER=docker` or `env KIND_EXPERIMENTAL_PROVIDER=nerdctl` before the last command, with the name of that engine.
 

@@ -85,6 +85,12 @@ This departs from the letter of spec section 9, which names the closing note's
 section 6: misses before the windows cost nothing. The ten runs above give the same numbers under
 both readings, so `S` stays 933.
 
+The maintainer has not ruled on this reading of spec section 9. The word for the hosted run, on
+2026-12-09, answered a question that named it. The question read: "The margin check reads over the
+judged windows (ruling R42), not the whole run as spec §9 literally says". The answer was "Push and
+run". Whether the spec's text changes to match is left to the maintainer, and pull request 2's body
+asks it.
+
 **The values as they now stand**, in each of the four configurations:
 
 | Value | Setting |
@@ -337,6 +343,10 @@ crap              ok      0.1 s   14 functions judged
 ```
 
 **Date.** 2026-12-09.
+
+**The floor at `ef4c480`**, the commit before the final acceptance, from
+`WORK/floor-after-task-14-part1.txt`: `go tool floor check` ended `Result: PASS`, with exit 0. Under
+`examples`, `test` was `ok` and `crap` was `ok` with 74 functions judged. Date: 2026-12-09.
 
 ## The cluster runs
 
@@ -684,6 +694,48 @@ before its steady window, and 59 in its judged windows.
 
 **Date.** 2026-12-09.
 
+### What the page's statements rest on
+
+**The workstation** (finding 2a). The page's section 1 says "16 CPUs, rootless nerdctl 2.4.2, Go
+1.27.4". Each was read after the runs, on the same machine, on 2026-12-09:
+
+| Command | The line that shows it |
+| --- | --- |
+| `nproc` | `16` |
+| `go version` | `go version go1.27.4 linux/amd64` |
+| `nerdctl info` | `rootless`, in the list of security options; `Server Version: v2.4.2` |
+| `nerdctl --version` | `nerdctl version 2.4.2` |
+
+Each figure is the page's. The page's section 1 now marks the sentence "run, 2026-12-09".
+
+**The choice of engine** (finding 2b). The page's section 6 says that the tool takes the engine
+that `KIND_EXPERIMENTAL_PROVIDER` names, and otherwise the first of `docker`, `nerdctl` and
+`podman` that answers. Both statements are read from `docs/first-run.md`, line 57, and from the
+tool's design, section 8, "The action" (lines 1562 to 1564). Each was checked on 2026-12-09. No run
+let the tool choose: see "What the acceptance named" under "Not verified". The page marks both
+sentences "read, 2026-12-09".
+
+**The three "read" statements of step 4** (finding 2c). Each source was opened on 2026-12-09:
+
+- **`evidence/probe-pod.json` holds the pod as the cluster gives it.** `internal/probe/pod.go`,
+  line 79 (the field's comment) and lines 671 to 695 (`writeEvidence` reads the pod and writes it).
+- **The line in `evidence/commands/setup` has each `${env.NAME}` filled, and a command gets the
+  tool's environment.** `internal/config/load.go`, line 416 (`Load` fills every `${env.NAME}`);
+  `internal/deploy/command.go`, line 422 (the command's line is written to its evidence file);
+  `cmd/rollproof/wire.go`, lines 197 to 204 (`Environ: os.Environ()`). The tool's design,
+  section 7, lines 962 to 971, takes eleven `HELM_` variables out of that environment.
+- **Every `${` is a form of the tool.** `internal/config/substitute.go`, line 80: any other `${`
+  is rejected with the error "a ${…} form that this tool does not know".
+
+**Two statements marked "run"** (finding 5), each held by a line from `WORK`:
+
+- **`msgprobe: start` names both bounds.** `WORK/page-fish-block1-results`, in `probe.log`:
+  `msgprobe: start deadline=5s every=100ms; the configuration must set limits.silence above 5.1s
+  and limits.settle to 5s or more`.
+- **The report's last line names the results folder.** The last two lines of
+  `WORK/task7-run-workers.txt` are `results: <path>` and `exit=0`, where `<path>` is the run's
+  results folder.
+
 ## The cold reader
 
 **What was checked.** Whether an agent that has seen neither the spec nor this plan can copy
@@ -833,7 +885,7 @@ and not changed, is `WORK/hosted-log`. Each figure below is read from it.
 | What | Value |
 | --- | --- |
 | Run | number 1, id 48335448690 |
-| Commit | `7020a30d366f6d5da0b8a354ed3d3807c5ddb0f5`, the branch's tip |
+| Commit | `7020a30d366f6d5da0b8a354ed3d3807c5ddb0f5`, the branch's tip at the time |
 | Date | 2026-12-09, from 15:22:23Z to 15:37:34Z |
 | Conclusion | `success` |
 | Job `examples` | 15 min 5 s |
@@ -843,6 +895,7 @@ and not changed, is `WORK/hosted-log`. Each figure below is read from it.
 | The engine | Docker 28.0.4 (client and server), storage driver `overlay2`, containerd v2.4.2, runc 1.5.3, cgroup version 2, `KIND_EXPERIMENTAL_PROVIDER: docker` |
 | Kubernetes | v1.37.0 |
 
+The commits since that run change files under `docs/` alone (`git diff --stat 7020a30..HEAD`, 2026-12-09).
 The step "The engine", which runs `docker version` and `docker info` (`fb069c4`), ran and printed
 the engine's version and its store.
 
@@ -887,6 +940,20 @@ block's `docker build` of a team's own image, and any engine other than Docker 2
   `internal-error` ("the probe's log could not be followed without a gap"), and
   `WORK/workers-run1/evidence/probe.log` was 0 bytes. This was seen once.
 
+### The tool did not change
+
+**What was checked.** Spec criterion 4 and the plan's first constraint: that no file of the tool
+changed.
+
+**Command**, from the repository's root, after `git fetch origin`:
+`git diff --name-only origin/main...HEAD`.
+
+**What it showed.** It printed 66 paths. None is under `cmd/`, `internal/`, `fixtures/`, `hack/` or
+`proofs/`, and none is `action.yml`, `action.sh`, the root `Dockerfile`, the root `go.mod`, the root
+`go.sum` or `floor.json`. The paths are under `examples/`, `e2e/`, `docs/` and `.github/`, and
+`README.md`. The two `go.` files that it names are `examples/go.mod` and `examples/go.sum`.
+Date: 2026-12-09.
+
 ## Not verified
 
 Each item names what was not verified and why. Where a later run closed an item that an earlier
@@ -917,6 +984,24 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **The workflow's failure paths on GitHub.** The step "Six runs passed" and the step that looks
   for the folders did not fail in the run. Their planted faults ran under `bun test` in Task 1, not
   on GitHub.
+
+### What the acceptance named
+
+- **Five in a row, for the code as it stands.** The twenty runs ran on `702a64a`. After them,
+  `917ae4a` changed how the harness reads the margin, and `0380bb5` changed `brokerError` in both
+  probes: the login becomes `***`, where it was removed. Since then each configuration ran once on
+  the workstation under Helm 4 (`WORK/r7-six`) and once on the hosted runner. No new twenty was run:
+  the changed line is on an error path that no run that passes takes.
+- **The run line as the page writes it.** Every `rollproof run` had `KIND_EXPERIMENTAL_PROVIDER`
+  set: by `env` on the workstation, and by the job on the hosted runner. So no run let the tool
+  choose its engine. `CGO_ENABLED=0` also stood before each run, and the page does not ask a reader
+  for it.
+- **A copy of example 2.** No one copied `amqp-leader` with its `probe-service`. The page gives the
+  commands of a copy for example 1 alone, as spec section 8 allows.
+- **The table "Find your case".** No reader went from the table to a folder. The cold reader's
+  brief named example 1.
+- **The page as it stands, before a cold reader.** Reader 2 read the page at `83f7bc5`. `d68ec20`,
+  `6d34095` and `ef4c480` changed step 4 of section 6 and section 7 since. No reader read them.
 
 ### What the review wrote from memory (spec, 14)
 
@@ -970,7 +1055,11 @@ task listed, the item says what closed it. Dates are 2026-12-09.
   9.** The harness reads it from `evidence/probe.log` and `evidence/windows.json` ("How `S` is
   read", under "Open point 2"). The page's run of example 2 in bash has `slowest_in_time_ms=4970`
   in its note, from a stall before its steady window, and 768 in its judged windows. The harness
-  as it was before would have failed that run, though its windows passed.
+  as it was before would have failed that run, though its windows passed. The maintainer gave the
+  word for the hosted run on 2026-12-09 to a question that named this reading. The question read:
+  "The margin check reads over the judged windows (ruling R42), not the whole run as spec §9
+  literally says". The answer was "Push and run". Whether the spec's text changes to match is left
+  to the maintainer, and pull request 2's body asks it.
 - **Why the calls of that run stalled for 5.3 s** after the first call was refused. The cause was
   not looked into. The refused first call is in six of example 2's ten runs among the twenty, and
   passed at the next call.
