@@ -175,9 +175,9 @@ func TestReadyz(t *testing.T) {
 
 // declareCall is one call of QueueDeclare.
 type declareCall struct {
-	name                                 string
-	durable, autoDelete, exclusive, wait bool
-	args                                 amqp.Table
+	name                                   string
+	durable, autoDelete, exclusive, noWait bool
+	args                                   amqp.Table
 }
 
 // fakeDeclarer records each call, and refuses the queue refuse.
@@ -204,7 +204,7 @@ func TestDeclare(t *testing.T) {
 		t.Fatalf("QueueDeclare got %+v, want %+v", d.calls, want)
 	}
 	for i := range want {
-		if d.calls[i].name != want[i].name || !d.calls[i].durable || d.calls[i].autoDelete || d.calls[i].exclusive || d.calls[i].wait || d.calls[i].args != nil {
+		if d.calls[i].name != want[i].name || !d.calls[i].durable || d.calls[i].autoDelete || d.calls[i].exclusive || d.calls[i].noWait || d.calls[i].args != nil {
 			t.Errorf("QueueDeclare %d got %+v, want %+v", i, d.calls[i], want[i])
 		}
 	}

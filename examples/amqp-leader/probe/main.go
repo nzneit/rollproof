@@ -136,7 +136,8 @@ func watch(addr string) msgprobe.Watch {
 }
 
 // An error that names the broker of url as host and port and carries
-// err's text, with url's login taken out of that text.
+// err's text, with url's login, and its password where it stands alone,
+// replaced by *** in that text.
 func brokerError(url string, err error) error {
 	broker := "a broker whose URL does not parse"
 	logins := []string{login(url)}
@@ -147,7 +148,7 @@ func brokerError(url string, err error) error {
 	text := err.Error()
 	for _, l := range logins {
 		if l != "" {
-			text = strings.ReplaceAll(text, l, "")
+			text = strings.ReplaceAll(text, l, "***")
 		}
 	}
 	return fmt.Errorf("the broker at %s: %s", broker, text)

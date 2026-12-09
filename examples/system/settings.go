@@ -20,8 +20,9 @@ const (
 	faultKeepLease    = "keep-lease"
 )
 
-// The settings of one pod, one field for each variable of the plan's table
-// "The sample system's settings".
+// The settings of one pod, one field for each variable that the chart
+// sets: chart/values.yaml names each beside its value, but for LEASE_NAME,
+// POD_NAME and POD_NAMESPACE, which chart/templates/deployment.yaml sets.
 type settings struct {
 	url, queue, idFrom, trace, resultQueue, callURL, fault string
 	faultTake                                              time.Duration
@@ -30,7 +31,7 @@ type settings struct {
 	leaseDuration, renewDeadline, retryPeriod              time.Duration
 }
 
-// Reads the variables of the README's table into settings. An error names
+// Reads the variables that the chart sets into settings. An error names
 // the variable and the values that it takes, and never quotes AMQP_URL.
 func readSettings(env func(string) string) (settings, error) {
 	s := settings{

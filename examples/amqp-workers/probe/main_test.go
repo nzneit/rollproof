@@ -151,8 +151,16 @@ func TestBrokerError(t *testing.T) {
 
 func TestBrokerErrorTakesOutAPasswordThatStandsAlone(t *testing.T) {
 	err := brokerError("amqp://team:s3cret@rabbitmq.mq:5672/", errors.New("the password s3cret was refused"))
-	if strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "rabbitmq.mq:5672") {
-		t.Errorf("brokerError = %q, want one that names rabbitmq.mq:5672 and holds no s3cret", err)
+	if want := "the broker at rabbitmq.mq:5672: the password *** was refused"; err == nil || err.Error() != want {
+		t.Errorf("brokerError = %v, want %q", err, want)
+	}
+}
+
+// A password that is also a word of the text shows where it was taken out.
+func TestBrokerErrorMarksWhereItTookOutTheLogin(t *testing.T) {
+	err := brokerError("amqp://team:orders@rabbitmq.mq:5672/", errors.New("write amqp://team:orders@rabbitmq.mq:5672/: publish to orders.new: broken pipe"))
+	if want := "the broker at rabbitmq.mq:5672: write amqp://***rabbitmq.mq:5672/: publish to ***.new: broken pipe"; err == nil || err.Error() != want {
+		t.Errorf("brokerError = %v, want %q", err, want)
 	}
 }
 

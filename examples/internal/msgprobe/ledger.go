@@ -156,8 +156,8 @@ func (l *ledger) settled() <-chan struct{} {
 	return l.waiting
 }
 
-// The closing note: msgprobe: done, then the twelve fields of the plan's
-// README as key=value, in its order, on one line with no line end.
+// The closing note: msgprobe: done, then twelve fields as key=value, on
+// one line with no line end.
 func (l *ledger) note() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -210,8 +210,9 @@ func (l *ledger) decide(id string, m *message, class string, took time.Duration,
 		o.Class, o.Detail = class, &observationDetail{ID: id, Error: errText}
 	}
 	b, _ := json.Marshal(o) //nolint:errchkjson // an observation holds a bool, strings and integers alone, which Marshal always encodes
-	// A failed write leaves the tool with silence, which makes the window
-	// not verified; the ledger has nowhere else to report it.
+	// A failed write loses that line; when every write fails, the tool sees
+	// silence, which makes the window not verified. The ledger has nowhere
+	// else to report it.
 	_, _ = l.out.Write(append(b, '\n'))
 	if l.undecided() == 0 && l.waiting != nil {
 		close(l.waiting)

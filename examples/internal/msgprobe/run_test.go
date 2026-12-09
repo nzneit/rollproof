@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/signal"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -630,10 +631,16 @@ func capture(t *testing.T) func() (stdout, stderr string) {
 }
 
 // In real time: Main stops on the process's SIGTERM, after its wait for the
-// messages in flight, and returns 0.
+// messages in flight, and returns 0. The test takes SIGTERM on a channel of
+// its own first, so that a signal sent before Main asks for it cannot end
+// the test's process, and it sends SIGTERM every 50 ms until Main returns or
+// 3 s pass.
 func TestMainStopsOnSIGTERM(t *testing.T) {
 	t.Setenv("PROBE_DEADLINE", "1s")
 	t.Setenv("PROBE_EVERY", "10ms")
+	held := make(chan os.Signal, 1)
+	signal.Notify(held, syscall.SIGTERM)
+	t.Cleanup(func() { signal.Stop(held) })
 	read := capture(t)
 	send := func(context.Context, string) error { return nil }
 	watch := func(ctx context.Context, _ func(string)) error {
@@ -642,20 +649,29 @@ func TestMainStopsOnSIGTERM(t *testing.T) {
 	}
 	code := make(chan int, 1)
 	go func() { code <- Main(send, watch) }()
-	time.Sleep(50 * ms)
-	killErr := syscall.Kill(os.Getpid(), syscall.SIGTERM)
+	every := time.NewTicker(50 * ms)
+	defer every.Stop()
+	limit := time.After(3 * time.Second)
+	var killErr error
 	got, returned := -1, false
-	select {
-	case got = <-code:
-		returned = true
-	case <-time.After(3 * time.Second):
+wait:
+	for killErr == nil {
+		select {
+		case got = <-code:
+			returned = true
+			break wait
+		case <-every.C:
+			killErr = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+		case <-limit:
+			break wait
+		}
 	}
 	stdout, stderr := read()
 	if killErr != nil {
 		t.Fatal(killErr)
 	}
 	if !returned {
-		t.Fatal("Main did not return within 3 s of SIGTERM")
+		t.Fatal("Main did not return within 3 s while SIGTERM was sent every 50 ms")
 	}
 	if got != 0 {
 		t.Errorf("Main returned %d, want 0", got)
