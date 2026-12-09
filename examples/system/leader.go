@@ -30,8 +30,8 @@ func lead(ctx context.Context, client kubernetes.Interface, s settings, work fun
 		LeaseDuration: s.leaseDuration,
 		RenewDeadline: s.renewDeadline,
 		RetryPeriod:   s.retryPeriod,
-		// With it, the elector gives up the lease when its ctx ends, by a
-		// record with no holder.
+		// With it, the elector gives up the lease by a record with no
+		// holder when its ctx ends, and also when it fails to renew.
 		ReleaseOnCancel: s.fault != faultKeepLease,
 		Name:            s.leaseName,
 		Callbacks: leaderelection.LeaderCallbacks{
@@ -97,7 +97,10 @@ type election struct {
 // run runs work while this pod leads, unless the election has closed.
 // work's ctx ends with ctx or with leading, which ends when the lease is
 // lost. When work returns, run sends its outcome and then ends the
-// elector's ctx, so that the elector gives up the lease after work.
+// elector's ctx. So at the stop the elector gives up the lease after work
+// has returned. A lost lease goes the other way round: client-go gives
+// up the lease first (with ReleaseOnCancel) and ends leading only then,
+// so a waiting pod may start to consume before this pod's work returns.
 func (e *election) run(ctx, leading context.Context, work func(context.Context) error) {
 	e.mu.Lock()
 	if e.phase == closed {

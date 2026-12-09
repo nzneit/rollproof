@@ -255,7 +255,49 @@ func TestLeadRefusesTimingsThatTheElectionCannotRun(t *testing.T) {
 		t.Error("work ran")
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "orders") {
-		t.Errorf("lead = %v, want an error that names the lease orders", err)
+	if err == nil || !strings.Contains(err.Error(), "start the election for the lease orders") ||
+		!strings.Contains(err.Error(), "renewDeadline") {
+		t.Errorf("lead = %v, want the refusal to start the election for the lease orders, which names renewDeadline", err)
+	}
+}
+
+// testElection is an election whose stop counts its calls.
+func testElection() (*election, *int) {
+	stops := 0
+	return &election{stop: func() { stops++ }, ended: make(chan outcome, 1)}, &stops
+}
+
+// noWork is a work that fails the test when it runs.
+func noWork(t *testing.T) func(context.Context) error {
+	t.Helper()
+	return func(context.Context) error {
+		t.Error("work ran after the election closed")
+		return nil
+	}
+}
+
+func TestAnElectionThatClosedWhileWaitingRunsNoWork(t *testing.T) {
+	e, stops := testElection()
+	e.closeIfWaiting()
+	if *stops != 1 {
+		t.Errorf("closeIfWaiting ended the elector's ctx %d times, want 1", *stops)
+	}
+	e.run(t.Context(), t.Context(), noWork(t))
+	if e.close() {
+		t.Error("close = true after the election closed while waiting, want false")
+	}
+	if len(e.ended) != 0 || *stops != 1 {
+		t.Errorf("run sent %d outcomes and the elector's ctx was ended %d times, want 0 and 1", len(e.ended), *stops)
+	}
+}
+
+func TestAnElectionThatWasClosedRunsNoWork(t *testing.T) {
+	e, stops := testElection()
+	if e.close() {
+		t.Error("close = true while waiting, want false")
+	}
+	e.run(t.Context(), t.Context(), noWork(t))
+	if len(e.ended) != 0 || *stops != 0 {
+		t.Errorf("run sent %d outcomes and the elector's ctx was ended %d times, want 0 and 0", len(e.ended), *stops)
 	}
 }
