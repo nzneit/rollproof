@@ -404,13 +404,20 @@ func TestReadExample(t *testing.T) {
 	}
 }
 
+// TestThePageNamesTheBrokersImage holds the page to rabbitmqRef: the page's command that pulls the
+// image and its command that tags it each carry the reference. It checks those two commands,
+// as they are written for docker, and no other place where the page might name the image.
 func TestThePageNamesTheBrokersImage(t *testing.T) {
 	page, err := os.ReadFile(filepath.Join("..", "docs", "message-systems.md"))
 	if err != nil {
 		t.Fatalf("the page that leads to the examples: %v", err)
 	}
-	// The command that pulls the image and the command that tags it each hold the reference.
-	if got := strings.Count(string(page), rabbitmqRef); got < 2 {
-		t.Errorf("docs/message-systems.md holds rabbitmqRef %d times, want 2 or more: %s", got, rabbitmqRef)
+	for name, command := range map[string]string{
+		"the command that pulls the image": "pull --platform linux/amd64 " + rabbitmqRef + "\n",
+		"the command that tags the image":  "tag " + rabbitmqRef + " rollproof-example-rabbitmq:dev\n",
+	} {
+		if !strings.Contains(string(page), command) {
+			t.Errorf("docs/message-systems.md lacks %s: want %q", name, command)
+		}
 	}
 }

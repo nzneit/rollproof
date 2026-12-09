@@ -15,7 +15,7 @@ These statements are run, on one workstation, on 2026-12-09. The engine was nerd
 - Each variant with a fault, `rollproof-bad.yaml`, failed under Helm 4.3.2.
 - Each of these six runs gave its expected verdict once.
 
-The commands of section 6 are not run as written. The cluster runs that they stand for are run (2026-12-09).
+The commands of section 6 are not run as written. A cluster run stands for each of the first two blocks (run, 2026-12-09). No cluster run stands for the copy block.
 
 ## 2. Find your case
 
@@ -55,8 +55,7 @@ The core calls `Send` from one goroutine and never twice at once. `Send` returns
 Your system must meet two conditions:
 
 - **The id must travel from the message to the trace**, in a header, in a field of the payload or in a key. The core matches a trace to a message by its id alone. A trace without the id judges nothing.
-- **A service that the probe replaces.** Where the probe takes the place of a service that your system calls, the system must become ready without that service. The tool starts the probe only when the install is ready (contract, section 7), so the way out is a values file for the test.
-- **The probe's label.** No other pod may carry the probe's label, because the Service would select it too.
+- **A service that the probe replaces.** Where the probe takes the place of a service that your system calls, the system must become ready without that service. The tool starts the probe only when the install is ready (contract, section 7), so the way out is a values file for the test. No other pod may carry the probe's label, because the Service would select it too.
 
 Example 2 is the case of the second condition. The sample system there becomes ready without the service that it calls (read, 2026-12-09).
 
@@ -80,7 +79,7 @@ The first four rows judge each message. When your system offers one of them, tak
 Set two limits in the `limits:` block of the configuration:
 
 - **`limits.silence`, above the deadline plus `PROBE_EVERY`.** When the system handles nothing at all, the core writes no line until the first deadline passes. With a deadline of 5 s and the default `PROBE_EVERY` of `100ms`, that is above 5.1 s, and the examples set 8 s.
-- **`limits.settle`, at least the deadline.** The contract asks this of every probe whose results come late (contract, section 7). Its default of 15 s holds for a deadline of 5 s.
+- **`limits.settle`, at least the deadline.** The contract asks this of every probe whose results come late (contract, section 7). Its default of 15 s is above a deadline of 5 s, and the examples keep that default (read, 2026-12-09).
 
 The tool keeps `limits.silence` shorter than `limits.steady` and `limits.settle`. So a longer deadline raises all three (contract, section 7).
 
@@ -116,7 +115,7 @@ A part must put no secret into an error, because its text goes into `detail` and
 | `slowest_in_time_ms` | The longest time of an id that was seen in time, 0 with none |
 | `slowest_late_ms` | The longest time to a first `seen` of an id that was late, 0 with none |
 
-`sent` is always `in_time` plus `late` plus `send_failed` plus `undecided`. Read `late_then_handled` and `never_handled` to tell a slow system from one that loses messages.
+`sent` is always `in_time` plus `late` plus `send_failed` plus `undecided`. To tell a slow system from one that loses messages, read `late_then_handled` and `never_handled`.
 
 These closing notes come from the project's cluster runs (run, 2026-12-09):
 
@@ -133,7 +132,9 @@ These closing notes come from the project's cluster runs (run, 2026-12-09):
 - The column "probed" of the second table reads "not known", because the tool cannot say which workloads the probe reaches.
 - On a pass, one line in the list of what the run did not exercise reads "whatever the custom probe does not check".
 
-The report names the probe's image reference and the names of its `env` entries, and no values. The tool vouches that the probe ran and reported, and for nothing that it checks.
+The report names the probe's image reference as resolved, which carries a digest, and the names of its `env` entries, and no values. It shows `command` and `args` as counts. The evidence folder may hold the values of those (contract, section 11).
+
+The tool vouches that the probe ran and reported, and for nothing that it checks.
 
 ## 6. Run an example, and copy one
 
@@ -190,7 +191,9 @@ In example 1 the closing note shows `never_handled` above 0. In example 2 it sho
 
 ### Copy example 1
 
-Run the third block from the root of your own repository. `<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built.
+`<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built.
+
+The block runs from the root of your own repository, and the five steps after it say what you edit by hand. Before the sixth line, do step 2. Before the seventh line, do step 4, and before the last line, do steps 3 and 5.
 
 ```sh
 mkdir -p rollout-test/internal
@@ -211,9 +214,9 @@ The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbit
 The copy has five steps. Each is done by a line of the block or by your hand:
 
 1. **The module.** The fourth and fifth lines make a Go module for the copy and add the client of the broker. Use your own module name, and the client of your own broker.
-2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to `example.com/team/rollout-test/internal/msgprobe`. Do it before the sixth line, which then passes.
+2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
 3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. The values are your own, and `images.system` names your image.
-4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, and the queues' names, which are constants at its top. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take the value from a Secret and do not write it in a file (contract, section 2).
+4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, and the queues' names, which are constants at its top. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. Where `AMQP_URL` holds a login, take its value from a Secret, for the reason in section 5 (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
 
 ## 7. What a pass shows, and what it does not show
@@ -230,6 +233,7 @@ This work did not verify these:
 
 - A broker as a managed service.
 - arm64. The first block pulls the image for `linux/amd64` alone.
+- Docker. Every run used nerdctl.
 - Podman.
 - The three examples that are planned.
 
@@ -237,7 +241,8 @@ This work did not verify these:
 
 A team that writes its probe in another language keeps these rules. They are read from section 6 of the spec and from the core's code (read, 2026-12-09). The core reads two settings: `PROBE_DEADLINE`, which is required and is 8 s at most, and `PROBE_EVERY`, which is `100ms` when it is not set.
 
-- **The id.** The core draws eight hexadecimal digits at random when it starts. Each id is those digits, a hyphen and a sequence number of eight digits with zeros in front. An id holds lower-case letters, digits and one hyphen, so it is safe in a header, a topic, a query and a log line. The ids of a run sort in the order they were sent.
+- **The id.** The core draws eight hexadecimal digits at random when it starts. Each id is those digits, a hyphen and a sequence number of eight digits with zeros in front. An id holds lower-case letters, digits and one hyphen, so it is safe in a header, a topic, a query and a log line.
+- **The order of ids.** The ids of a run sort in the order they were sent, because the sequence number has zeros in front.
 - **The rate.** The core sends one message every `PROBE_EVERY`, and the first when sending begins. It records the id and the time before it calls `Send`, so a `seen` that comes while `Send` still runs counts.
 - **One send at a time.** The core does not call `Send` again until the last call has returned. A send that is due in the meantime is skipped, and it uses no sequence number. It is not sent later in a burst, which would build a backlog, and the closing note counts it.
 - **The four rows of judging.** Each message gets one line of the contract. Every line carries `t`, the time when the core called `Send`, then `ms`, how long the check took, and `lag`, how late the send began.
