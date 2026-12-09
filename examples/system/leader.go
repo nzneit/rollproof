@@ -14,7 +14,8 @@ import (
 // Holds the election for the lease until ctx ends, and runs work while
 // this pod is the leader. At the stop it lets work return and then gives
 // up the lease; with the fault keep-lease it keeps it. It returns work's
-// error, or an error when the lease is lost while ctx lives.
+// error, an error when the election cannot start, or an error when the
+// lease is lost while ctx lives.
 func lead(ctx context.Context, client kubernetes.Interface, s settings, work func(context.Context) error) error {
 	// The elector's ctx does not end with ctx: it ends when work has
 	// returned, or when ctx ends before work started.

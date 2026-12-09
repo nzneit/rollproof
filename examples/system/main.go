@@ -35,10 +35,10 @@ func main() {
 }
 
 // run is the program, with its environment and the address of /readyz
-// passed in. It returns the exit code: 0 after a stop by SIGTERM, 1 after
-// a bad setting, a broker that is not there or one that went away, or a
-// lease that was lost. Every line that it writes goes to the standard
-// logger.
+// passed in. It returns the exit code: 0 after a stop by SIGTERM, and 1
+// after any error, such as a bad setting, a broker that is not there or
+// one that went away, or a lease that was lost. Every line that it writes
+// goes to the standard logger.
 func run(env func(string) string, addr string) int {
 	s, err := readSettings(env)
 	var g gate
@@ -85,7 +85,8 @@ func gateOf(s settings) (gate, error) {
 
 // serve answers /readyz on addr, connects to the broker once, and consumes
 // through g until ctx ends. A nil error means that the consumer stopped
-// and the connection closed. Its errors name the broker as host and port.
+// and the connection closed. An error that names the broker names it as
+// host and port, never by its URL, which holds the login.
 func serve(ctx context.Context, s settings, addr string, g gate) error {
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -193,7 +194,8 @@ func traceOf(ch publisher, s settings) trace {
 	return publishTrace(ch, s.resultQueue, s.idFrom)
 }
 
-// Answers 200 when the broker's connection is open, and 503 before.
+// Answers 200 when the broker's connection is open, and 503 otherwise:
+// before the dial, and after the connection closed.
 func readyz(open func() bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {

@@ -1,10 +1,13 @@
 // Package e2e runs the real rollproof binary against the fixture service,
-// one fixture of the design's section 12 at a time, under Helm 3 and Helm 4.
+// one fixture of the design's section 12 at a time, and against the sample
+// system of the examples, under Helm 3 and Helm 4.
 //
 // The fixture rows carry the build tag e2e. The tests of config_test.go,
-// mirror_helpers_test.go and runenv_test.go carry none: they check the run
-// description, the window marks, the actions, the harness's environment and
-// the mirror job's helpers with no cluster, so `go test ./...` runs them, and
+// examples_helpers_test.go, mirror_helpers_test.go and runenv_test.go carry
+// none: they check the run description, the window marks, the actions, the
+// harness's environment, the mirror job's helpers, the examples' helpers and
+// the places of docs/message-systems.md that name the broker's image and the
+// client's version, with no cluster, so `go test ./...` runs them, and
 // `go test -tags e2e ./e2e/` runs them too.
 //
 // The suite runs every row of section 12 under the Helm majors that the

@@ -20,7 +20,8 @@ type params struct {
 }
 
 // handOff is one id that the loop hands to the goroutine that calls Send,
-// with the instant of its deadline, fixed when the id was opened.
+// with the instant of its deadline, fixed just after the id was opened, so
+// that it is never before the ledger's deadline for the id.
 type handOff struct {
 	id       string
 	deadline time.Time
