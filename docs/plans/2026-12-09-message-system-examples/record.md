@@ -209,6 +209,11 @@ To come in Task 14.
 
 - **A deadline above 8 s needs a tool whose time for a probe to stop can be set.** The tool gives
   a custom probe 10 s to stop, and the core refuses a deadline above 8 s (spec, 11).
+- **The tool should keep the log of a custom probe that exits within a second of its start.**
+  That log holds the probe's own line on why it failed. In example 1's first run (2026-12-09) the
+  probe exited with code 1 before its first observation. The tool reported `probe-exited` and
+  `internal-error` ("the probe's log could not be followed without a gap"), and
+  `WORK/workers-run1/evidence/probe.log` was 0 bytes. This was seen once.
 
 ## Not verified
 
