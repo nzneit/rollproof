@@ -555,17 +555,25 @@ the first run of the sixth line or the edits by hand. The page gives bash's thre
 engine already held RabbitMQ's image and kind's node image from the twenty runs, and Go's build
 cache was warm.
 
+**Which times the page gives.** Step 3 says "Measure the two `rollproof run` commands of the
+examples and the whole third block". The page gives the time of each whole block in bash instead,
+because its three sentences say "The eight commands took", "The three commands took" and "The nine
+commands of the block took". So `TIME-1` is 176.6 s and `TIME-2` is 191.5 s, where the `rollproof
+run` commands alone took 169.2 s and 190.8 s in bash, and 166.9 s and 169.7 s in fish. The driver
+timed each line, so each `rollproof run` was measured on its own. `TIME-2`, 3 min 11.5 s, comes from
+the bash run with the stall of 5.3 s below; fish ran the same block in 170.2 s.
+
 **Example 2's run in bash.** Its verdict was `pass`, with three windows that pass, but its closing
 note was `sent=663 in_time=660 late=3 late_then_handled=3 never_handled=0 ... slowest_in_time_ms=4970
 slowest_late_ms=5269`. Its first call to the probe's Service, at the probe's start, was refused,
 and the leader put the message back (`system: put back message ...-00000001: ... connect:
 connection refused`). No message was handled again until 5.3 s later. The three late lines, and
 the in-time messages of 4970 ms, are stamped before the steady window began, so they judge
-nothing. The same refused first call is in the logs of six of the ten runs of example 2 among the
-twenty, where the next call 0.1 s later passed. Why the calls stalled for 5 s in this run was not
-looked into. The report said so in its lines on the install: `201 checks, 3 failed (late 3), the
-last 19.8 s before the steady window`. The harness reads `slowest_in_time_ms` from the closing note of the whole run, so it
-would have failed this run on its margin, though every window passed.
+nothing. The report said so in its lines on the install: `201 checks, 3 failed (late 3), the last
+19.8 s before the steady window`. The same refused first call is in the logs of six of the ten
+runs of example 2 among the twenty, where the next call 0.1 s later passed. Why the calls stalled
+for 5 s in this run was not looked into. The harness reads `slowest_in_time_ms` from the closing
+note of the whole run, so it would have failed this run on its margin, though every window passed.
 
 **Date.** 2026-12-09.
 
@@ -763,8 +771,17 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 
 ### Checks that died or were skipped
 
-- **No check of this task died.** The twenty runs, the six runs of the page's commands, the
-  cold readers' checks and each floor check gave a result.
+- **A `floor` check of pull request #33 was skipped.** It was the `push` run of the branch's
+  commit, whose job `floor.yml` runs only on the default branch (`gh run view`: event `push`,
+  conclusion `skipped`). The `pull_request` run of the same commit passed in 9 min 24 s
+  (`WORK/pr1-checks.txt`).
+- **Example 1's first run, by hand, was `not-verified`, with exit code 2.** Its reasons were
+  `probe-exited` and `internal-error`. The run after the durable queues of `ed2cd28` superseded it;
+  "The first run, and durable queues" under "Open point 3" has the details.
+- **The first cold reader's first run was `config-rejected`.** Its chart path led nowhere, and the
+  run started no cluster ("The cold reader").
+- **No other check of the plan died.** The cluster runs of Tasks 2, 7, 8 and 10, the twenty, the
+  six runs of the page's commands, the cold readers' checks and each floor check gave a result.
 - **The floor compiles the tests under the tag `examples` and does not run them.** They ran by
   hand: the six runs of Tasks 8 and 10, and the twenty.
 - **The page's commands under Helm 3.** Step 3 ran them with Helm 4.3.2 alone on the `PATH`.
@@ -862,6 +879,12 @@ record gives each agent's model and effort, and the model that wrote its answers
 Task 13 is one agent, resumed for the record's last parts after each cold reader. The agents after
 this commit, Task 13's reviewer, the whole-branch review, Task 14's agents and the acceptance, are
 added in Task 14.
+
+The controller is not in the run's record, which lists the agents it started. It is the session's
+main agent, and it started every agent in the table below. Its answers came from
+`claude-fable-5-2` for its first 87, on 2026-12-09 from 07:13 to 07:36 UTC, and from
+`claude-opus-5-5` for every answer since 07:38 UTC. The controller counted these from the
+session's transcript. Its effort is not recorded.
 
 | Task | The agent's work, as the record names it | Model | Effort | Model of its answers |
 | --- | --- | --- | --- | --- |
