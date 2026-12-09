@@ -2772,9 +2772,11 @@ that number is set with the series.
 (`docs/specs/2026-12-06-message-system-examples-design.md`, section 9) are tested as the project's
 third Go module and by six cluster runs. The floor runs the module's unit tests. The cluster runs
 are in `e2e` under the build tag `examples`, and the workflow `rollproof-examples.yml` starts them
-by hand. A run that leaves no `result.json`, no final verdict, no `evidence/probe.log` or no closing
-note fails its test. `docs/testing.md`, section 8, says how to run them, and the record of the work
-is `docs/plans/2026-12-09-message-system-examples/record.md`. Written on 2026-12-09.
+by hand. A run fails its test when it leaves no `result.json`, no final verdict in it, no
+`evidence/probe.log`, no closing note in that log, no `evidence/windows.json`, no start of the
+steady window, or no line with `"ok":true` from that start on. `docs/testing.md`, section 8, says
+how to run them, and the record of the work is
+`docs/plans/2026-12-09-message-system-examples/record.md`. Written on 2026-12-09.
 
 ## 13. Layout, incubation and graduation
 

@@ -226,8 +226,10 @@ The five steps:
 3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. Your values go under `values:`, and `images.system` names your image. The paragraphs after this list say how to write a path and a values file.
 4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, the queues' names at its top, and their tests in `main_test.go`. In `rollproof.yaml`, set `PROBE_DEADLINE` and the limits. The login in `AMQP_URL` follows these rules:
    - **The example's own login,** `guest` and `guest`, is the default of the test broker's image. It needs no Secret, and may stay inline.
-   - **Where your broker needs a real login,** keep it out of the file, for the reason in section 5. A `setup` command then makes a Secret in the namespace `rollproof-probe`, where the probe's pod runs (read, 2026-12-09).
-   - **The tool makes that namespace before the `setup` commands run** (contract, section 9). A `setup` command can take the login from the runner's environment as `${env.NAME}` (read, 2026-12-09).
+   - **To keep a real login out of the results folder,** put it in a Secret. An inline value lands in `evidence/probe-pod.json`, which holds the probe's pod as the cluster gives it (read, 2026-12-09).
+   - **A `setup` command makes the Secret** in the namespace `rollproof-probe`, where the probe's pod runs. The tool makes that namespace before the `setup` commands run (contract, section 9).
+   - **To keep the login out of `evidence/commands/setup`,** let a shell read it from the runner's environment, as in `[sh, -c, '… "$NAME"']`. The tool writes each command's line there with every `${env.NAME}` filled, and passes its own environment to each command (read, 2026-12-09).
+   - **The tool reads every `${` in the file as a form of its own** (read, 2026-12-09). So in that line, write `$NAME` and not `${NAME}`. The line in the evidence then holds only `$NAME` (reasoned, 2026-12-09).
    - **The `env` entry of `AMQP_URL`** then takes its value from that Secret with `valueFrom` and `secretKeyRef` (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
 
