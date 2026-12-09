@@ -74,7 +74,8 @@ func readSettings(env func(string) string) (settings, error) {
 	return s, nil
 }
 
-// orDefault is raw, or def when raw is empty.
+// orDefault is raw, or def when raw is empty: the program treats an unset
+// variable and an empty one alike.
 func orDefault(raw, def string) string {
 	if raw == "" {
 		return def

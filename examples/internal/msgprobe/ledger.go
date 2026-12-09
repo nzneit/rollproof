@@ -34,7 +34,7 @@ type message struct {
 	start    time.Time     // when Send was called
 	lag      time.Duration // how late Send was called, 0 or more
 	timer    *time.Timer   // the deadline
-	returned bool          // Send has returned
+	returned bool          // Send has returned; until then the deadline's line is of the class send
 	decided  bool          // the id has its line
 	late     bool          // the id's line is of the class late
 	seen     int           // calls of seen for the id

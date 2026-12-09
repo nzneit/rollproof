@@ -208,7 +208,7 @@ func readyz(open func() bool) http.Handler {
 	return mux
 }
 
-// isOpen reports whether c is a connection that is still open.
+// isOpen reports whether c is open: nil, before the dial, is not.
 func isOpen(c *amqp.Connection) bool {
 	return c != nil && !c.IsClosed()
 }
