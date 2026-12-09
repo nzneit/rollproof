@@ -30,6 +30,7 @@ type world struct {
 	watchEnds time.Duration                        // above 0: Watch returns then, with watchErr
 	watchErr  error
 	stopAt    time.Duration // above 0: the stop is asked then
+	stopFirst bool          // the stop is asked before run starts
 }
 
 // outcome is what one run gave, read at the moment run returned.
@@ -54,7 +55,8 @@ func (w *writeRecorder) String() string {
 // play runs run in a synctest bubble, with the prefix aaaaaaaa and with a
 // Send and a Watch made from w, and gives what happened. PROBE_DEADLINE is
 // 5s and PROBE_EVERY 1s unless w.env sets them. Each call of Send checks
-// that it got the id of the next number. Before the bubble ends, play
+// that it got the id of the next number, and a ctx that ends at the call's
+// time plus PROBE_DEADLINE. Before the bubble ends, play
 // releases a Send that never returns and waits for both parts to end.
 func play(t *testing.T, w world) outcome {
 	t.Helper()
@@ -117,6 +119,13 @@ func play(t *testing.T, w world) outcome {
 			if want := newID("aaaaaaaa", seq); id != want {
 				t.Errorf("call %d of Send got the id %q, want %q", seq, id, want)
 			}
+			deadline, parseErr := time.ParseDuration(env("PROBE_DEADLINE"))
+			if parseErr != nil {
+				t.Errorf("call %d of Send: PROBE_DEADLINE: %v", seq, parseErr)
+			}
+			if end, has := ctx.Deadline(); !has || !end.Equal(called.Add(deadline)) {
+				t.Errorf("call %d of Send got a ctx that ends at %v (has a deadline: %v), want %v", seq, end, has, called.Add(deadline))
+			}
 			times := []time.Duration{10 * time.Millisecond}
 			if w.seen != nil {
 				times = w.seen(seq)
@@ -161,7 +170,10 @@ func play(t *testing.T, w world) outcome {
 				return w.watchErr
 			}
 		}
-		if w.stopAt > 0 {
+		switch {
+		case w.stopFirst:
+			close(stop)
+		case w.stopAt > 0:
 			asked := time.AfterFunc(w.stopAt, func() { close(stop) })
 			defer asked.Stop()
 		}
@@ -435,20 +447,49 @@ func TestInFlightAtTheStopIsSeenDuringTheWait(t *testing.T) {
 }
 
 func TestWatchReturnsDuringTheWait(t *testing.T) {
-	o := play(t, world{
-		seen:      seenAt(map[int][]time.Duration{3: nil}),
-		stopAt:    2200 * ms,
-		watchEnds: 3 * time.Second,
-	})
+	for _, c := range []struct {
+		name string
+		err  error
+		says string
+	}{
+		{"with nil", nil, "msgprobe: Watch returned during the wait with no error\n"},
+		{"with an error", errors.New("the queue \"orders.done\" closed\nby the broker"), "msgprobe: Watch returned during the wait: the queue 'orders.done' closed by the broker\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			o := play(t, world{
+				seen:      seenAt(map[int][]time.Duration{3: nil}),
+				stopAt:    2200 * ms,
+				watchEnds: 3 * time.Second,
+				watchErr:  c.err,
+			})
+			checkCode(t, o, 0)
+			checkTook(t, o, 3*time.Second)
+			if len(o.lines) != 2 {
+				t.Errorf("the output has %d lines, want 2: %+v", len(o.lines), o.lines)
+			}
+			checkNote(t, o, "sent=3 in_time=2 undecided=1 slowest_in_time_ms=10")
+			if !strings.Contains(o.log, c.says) {
+				t.Errorf("the log does not hold %q:\n%s", c.says, o.log)
+			}
+			if strings.Contains(o.log, "Watch returned before the stop") {
+				t.Errorf("the log says that Watch returned before the stop, which it did not:\n%s", o.log)
+			}
+		})
+	}
+}
+
+// A stop that is there before the first due time sends nothing, even when
+// the first due time is ready at the same moment.
+func TestAStopBeforeTheStartSendsNothing(t *testing.T) {
+	o := play(t, world{stopFirst: true})
 	checkCode(t, o, 0)
-	checkTook(t, o, 3*time.Second)
-	if len(o.lines) != 2 {
-		t.Errorf("the output has %d lines, want 2: %+v", len(o.lines), o.lines)
+	if len(o.lines) != 0 {
+		t.Errorf("the output has %d lines, want none: %+v", len(o.lines), o.lines)
 	}
-	checkNote(t, o, "sent=3 in_time=2 undecided=1 slowest_in_time_ms=10")
-	if strings.Contains(o.log, "Watch returned before the stop") {
-		t.Errorf("the log says that Watch returned before the stop, which it did not:\n%s", o.log)
+	if o.sendCalls != 0 {
+		t.Errorf("Send was called %d times, want none", o.sendCalls)
 	}
+	checkNote(t, o, "")
 }
 
 func TestABadSettingEndsBeforeTheFirstLine(t *testing.T) {
@@ -554,9 +595,10 @@ func TestSeenFromManyGoroutines(t *testing.T) {
 }
 
 // capture points standard output and standard error at two files, and
-// gives a func that points them back and reads what each file holds. In
-// between, the test calls no method of t that writes: with -v, the
-// testing package writes such text to standard output at once.
+// gives a func that points them back and reads what each file holds. It
+// keeps Main's lines and log text out of the test's output, and lets the
+// test read them. The testing package's own text is not moved: it keeps
+// the standard output that it had when the tests began.
 func capture(t *testing.T) func() (stdout, stderr string) {
 	t.Helper()
 	dir := t.TempDir()
