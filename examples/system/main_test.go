@@ -27,7 +27,7 @@ func freeAddr(t *testing.T) string {
 	return addr
 }
 
-// lines is the log text split into its lines.
+// lines is the log text split at its line ends, with no empty last line.
 func lines(logged string) []string {
 	return strings.Split(strings.TrimSuffix(logged, "\n"), "\n")
 }

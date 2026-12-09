@@ -17,7 +17,9 @@ const retryPause = 100 * time.Millisecond
 
 // Handles each delivery until ctx ends, and then returns nil. It shows a
 // message and then acknowledges it. A message with no id is dropped. A
-// message that show fails for is put back, and consume waits 100 ms. A
+// message that show fails for is put back, and consume waits 100 ms. With
+// ack-on-receipt the broker has settled each message on its delivery, so
+// nothing is acknowledged here and a failed show loses the message. A
 // closed channel while ctx lives is an error.
 func consume(ctx context.Context, deliveries <-chan amqp.Delivery, show trace, s settings) error {
 	for {
@@ -124,7 +126,9 @@ type consumer interface {
 // Consumes s.queue until ctx ends. When it returns nil, it has stopped
 // consuming and put back what it had not handled. With the fault
 // ack-on-receipt it has instead taken messages for s.faultTake and dropped
-// them. An error means that the queue closed while ctx lived.
+// them. An error means that the broker refused the consumer, that the
+// queue closed while ctx lived, or that the consumer could not be
+// cancelled at the stop.
 func work(ctx context.Context, c consumer, s settings, show trace) error {
 	autoAck := s.fault == faultAckOnReceipt
 	deliveries, err := c.Consume(s.queue, consumerTag, autoAck, false, false, false, nil)

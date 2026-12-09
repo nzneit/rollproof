@@ -1,4 +1,4 @@
-// Runs the two shell steps of .github/workflows/rollproof-examples.yml as GitHub runs them,
+// Runs the steps "The examples are in this commit" and "Six runs passed" of rollproof-examples.yml
 // against planted faults, and holds the workflow to the pins and limits of rollproof-e2e.yml.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

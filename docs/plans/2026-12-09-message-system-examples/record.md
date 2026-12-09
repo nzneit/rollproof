@@ -1105,10 +1105,12 @@ task listed, the item says what closed it. Dates are 2026-12-09.
 - **Closed: the floor at `d641636`.** The acceptance saw `WORK/floor-after-acceptance-mend.txt`
   with no `Result:` line while the check still ran. The controller's run gave `Result: PASS`, exit
   0, in that file (2026-12-09).
-- **Pull request 2 is not yet opened.** Its body is `WORK/pr2-body`. It asks the maintainer
-  whether the text of spec section 9 changes to match the margin's reading, and the maintainer has
-  not answered. Until the pull request is opened and merged, nothing says that it carries these
-  commits.
+- **Pull request 2 was opened as #34 and merged on 2026-12-09 as `7701e75`.** The merge carries
+  the commits up to `bf101e4`. Its body is `WORK/pr2-body`, and it asks the maintainer two
+  questions. The first is whether the text of spec section 9 changes to match the margin's
+  reading. The second is whether the count of Fable agents stands: the controller's first 87
+  answers came from Fable, beside the one acceptance agent (spec section 10). This record has
+  no answer to either.
 
 ### What the review wrote from memory (spec, 14)
 

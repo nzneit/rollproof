@@ -57,7 +57,8 @@ func readFolder(t *testing.T, dir string) map[string][]byte {
 	return files
 }
 
-// names is the sorted paths of files.
+// names is the paths of files in sorted order, so that two folders' lists
+// compare item by item.
 func names(files map[string][]byte) []string {
 	return slices.Sorted(maps.Keys(files))
 }

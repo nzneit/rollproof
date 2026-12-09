@@ -34,7 +34,7 @@ type message struct {
 	start    time.Time     // when Send was called
 	lag      time.Duration // how late Send was called, 0 or more
 	timer    *time.Timer   // the deadline
-	returned bool          // Send has returned
+	returned bool          // Send has returned; until then the deadline's line is of the class send
 	decided  bool          // the id has its line
 	late     bool          // the id's line is of the class late
 	seen     int           // calls of seen for the id
@@ -80,9 +80,10 @@ func (l *ledger) open(id string, due time.Time) {
 	})
 }
 
-// Records that Send returned for id. An error, with no decision for id
-// yet, writes the line of the class send with the error's text. Anything
-// else writes nothing.
+// Records that Send returned for id. With no decision for id yet, a
+// return at or after id's deadline writes the line of the class send with
+// notReturned's text, and an error before it writes the line of the class
+// send with the error's text. Anything else writes nothing.
 func (l *ledger) sendReturned(id string, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -103,8 +104,10 @@ func (l *ledger) sendReturned(id string, err error) {
 }
 
 // Records that the trace showed id. With no decision for id yet it writes
-// the ok line. A second call for an id, or an id that was never opened,
-// the empty id included, only counts.
+// the ok line before id's deadline, and at or after it the line that the
+// deadline writes: late, or send when Send has not returned. A second call
+// for an id, or an id that was never opened, the empty id included, only
+// counts.
 func (l *ledger) seen(id string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
