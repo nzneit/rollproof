@@ -127,7 +127,7 @@ election's.
   is small enough for the floor without a broker: split it until `crap` passes.
   - It reads the settings; a bad one is printed to standard error, and the exit code is 1.
   - It dials, opens one channel, declares `queue`, and `resultQueue` when the trace is `publish`,
-    neither durable, and sets `Qos(10, 0, false)`.
+    both durable (`record.md`, "Open point 3"), and sets `Qos(10, 0, false)`.
   - It serves `/readyz` on `:8080`.
   - It calls `work` with the channel, with a `ctx` that ends on SIGTERM. When `work` returns nil,
     it closes the connection, and the exit code is 0.

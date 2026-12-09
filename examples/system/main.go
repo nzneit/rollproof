@@ -127,13 +127,14 @@ type declarer interface {
 	QueueDeclare(name string, durable, autoDelete, exclusive, noWait bool, args amqp.Table) (amqp.Queue, error)
 }
 
-// declare declares each queue, neither durable nor deleted with its last
-// consumer nor exclusive, and waits for the broker's answer. The probe
-// declares the same queues with the same flags, or the broker refuses the
-// second declare.
+// declare declares each queue durable, neither deleted with its last
+// consumer nor exclusive, and waits for the broker's answer. RabbitMQ 4
+// refuses a queue that is neither durable nor exclusive, and an exclusive
+// queue cannot be shared by the pods. The probe declares the same queues
+// with the same flags, or the broker refuses the second declare.
 func declare(ch declarer, queues []string) error {
 	for _, q := range queues {
-		if _, err := ch.QueueDeclare(q, false, false, false, false, nil); err != nil {
+		if _, err := ch.QueueDeclare(q, true, false, false, false, nil); err != nil {
 			return fmt.Errorf("declare the queue %s: %w", q, err)
 		}
 	}

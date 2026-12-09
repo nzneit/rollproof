@@ -57,7 +57,7 @@ the fault, tests.
   `brokerError` with their interface comments from the Interfaces block. `main` is the wiring,
   and a team reads it, so it stays one screen:
   - It reads `AMQP_URL`, dials, opens a channel, and declares `orders.new` and `orders.done`,
-    neither durable, as the sample system does.
+    both durable (`record.md`, "Open point 3"), as the sample system does.
   - It starts `Consume` on `orders.done`, acknowledged by the broker itself.
   - It ends with `os.Exit(msgprobe.Main(send(ch, "orders.new", url), watch(results, url)))`.
   - A failure before `Main` prints one line to standard error that begins `probe:` and carries a

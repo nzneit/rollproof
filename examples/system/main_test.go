@@ -199,12 +199,12 @@ func TestDeclare(t *testing.T) {
 	if err := declare(d, queuesOf(s(t))); err != nil {
 		t.Fatalf("declare = %v, want no error", err)
 	}
-	want := []declareCall{{name: "orders.new"}, {name: "orders.done"}}
+	want := []declareCall{{name: "orders.new", durable: true}, {name: "orders.done", durable: true}}
 	if len(d.calls) != len(want) {
 		t.Fatalf("QueueDeclare got %+v, want %+v", d.calls, want)
 	}
 	for i := range want {
-		if d.calls[i].name != want[i].name || d.calls[i].durable || d.calls[i].autoDelete || d.calls[i].exclusive || d.calls[i].wait || d.calls[i].args != nil {
+		if d.calls[i].name != want[i].name || !d.calls[i].durable || d.calls[i].autoDelete || d.calls[i].exclusive || d.calls[i].wait || d.calls[i].args != nil {
 			t.Errorf("QueueDeclare %d got %+v, want %+v", i, d.calls[i], want[i])
 		}
 	}
