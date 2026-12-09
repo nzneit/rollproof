@@ -403,3 +403,14 @@ func TestReadExample(t *testing.T) {
 		}
 	}
 }
+
+func TestThePageNamesTheBrokersImage(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "docs", "message-systems.md"))
+	if err != nil {
+		t.Fatalf("the page that leads to the examples: %v", err)
+	}
+	// The command that pulls the image and the command that tags it each hold the reference.
+	if got := strings.Count(string(page), rabbitmqRef); got < 2 {
+		t.Errorf("docs/message-systems.md holds rabbitmqRef %d times, want 2 or more: %s", got, rabbitmqRef)
+	}
+}
