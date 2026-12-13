@@ -89,7 +89,7 @@ Set two limits in the `limits:` block of the configuration:
 - **`limits.silence`, above the deadline plus `PROBE_EVERY`.** When the system handles nothing at all, the core writes no line until the first deadline passes. With a deadline of 5 s and the default `PROBE_EVERY` of `100ms`, that is above 5.1 s, and the examples set 8 s.
 - **`limits.settle`, at least the deadline.** The contract asks this of every probe whose results come late (contract, section 7). Its default of 15 s is above a deadline of 5 s, and the examples keep that default (read, 2026-12-09).
 
-The configuration must keep `limits.silence` shorter than `limits.steady` and `limits.settle`, and the tool refuses one that does not (read, 2026-12-13). `limits.steady` is 10 s by default (`docs/how-it-works.md`, section 2). The tool raises none of the three, so with a longer deadline, raise all three yourself (contract, section 7).
+The configuration must keep `limits.silence` shorter than `limits.steady` and `limits.settle`, and the tool refuses one that does not (read, 2026-12-13). `limits.steady` is 10 s by default (`docs/how-it-works.md`, section 2). The tool raises none of the three. So raise `limits.silence` yourself, as the first item above says, and raise `limits.steady` and `limits.settle` too when `limits.silence` would reach them (contract, section 7).
 
 A configuration that sets neither never gives a false pass. When the system stalls, the window fails or is not verified (read, 2026-12-09). At its start the core writes one line, `msgprobe: start`, that names both bounds for the deadline that you set (run, 2026-12-09).
 
@@ -263,9 +263,11 @@ When your system carries the id in a header of the message other than `Correlati
 
 Example 2 copies the same way, from `examples/amqp-leader` in the place of `examples/amqp-workers` (reasoned, 2026-12-13). Its probe takes the place of the service that your system calls, so three more things change:
 
-- **The call.** `handled` in its `main.go` reads the id from the header `X-Message-Id` of a `POST` to `/handled`, and answers 400 to a call without it (read, 2026-12-13). Change the path and the header to those of your system's call. Where your system sends the id in a JSON body, `handled` reads that field of the body instead.
+- **The call.** `handled` in its `main.go` reads the id from the header `X-Message-Id` of a `POST` to `/handled`, and answers 400 to a call without it (read, 2026-12-13). Change the path and the header to those of your system's call. Where your system sends the id in a JSON body, change `handled` to read that field of the body (reasoned, 2026-12-13).
 - **The Service.** A second `setup` line installs the folder `probe-service` in the namespace `rollproof-probe`, and its `values.yaml` names the Service `orders-downstream` (read, 2026-12-13). Name it as you like, and use the same name in the address below.
 - **The address of the call.** In `rollproof.yaml`, the sample system's value `callUrl` names the Service: `http://orders-downstream.rollproof-probe/handled` (read, 2026-12-13). Point your system's own value for that address at the Service in the same way.
+
+Its `watch` serves `handled` and needs no other change. Its `connect` declares only the queue of the test messages, and consumes nothing (read, 2026-12-13).
 
 ### Run a copy in CI
 
