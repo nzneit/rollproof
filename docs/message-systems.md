@@ -15,7 +15,9 @@ These statements are run, on one workstation, on 2026-12-09. The engine was nerd
 - Each variant with a fault, `rollproof-bad.yaml`, failed under Helm 4.3.2.
 - Each of these six runs gave its expected verdict once. Then each of the four configurations gave its expected verdict five times in a row under Helm 4.3.2, in twenty runs (run, 2026-12-09).
 
-The commands of section 6 were run as written, each line once in bash and once in fish (run, 2026-12-09). Each line did the same in both shells. Each block ends with a run of the tool. The three blocks, each run once in each shell, made six runs, and all six gave `rollproof: PASS`.
+The commands of section 6 were run as written, each line once in bash and once in fish (run, 2026-12-09). Each line did the same in both shells.
+
+Each block ends with a run of the tool. The three blocks, each run once in each shell, made six runs, and all six gave `rollproof: PASS`.
 
 `nerdctl` stood in the place of `docker`, and `env KIND_EXPERIMENTAL_PROVIDER=nerdctl CGO_ENABLED=0` went before each `rollproof run`. The first two blocks ran from the root of a clean clone. The copy block ran in a new empty repository, with steps 2 to 5 done by hand.
 
@@ -32,7 +34,9 @@ Find the row that matches how your system takes messages and where its work show
 | Several pods take messages from a queue, and each pod publishes a result for each message | A message that comes out | `examples/amqp-workers/` |
 | Of several pods, the one that holds a lease consumes, and it calls another service for each message | A call to another service | `examples/amqp-leader/` |
 
-The trace decides the row. The number of pods, and whether one of them holds a lease, belong to your system and not to the probe. So a system with one pod that publishes a result for each message takes the first row, and a system without a lease that calls a service takes the second (reasoned, 2026-12-13).
+The trace decides the row. The number of pods, and whether one of them holds a lease, belong to your system and not to the probe.
+
+So a system with one pod that publishes a result for each message takes the first row (reasoned, 2026-12-13). A system without a lease that calls a service takes the second (reasoned, 2026-12-13).
 
 Three more examples are planned, and none is built. They are MQTT with log lines, Kafka with Avro and a row in a store, and a gRPC stream. A system outside the table can start from either example, because the core takes any client that you write two functions around (reasoned).
 
@@ -89,9 +93,11 @@ Set two limits in the `limits:` block of the configuration:
 - **`limits.silence`, above the deadline plus `PROBE_EVERY`.** When the system handles nothing at all, the core writes no line until the first deadline passes. With a deadline of 5 s and the default `PROBE_EVERY` of `100ms`, that is above 5.1 s, and the examples set 8 s.
 - **`limits.settle`, at least the deadline.** The contract asks this of every probe whose results come late (contract, section 7). Its default of 15 s is above a deadline of 5 s, and the examples keep that default (read, 2026-12-09).
 
-The configuration must keep `limits.silence` shorter than `limits.steady` and `limits.settle`, and the tool refuses one that does not (read, 2026-12-13). `limits.steady` is 10 s by default (`docs/how-it-works.md`, section 2). The tool raises none of the three. So raise `limits.silence` yourself, as the first item above says, and raise `limits.steady` and `limits.settle` too when `limits.silence` would reach them (contract, section 7).
+The tool refuses a configuration whose `limits.silence` is not shorter than `limits.steady` and `limits.settle`, and raises none of them (read, 2026-12-13). `limits.steady` is 10 s by default (`docs/how-it-works.md`, section 2).
 
-A configuration that sets neither never gives a false pass. When the system stalls, the window fails or is not verified (read, 2026-12-09). At its start the core writes one line, `msgprobe: start`, that names both bounds for the deadline that you set (run, 2026-12-09).
+Raise `limits.silence` yourself as the first item above says. When `limits.silence` would reach `limits.steady` or `limits.settle`, raise that limit too (contract, section 7).
+
+A configuration that sets neither `limits.silence` nor `limits.settle` never gives a false pass. When the system stalls, the window fails or is not verified (read, 2026-12-09). At its start the core writes one line, `msgprobe: start`, that names both bounds for the deadline that you set (run, 2026-12-09).
 
 **The limit on the deadline is 8 s.** The tool gives a custom probe 10 s to stop (contract, section 7). The contract asks the probe to write the line of every check still in flight.
 
@@ -146,7 +152,9 @@ The tool vouches that the probe ran and reported, and for nothing that it checks
 
 ## 6. Run an example, and copy one
 
-The commands run from the root of a clone, and they need `go` 1.27 or later, `helm` and a container engine on the `PATH`. Both `go.mod` and `examples/go.mod` ask for Go 1.27 (read, 2026-12-13). The `setup` command of each configuration runs `helm`. A build names the module, as `go -C examples build` does, because `examples/` is not part of the root module.
+The commands run from the root of a clone, and they need `go` 1.27 or later, `helm` and a container engine on the `PATH`. Both `go.mod` and `examples/go.mod` ask for Go 1.27 (read, 2026-12-13).
+
+The `setup` command of each configuration runs `helm`. A build names the module, as `go -C examples build` does, because `examples/` is not part of the root module.
 
 The commands use `docker`. If your container engine is nerdctl, write `nerdctl` in the place of `docker` in each command that begins with it.
 
@@ -199,11 +207,13 @@ In example 1 the closing note shows `never_handled` above 0. In example 2 it sho
 
 ### Copy example 1
 
-`<clone>` is the path of a clone of rollproof. The tool, `rollproof`, must be on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built. Where it is not on the `PATH`, write `<clone>/bin/rollproof` in the place of `rollproof` in the last line (reasoned, 2026-12-13). Run the first block first: the copy needs RabbitMQ's image, which that block pulls and tags.
+`<clone>` is the path of a clone of rollproof. Run the first block first: the copy needs RabbitMQ's image, which that block pulls and tags.
+
+The last line expects `rollproof` on the `PATH`; `<clone>/bin/rollproof` is the one that the first block built. Where it is not on the `PATH`, write `<clone>/bin/rollproof` in the place of `rollproof` in that line (reasoned, 2026-12-13).
 
 The block runs from the root of your own repository. Each of the five steps after it names the lines that do it, or what you edit by hand.
 
-Before the sixth line, do steps 2 and 4, so that the sixth line tests the parts that you changed. Before the last line, do steps 3 and 5.
+Before the sixth line, do steps 2 and 4, so that the sixth line tests the parts that you changed. The sixth line then passes. Before the last line, do steps 3 and 5.
 
 ```sh
 mkdir -p rollout-test/internal
@@ -224,9 +234,9 @@ The configuration lists RabbitMQ's image under the tag `rollproof-example-rabbit
 The five steps:
 
 1. **The module.** The fourth and fifth lines make a Go module for the copy and add the client of the broker. Use your own module name, and the client of your own broker.
-2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to your module's name followed by `/internal/msgprobe`. The block's module name gives `example.com/team/rollout-test/internal/msgprobe`. The sixth line then passes.
+2. **The import path.** In `rollout-test/amqp-workers/probe/main.go`, change `rollproof-examples/internal/msgprobe` to your module's name followed by `/internal/msgprobe`. The block's module name gives `example.com/team/rollout-test/internal/msgprobe`.
 3. **The chart.** In `rollproof.yaml`, both `chart:` lines name your chart, in the place of `../system/chart`. Your values go under `values:`, and `images.system` names your image. The paragraphs after this list say how to write a path and a values file.
-4. **The two parts and the configuration.** Change the bodies of `send` and `watch` in `main.go`, the queues' names at its top, and their tests in `main_test.go`. The paragraphs after this list say what else in `main.go` must match your system. In `rollproof.yaml`, set `PROBE_DEADLINE`, 8 s at most (section 5), and the limits. The examples set 5 s (read, 2026-12-13). The login in `AMQP_URL` follows these rules:
+4. **The two parts and the configuration.** Change `send`, `watch`, the queue names and `main_test.go`; the paragraphs below say what else in `main.go` changes. In `rollproof.yaml`, set `PROBE_DEADLINE` (at most 8 s, section 5; the examples set 5 s; read, 2026-12-13) and the limits. The login in `AMQP_URL` follows these rules:
    - **The example's own login,** `guest` and `guest`, is the default of the test broker's image. It needs no Secret, and may stay inline.
    - **To keep a real login out of the results folder,** put it in a Secret. An inline value lands in `evidence/probe-pod.json`, which holds the probe's pod as the cluster gives it (read, 2026-12-09).
    - **A `setup` command makes the Secret** in the namespace `rollproof-probe`, where the probe's pod runs. The tool makes that namespace before the `setup` commands run (contract, section 9).
@@ -235,15 +245,23 @@ The five steps:
    - **The `env` entry of `AMQP_URL`** then takes its value from that Secret with `valueFrom` and `secretKeyRef` (contract, section 2).
 5. **The image.** The seventh and eighth lines build the probe and its image. In `rollproof.yaml`, `images.probe.local` becomes `rollout-test-probe:dev`. The last line runs the test.
 
-A path in `rollproof.yaml` is relative to the folder that holds that file (read, 2026-12-09). So for a chart in the folder `chart` at your repository's root, write `../../chart`. When a chart's path leads nowhere, the tool answers with a text such as `deploy.helm.previous.version: required for a chart that is not a path`. A chart that is not a path, such as one named with `oci://`, needs `version:` in each release, as in the README's configuration (read, 2026-12-13).
+A path in `rollproof.yaml` is relative to the folder that holds that file (read, 2026-12-09). So for a chart in the folder `chart` at your repository's root, write `../../chart`.
+
+When a chart's path leads nowhere, the tool answers with a text such as `deploy.helm.previous.version: required for a chart that is not a path`. A chart that is not a path, such as `oci://…`, needs `version:` in that release, as `previous` has in the README (read, 2026-12-15).
 
 An entry under `values:` is an inline map or the path of a values file. Helm applies the entries in their order, and a later entry wins over an earlier one, key by key (read, 2026-12-09). So put the path of your values file first, relative to the same folder, such as `../../values.yaml`, then the inline entry for `image` and `revision`.
 
-The inline entry passes the sample chart's own names: `image.repository`, `image.digest` and `revision` (read, 2026-12-13). Use the names that your chart takes. Both releases run the one image that `images.system` names, so the candidate replaces the pods only when its values change the pods' template. In the sample chart, `revision` does that: it goes into an annotation of the pod (read, 2026-12-13). Give your chart such a value. A transition that replaces no pod makes the run not verified (`docs/how-it-works.md`, section 4).
+The inline entry passes the sample chart's own names: `image.repository`, `image.digest` and `revision` (read, 2026-12-13). Use the names that your chart takes.
+
+Both releases in the example run the image that `images.system` names, so the candidate replaces pods only when its values change the pod template. In the sample chart, `revision` does that: it goes into an annotation of the pod (read, 2026-12-13).
+
+When both releases run the same image, give your chart such a value. A transition that replaces no pod makes the run not verified (`docs/how-it-works.md`, section 4).
 
 To make a run with other values, such as those of a fault, change the path under `values:` in both releases of `rollproof.yaml`. Then run the last line again. You need no second configuration file.
 
-The copy keeps the example's test broker. Its `setup` line installs RabbitMQ from the copied folder `broker`, in the namespace `mq`, and `images.broker` names its image (read, 2026-12-13). So your values point your system at that broker, `rabbitmq.mq:5672`, as `AMQP_URL` does. For another broker, change the `setup` line and `images.broker` so that they install yours in the test cluster (reasoned, 2026-12-13).
+The copy keeps the example's test broker. Its `setup` line installs RabbitMQ from the copied folder `broker`, in the namespace `mq`, and `images.broker` names its image (read, 2026-12-13). So your values point your system at that broker, `rabbitmq.mq:5672`, as `AMQP_URL` does.
+
+For another broker, change the `setup` line and `images.broker` so that they install yours in the test cluster (reasoned, 2026-12-13).
 
 The copy also holds `rollproof-bad.yaml`, which is example 1's own run with a fault. It names the sample system's chart and example 1's probe, so it does not run in your repository. The five steps neither run it nor change it.
 
@@ -257,21 +275,23 @@ When your system carries the id in a field of a JSON body, and not in `Correlati
 - **`watch`** reads that field from the body of each result, and calls `seen` with its value.
 - **A result that `watch` cannot read**, whose body is not JSON or has no string in that field, goes to `seen` with an empty id. The closing note counts it as `unknown`, and its message gets a line of the class `late`. `watch` does not return for it, because a return means that the trace can no longer be read.
 
-When your system carries the id in a header of the message other than `CorrelationId`, `send` sets that header on each message, and `watch` reads the id from the place where your system's result carries it (reasoned, 2026-12-13).
+When your system carries the id in a header other than `CorrelationId`, `send` sets that header on each message (reasoned, 2026-12-13). `watch` then reads the id from the place where your system's result carries it (reasoned, 2026-12-13).
 
 ### Copy example 2
 
 Example 2 copies the same way, from `examples/amqp-leader` in the place of `examples/amqp-workers` (reasoned, 2026-12-13). Its probe takes the place of the service that your system calls, so three more things change:
 
-- **The call.** `handled` in its `main.go` reads the id from the header `X-Message-Id` of a `POST` to `/handled`, and answers 400 to a call without it (read, 2026-12-13). Change the path and the header to those of your system's call. Where your system sends the id in a JSON body, change `handled` to read that field of the body (reasoned, 2026-12-13).
+- **The call.** `handled` in `main.go` takes `POST /handled` with header `X-Message-Id`, answers 204, and answers 400 when the header is missing (read, 2026-12-15). Change the method, path, header and answer to match your system's call. Where your system sends the id in a JSON body, change `handled` to read that field (reasoned, 2026-12-13).
 - **The Service.** A second `setup` line installs the folder `probe-service` in the namespace `rollproof-probe`, and its `values.yaml` names the Service `orders-downstream` (read, 2026-12-13). Name it as you like, and use the same name in the address below.
 - **The address of the call.** In `rollproof.yaml`, the sample system's value `callUrl` names the Service: `http://orders-downstream.rollproof-probe/handled` (read, 2026-12-13). Point your system's own value for that address at the Service in the same way.
 
-Its `watch` serves `handled` and needs no other change. Its `connect` declares only the queue of the test messages, and consumes nothing (read, 2026-12-13).
+Its `watch` listens on port 8080 and serves `handled` (read, 2026-12-15). For an HTTP call on that port, `watch` needs no change (reasoned, 2026-12-15). Its `connect` declares only the queue of the test messages, and consumes nothing (read, 2026-12-13).
 
 ### Run a copy in CI
 
-The README's job shows how a CI job gets the tool: it installs the tool with `go install` into the folder that `GOBIN` names, and starts it by its path (read, 2026-12-13). A job that runs a copy needs what the copy block needs: the tool, the images that the configuration names, and `go`, `helm` and a container engine (reasoned, 2026-12-13). The action in `docs/github-actions.md` cannot yet be used from another repository (its section 3).
+The README's job installs the tool with `go install` into the folder that `GOBIN` names (read, 2026-12-13). It then starts the binary by its path (read, 2026-12-13).
+
+A job that runs a copy needs the tool, the images in `rollproof.yaml`, `go`, `helm` and a container engine (reasoned, 2026-12-13). The action in `docs/github-actions.md` cannot yet be used from another repository (its section 3).
 
 ## 7. What a pass shows, and what it does not show
 
