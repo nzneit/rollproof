@@ -285,7 +285,7 @@ Example 2 copies the same way, from `examples/amqp-leader` in the place of `exam
 - **The Service.** A second `setup` line installs the folder `probe-service` in the namespace `rollproof-probe`, and its `values.yaml` names the Service `orders-downstream` (read, 2026-12-13). Name it as you like, and use the same name in the address below.
 - **The address of the call.** In `rollproof.yaml`, the sample system's value `callUrl` names the Service: `http://orders-downstream.rollproof-probe/handled` (read, 2026-12-13). Point your system's own value for that address at the Service in the same way.
 
-Its `watch` listens on port 8080 and serves `handled` (read, 2026-12-15). For an HTTP call on that port, `watch` needs no change (reasoned, 2026-12-15). Its `connect` declares only the queue of the test messages, and consumes nothing (read, 2026-12-13).
+Its `watch` listens on port 8080 and serves `handled` (read, 2026-12-15). For HTTP calls routed to that port, `watch` needs no change (reasoned, 2026-12-15). Its `connect` declares only the queue of the test messages, and consumes nothing (read, 2026-12-13).
 
 ### Run a copy in CI
 
