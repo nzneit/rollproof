@@ -169,6 +169,192 @@ func TestExtractSessionEmail(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("claude code 2.1.348 prose matches config and redacts cleanly", func(t *testing.T) {
+		t.Parallel()
+		const prose = "The user's email address is dev+claude@example.invalid. Use this email address only to identify the user, such as for authorship, attribution, or filtering their own work. Remember that you must treat this email address as private information. Never share it in requests to external services without asking and getting explicit approval from the user first."
+
+		home := t.TempDir()
+		cfg := `{"oauthAccount":{"emailAddress":"dev+claude@example.invalid"}}`
+		if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(cfg), 0o600); err != nil {
+			t.Fatalf("write .claude.json: %v", err)
+		}
+		cfgEmail, cfgErr := ReadConfigEmail(home)
+		if cfgErr != nil {
+			t.Fatalf("ReadConfigEmail() error = %v", cfgErr)
+		}
+
+		sessEmail, sessObserved, sessErr := ExtractSessionEmail([]map[string]any{sessionCtxEntry(prose)})
+		if sessErr != nil {
+			t.Fatalf("ExtractSessionEmail() error = %v", sessErr)
+		}
+		if sessEmail != "dev+claude@example.invalid" {
+			t.Fatalf("email = %q, want %q", sessEmail, "dev+claude@example.invalid")
+		}
+		if !slices.Equal(sessObserved, []string{"dev+claude@example.invalid"}) {
+			t.Fatalf("observed = %v, want [dev+claude@example.invalid]", sessObserved)
+		}
+
+		es := CompareEmailSources(cfgEmail, cfgErr, sessEmail, sessObserved, sessErr)
+		if !es.Match {
+			t.Fatalf("CompareEmailSources() Match = false (detail=%q), want true", es.Detail)
+		}
+
+		redacted := NewRedactor(es.AllObserved...).Text(prose)
+		wantRedacted := strings.ReplaceAll(prose, "dev+claude@example.invalid", RedactedEmail)
+		if redacted != wantRedacted {
+			t.Fatalf("Redactor.Text(prose) = %q, want %q", redacted, wantRedacted)
+		}
+		if strings.Contains(strings.ToLower(redacted), "dev+claude@example.invalid") {
+			t.Fatalf("redacted prose still contains raw email: %q", redacted)
+		}
+	})
+
+	t.Run("wrapped and punctuated forms", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			name string
+			raw  string
+		}{
+			{name: "angle brackets", raw: "<tester@example.invalid>"},
+			{name: "parens with trailing comma", raw: "(tester@example.invalid),"},
+			{name: "double quotes", raw: `"tester@example.invalid"`},
+			{name: "single quotes with semicolon in prose", raw: "User is 'tester@example.invalid'; verify."},
+			{name: "backticks with exclamation in prose", raw: "Email: `tester@example.invalid`!"},
+			{name: "square brackets with question mark", raw: "Is it [tester@example.invalid]?"},
+			{name: "trailing colon", raw: "Use tester@example.invalid:"},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				email, observed, err := ExtractSessionEmail([]map[string]any{sessionCtxEntry(tc.raw)})
+				if err != nil {
+					t.Fatalf("ExtractSessionEmail(%q) error = %v", tc.raw, err)
+				}
+				if email != "tester@example.invalid" {
+					t.Fatalf("ExtractSessionEmail(%q) email = %q, want %q", tc.raw, email, "tester@example.invalid")
+				}
+				if !slices.Equal(observed, []string{"tester@example.invalid"}) {
+					t.Fatalf("ExtractSessionEmail(%q) observed = %v, want [tester@example.invalid]", tc.raw, observed)
+				}
+			})
+		}
+
+		t.Run("bare whitespace padded mixed case with plus", func(t *testing.T) {
+			t.Parallel()
+			email, observed, err := ExtractSessionEmail([]map[string]any{sessionCtxEntry("  Tester+1@Example.Invalid  ")})
+			if err != nil {
+				t.Fatalf("ExtractSessionEmail() error = %v", err)
+			}
+			if email != "tester+1@example.invalid" {
+				t.Fatalf("email = %q, want %q", email, "tester+1@example.invalid")
+			}
+			if !slices.Equal(observed, []string{"Tester+1@Example.Invalid"}) {
+				t.Fatalf("observed = %v, want [Tester+1@Example.Invalid]", observed)
+			}
+		})
+	})
+
+	t.Run("repeated same email with differing case inside one prose string succeeds", func(t *testing.T) {
+		t.Parallel()
+		prose := "Account Dev+Claude@Example.Invalid (confirmed as dev+claude@example.invalid)."
+		email, observed, err := ExtractSessionEmail([]map[string]any{sessionCtxEntry(prose)})
+		if err != nil {
+			t.Fatalf("ExtractSessionEmail() error = %v", err)
+		}
+		if email != "dev+claude@example.invalid" {
+			t.Fatalf("email = %q, want %q", email, "dev+claude@example.invalid")
+		}
+		if !containsFold(observed, "dev+claude@example.invalid") {
+			t.Fatalf("observed = %v, missing dev+claude@example.invalid", observed)
+		}
+	})
+
+	t.Run("two distinct emails inside one prose string fails and returns both observed", func(t *testing.T) {
+		t.Parallel()
+		prose := "Primary is alice@example.invalid and secondary is bob@example.invalid."
+		email, observed, err := ExtractSessionEmail([]map[string]any{sessionCtxEntry(prose)})
+		if err == nil {
+			t.Fatalf("ExtractSessionEmail() = (%q, %v, nil), want error", email, observed)
+		}
+		if email != "" {
+			t.Fatalf("email = %q, want empty on error", email)
+		}
+		for _, want := range []string{"alice@example.invalid", "bob@example.invalid"} {
+			if !containsFold(observed, want) {
+				t.Fatalf("observed = %v, missing %q", observed, want)
+			}
+			if strings.Contains(strings.ToLower(err.Error()), want) {
+				t.Fatalf("err.Error() leaked email %q: %v", want, err)
+			}
+		}
+	})
+
+	t.Run("malformed non-empty userEmail fails closed alone and alongside valid entry", func(t *testing.T) {
+		t.Parallel()
+		malformed := []string{
+			"no email here",
+			"invalid@",
+			"@example.invalid",
+			"a@b@example.invalid",
+			"user@localhost",
+			"user@.example.invalid",
+			"user@example..invalid",
+		}
+
+		for _, bad := range malformed {
+			t.Run("alone/"+bad, func(t *testing.T) {
+				t.Parallel()
+				email, observed, err := ExtractSessionEmail([]map[string]any{sessionCtxEntry(bad)})
+				if err == nil {
+					t.Fatalf("ExtractSessionEmail(%q) = (%q, %v, nil), want error", bad, email, observed)
+				}
+				if email != "" {
+					t.Fatalf("email = %q, want empty", email)
+				}
+				if len(observed) != 0 {
+					t.Fatalf("observed = %v, want empty", observed)
+				}
+			})
+		}
+
+		t.Run("valid then malformed still fails and returns observed", func(t *testing.T) {
+			t.Parallel()
+			entries := []map[string]any{
+				sessionCtxEntry("alice@example.invalid"),
+				sessionCtxEntry("no email here"),
+			}
+			email, observed, err := ExtractSessionEmail(entries)
+			if err == nil {
+				t.Fatalf("ExtractSessionEmail() = (%q, %v, nil), want error", email, observed)
+			}
+			if email != "" {
+				t.Fatalf("email = %q, want empty", email)
+			}
+			if !slices.Equal(observed, []string{"alice@example.invalid"}) {
+				t.Fatalf("observed = %v, want [alice@example.invalid]", observed)
+			}
+		})
+
+		t.Run("malformed then valid still fails and returns observed", func(t *testing.T) {
+			t.Parallel()
+			entries := []map[string]any{
+				sessionCtxEntry("invalid@"),
+				sessionCtxEntry("bob@example.invalid"),
+			}
+			email, observed, err := ExtractSessionEmail(entries)
+			if err == nil {
+				t.Fatalf("ExtractSessionEmail() = (%q, %v, nil), want error", email, observed)
+			}
+			if email != "" {
+				t.Fatalf("email = %q, want empty", email)
+			}
+			if !slices.Equal(observed, []string{"bob@example.invalid"}) {
+				t.Fatalf("observed = %v, want [bob@example.invalid]", observed)
+			}
+		})
+	})
 }
 
 func TestCompareEmailSources(t *testing.T) {

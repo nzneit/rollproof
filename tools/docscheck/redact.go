@@ -61,32 +61,72 @@ func ReadConfigEmail(homeDir string) (string, error) {
 	return email, nil
 }
 
+const (
+	leadingEmailWrappers  = "<([\"'`"
+	trailingEmailWrappers = ".,;:!?)]>\"'`"
+)
+
 // ExtractSessionEmail reads attachment.context.userEmail across session_context entries.
-// It always returns every non-empty observed email even when entries disagree.
+// Each non-empty userEmail field may be a bare address or prose wrapping an email; it always
+// returns every valid observed email even when entries disagree or another entry is malformed.
 func ExtractSessionEmail(allEntries []map[string]any) (string, []string, error) {
 	var observed []string
 	seenExact := make(map[string]bool)
 	distinctFold := make(map[string]bool)
+	hasMalformed := false
 
 	for _, entry := range allEntries {
-		email, ok := sessionContextUserEmail(entry)
+		raw, ok := sessionContextUserEmail(entry)
 		if !ok {
 			continue
 		}
-		if !seenExact[email] {
-			seenExact[email] = true
-			observed = append(observed, email)
+		emails := extractEmailsFromText(raw)
+		if len(emails) == 0 {
+			hasMalformed = true
+			continue
 		}
-		distinctFold[strings.ToLower(email)] = true
+		for _, email := range emails {
+			if !seenExact[email] {
+				seenExact[email] = true
+				observed = append(observed, email)
+			}
+			distinctFold[strings.ToLower(email)] = true
+		}
 	}
 
+	if len(distinctFold) > 1 {
+		return "", observed, fmt.Errorf("session_context userEmail contains %d distinct emails", len(distinctFold))
+	}
+	if hasMalformed {
+		return "", observed, errors.New("a session_context userEmail entry contains no valid email address")
+	}
 	if len(observed) == 0 {
 		return "", nil, errors.New("no session_context userEmail found in transcript")
 	}
-	if len(distinctFold) > 1 {
-		return "", observed, fmt.Errorf("multiple session_context attachments disagree on userEmail (%d distinct emails)", len(distinctFold))
-	}
 	return strings.ToLower(observed[0]), observed, nil
+}
+
+func extractEmailsFromText(text string) []string {
+	var emails []string
+	for field := range strings.FieldsSeq(text) {
+		tok := strings.TrimLeft(field, leadingEmailWrappers)
+		tok = strings.TrimRight(tok, trailingEmailWrappers)
+		if isValidEmailToken(tok) {
+			emails = append(emails, tok)
+		}
+	}
+	return emails
+}
+
+func isValidEmailToken(tok string) bool {
+	local, domain, ok := strings.Cut(tok, "@")
+	if !ok || local == "" || domain == "" {
+		return false
+	}
+	if strings.Contains(domain, "@") || !strings.Contains(domain, ".") {
+		return false
+	}
+	return !strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".") && !strings.Contains(domain, "..")
 }
 
 func sessionContextUserEmail(entry map[string]any) (string, bool) {
