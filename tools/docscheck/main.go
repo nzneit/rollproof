@@ -1,12 +1,8 @@
-// Command docscheck checks one committed docs page. The runner is wired in a later change.
+// Command docscheck checks one committed rollproof docs page.
 package main
 
-import (
-	"fmt"
-	"os"
-)
+import "os"
 
 func main() {
-	fmt.Fprintln(os.Stderr, "docscheck: the runner is not wired yet")
-	os.Exit(1)
+	os.Exit(runMain(os.Args[1:], os.Stdout, os.Stderr))
 }
