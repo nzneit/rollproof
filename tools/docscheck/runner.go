@@ -83,6 +83,7 @@ type runContext struct {
 	refusals       []RefusedCall
 	failures       []string
 	interrupted    bool
+	signalRecorded bool
 	verifierRan    bool
 	verifierSeed   uint64
 	canonToBlind   map[string]string
@@ -111,7 +112,7 @@ func runWithContext(ctx context.Context, args []string, repoDir string, stdout, 
 	snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(ctx, env.opts, env.cacheDir)
 	if err != nil {
 		rc.failures = append(rc.failures, err.Error())
-		return finishRun(rc, stdout, stderr)
+		return finishRun(ctx, rc, stdout, stderr)
 	}
 	rc.snapRoot = snapRoot
 	rc.snapFiles = snapFiles
@@ -119,7 +120,7 @@ func runWithContext(ctx context.Context, args []string, repoDir string, stdout, 
 
 	runReviewerStage(ctx, rc)
 	runVerifierStage(ctx, rc)
-	return finishRun(rc, stdout, stderr)
+	return finishRun(ctx, rc, stdout, stderr)
 }
 
 func normaliseRunIO(ctx context.Context, stdout, stderr io.Writer) (context.Context, io.Writer, io.Writer) {
@@ -331,6 +332,9 @@ func runSingleReviewerTurn(
 		rc.interrupted = true
 	}
 	if !out.passed {
+		if out.signalled {
+			rc.signalRecorded = true
+		}
 		rc.turns = append(rc.turns, out.report)
 		recordReviewerTurnFailure(rc, out.report.Label, out.report.Failure, remaining)
 		return "", false
@@ -487,6 +491,7 @@ func commitReviewerTurn(
 func abortUnrunReviewerTurns(rc *runContext, unrun []plannedReviewerTurn, reason string, interrupted bool) {
 	if interrupted {
 		rc.interrupted = true
+		rc.signalRecorded = true
 	}
 	names := make([]string, 0, len(unrun))
 	for _, pt := range unrun {
@@ -527,6 +532,10 @@ func recordReviewerTurnFailure(rc *runContext, failedLabel, reason string, remai
 
 func runVerifierStage(ctx context.Context, rc *runContext) {
 	if rc.interrupted || ctx.Err() != nil {
+		if !rc.signalRecorded {
+			rc.signalRecorded = true
+			rc.failures = append(rc.failures, "stopped by signal before verifier")
+		}
 		appendAllUnverified(rc, rc.passedFindings, "stopped by signal")
 		return
 	}
@@ -682,6 +691,7 @@ func failVerifierBatch(rc *runContext, out turnOutcome, blinded BlindedBatches, 
 	}
 	unverifiedReason := "verifier batch failed"
 	if out.signalled {
+		rc.signalRecorded = true
 		unverifiedReason = "stopped by signal"
 	}
 	unrunNames := markUnrunVerifierBatches(rc, batchIdx+1, len(blinded.Batches))
@@ -695,6 +705,9 @@ func failVerifierBatch(rc *runContext, out turnOutcome, blinded BlindedBatches, 
 }
 
 func abortRemainingVerifierBatches(rc *runContext, blinded BlindedBatches, startIdx int, reason, unverifiedReason string) {
+	if unverifiedReason == "stopped by signal" {
+		rc.signalRecorded = true
+	}
 	unrunNames := markUnrunVerifierBatches(rc, startIdx, len(blinded.Batches))
 	msg := reason
 	if len(unrunNames) > 0 {
@@ -886,7 +899,11 @@ func summariseFailedChecks(checks []CheckResult, signalled, timedOut bool, artEr
 	return strings.Join(parts, "; ")
 }
 
-func finishRun(rc *runContext, stdout, stderr io.Writer) int {
+func finishRun(ctx context.Context, rc *runContext, stdout, stderr io.Writer) int {
+	if (rc.interrupted || ctx.Err() != nil) && !rc.signalRecorded {
+		rc.signalRecorded = true
+		rc.failures = append(rc.failures, "stopped by signal")
+	}
 	redact := rc.emails.redactor()
 	if rc.emails.grewAfterWrite {
 		sessionsDir := filepath.Join(rc.env.runDir, "sessions")

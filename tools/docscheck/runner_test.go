@@ -1346,6 +1346,168 @@ func TestRunner_FailClosedMatrix(t *testing.T) {
 				t.Fatalf("unexpected verifier interrupt state: NotVerified=%d Cost=%.2f", len(report.Groups.NotVerified), report.TotalCostUSD)
 			}
 		})
+
+		t.Run("cancel right after Turn 1 finishes under cards none fails closed", func(t *testing.T) {
+			cases := []struct {
+				name      string
+				turn      fakeClaudeTurn
+				wantUnver int
+			}{
+				{
+					name: "with_findings",
+					turn: fakeClaudeTurn{
+						TotalCostUSD: 0.30,
+						StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+							Walkthrough: []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+							Outcome:     "stopped",
+							StoppedAt:   "docs/page.md:2",
+							Findings:    []Finding{makeFinding("docs/page.md", 2, "T1 unverified")},
+						}),
+					},
+					wantUnver: 1,
+				},
+				{
+					name: "zero_findings",
+					turn: fakeClaudeTurn{
+						TotalCostUSD: 0.25,
+						StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+							Walkthrough:      []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+							Outcome:          "reached the goal on paper",
+							NoFindingsReason: "page looked complete",
+						}),
+					},
+					wantUnver: 0,
+				},
+			}
+			for _, tc := range cases {
+				t.Run(tc.name, func(t *testing.T) {
+					env := setupRunnerEnv(t, "user@example.invalid")
+					writeScenario(t, env, fakeClaudeScenario{
+						Email: "user@example.invalid",
+						Turns: []fakeClaudeTurn{tc.turn},
+					})
+
+					rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "none", "docs/page.md"}, env.repoDir)
+					if err != nil {
+						t.Fatalf("prepareRunEnvironment: %v", err)
+					}
+					defer func() { _ = rEnv.lock.Release() }()
+
+					rc := newRunContext(rEnv)
+					snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+					if err != nil {
+						t.Fatalf("prepareSnapshotAndLimits: %v", err)
+					}
+					rc.snapRoot = snapRoot
+					rc.snapFiles = snapFiles
+					rc.section15 = section15
+
+					runReviewerStage(t.Context(), rc)
+
+					ctx, cancel := context.WithCancel(t.Context())
+					cancel()
+					runVerifierStage(ctx, rc)
+
+					var outBuf, errBuf bytes.Buffer
+					code := finishRun(ctx, rc, &outBuf, &errBuf)
+					lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+					if code != 2 || !strings.HasPrefix(lines[0], "not verified: stopped by signal before verifier") {
+						t.Fatalf("exit=%d line1=%q, want 2 / not verified: stopped by signal before verifier", code, lines[0])
+					}
+					_, report, _ := readRunReport(t, lines[2])
+					if report.Verified || report.VerifierRan || len(report.Groups.NotVerified) != tc.wantUnver {
+						t.Fatalf("unexpected report: verified=%v verifierRan=%v notVerified=%d", report.Verified, report.VerifierRan, len(report.Groups.NotVerified))
+					}
+				})
+			}
+		})
+
+		t.Run("non-signal Turn 2 failure plus cancel before verifier records both", func(t *testing.T) {
+			env := setupRunnerEnv(t, "user@example.invalid")
+			writeScenario(t, env, fakeClaudeScenario{
+				Email: "user@example.invalid",
+				Turns: []fakeClaudeTurn{
+					{TotalCostUSD: 0.30, StructuredOutput: marshalReviewerReply(t, ReviewerReply{Walkthrough: []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}}, Outcome: "stopped", StoppedAt: "docs/page.md:2", Findings: []Finding{makeFinding("docs/page.md", 2, "T1 kept")}})},
+					{TotalCostUSD: 0.40, Model: "claude-haiku-4-5", StructuredOutput: marshalReviewerReply(t, ReviewerReply{Outcome: "reached the goal on paper", NoFindingsReason: "none"})},
+				},
+			})
+
+			rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "platform", "docs/page.md"}, env.repoDir)
+			if err != nil {
+				t.Fatalf("prepareRunEnvironment: %v", err)
+			}
+			defer func() { _ = rEnv.lock.Release() }()
+
+			rc := newRunContext(rEnv)
+			snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+			if err != nil {
+				t.Fatalf("prepareSnapshotAndLimits: %v", err)
+			}
+			rc.snapRoot = snapRoot
+			rc.snapFiles = snapFiles
+			rc.section15 = section15
+
+			runReviewerStage(t.Context(), rc)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			runVerifierStage(ctx, rc)
+
+			var outBuf, errBuf bytes.Buffer
+			code := finishRun(ctx, rc, &outBuf, &errBuf)
+			lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+			if code != 2 || !strings.Contains(lines[0], "reviewer-2-platform") || !strings.Contains(lines[0], "stopped by signal before verifier") {
+				t.Fatalf("exit=%d line1=%q, want both reviewer-2-platform failure and verifier signal notice", code, lines[0])
+			}
+			_, report, _ := readRunReport(t, lines[2])
+			if report.Verified || report.VerifierRan || len(report.Groups.NotVerified) != 1 {
+				t.Fatalf("unexpected report: verified=%v verifierRan=%v notVerified=%d", report.Verified, report.VerifierRan, len(report.Groups.NotVerified))
+			}
+		})
+
+		t.Run("cancel after verifier stage still fails closed in finishRun", func(t *testing.T) {
+			env := setupRunnerEnv(t, "user@example.invalid")
+			writeScenario(t, env, fakeClaudeScenario{
+				Email: "user@example.invalid",
+				Turns: []fakeClaudeTurn{
+					{
+						TotalCostUSD: 0.25,
+						StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+							Walkthrough:      []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+							Outcome:          "reached the goal on paper",
+							NoFindingsReason: "none",
+						}),
+					},
+				},
+			})
+
+			rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "none", "docs/page.md"}, env.repoDir)
+			if err != nil {
+				t.Fatalf("prepareRunEnvironment: %v", err)
+			}
+			defer func() { _ = rEnv.lock.Release() }()
+
+			rc := newRunContext(rEnv)
+			snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+			if err != nil {
+				t.Fatalf("prepareSnapshotAndLimits: %v", err)
+			}
+			rc.snapRoot = snapRoot
+			rc.snapFiles = snapFiles
+			rc.section15 = section15
+
+			runReviewerStage(t.Context(), rc)
+			runVerifierStage(t.Context(), rc)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			var outBuf, errBuf bytes.Buffer
+			code := finishRun(ctx, rc, &outBuf, &errBuf)
+			lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+			if code != 2 || !strings.HasPrefix(lines[0], "not verified: stopped by signal") {
+				t.Fatalf("exit=%d line1=%q, want 2 / not verified: stopped by signal", code, lines[0])
+			}
+		})
 	})
 }
 
