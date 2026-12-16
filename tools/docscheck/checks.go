@@ -3,9 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -446,11 +446,11 @@ func check7NoEmailInReply(rec TurnRecord, email EmailSources) CheckResult {
 	if jsontext.Value(raw).Kind() != '{' {
 		return failCheck(name, "structured_output is not a JSON object")
 	}
-	var decoded any
-	if err := json.Unmarshal(raw, &decoded, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
+	leaked, err := replyContainsEmail(raw, observed)
+	if err != nil {
 		return failCheck(name, "structured_output is invalid JSON")
 	}
-	if replyContainsEmail(decoded, observed) {
+	if leaked {
 		return failCheck(name, "reply contains account email or redaction marker")
 	}
 	return passCheck(name)
@@ -760,35 +760,24 @@ func safeEmailSourceFailure(email EmailSources, observed []string) string {
 	return red.Text(email.Detail)
 }
 
-func replyContainsEmail(v any, observed []string) bool {
+func replyContainsEmail(raw []byte, observed []string) (bool, error) {
+	if !jsontext.Value(raw).IsValid(jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)) {
+		return false, errors.New("invalid JSON")
+	}
 	red := NewRedactor(observed...)
 	markerLower := strings.ToLower(RedactedEmail)
-	return walkJSONForEmail(v, observed, markerLower, red)
-}
-
-func walkJSONForEmail(v any, observed []string, markerLower string, red *Redactor) bool {
-	switch x := v.(type) {
-	case string:
-		return stringContainsEmailOrMarker(x, observed, markerLower, red)
-	case []any:
-		for _, item := range x {
-			if walkJSONForEmail(item, observed, markerLower, red) {
-				return true
-			}
+	dec := jsontext.NewDecoder(bytes.NewReader(raw), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	for {
+		tok, err := dec.ReadToken()
+		if errors.Is(err, io.EOF) {
+			return false, nil
 		}
-		return false
-	case map[string]any:
-		for k, val := range x {
-			if stringContainsEmailOrMarker(k, observed, markerLower, red) {
-				return true
-			}
-			if walkJSONForEmail(val, observed, markerLower, red) {
-				return true
-			}
+		if err != nil {
+			return false, err
 		}
-		return false
-	default:
-		return false
+		if tok.Kind() == '"' && stringContainsEmailOrMarker(tok.String(), observed, markerLower, red) {
+			return true, nil
+		}
 	}
 }
 

@@ -917,6 +917,15 @@ func TestVerifyTurn_Check5And6(t *testing.T) {
 func TestVerifyTurn_Check7(t *testing.T) {
 	t.Parallel()
 
+	t.Run("clean reply with matching email passes", func(t *testing.T) {
+		t.Parallel()
+		f := makePassingTurnFixture(t)
+		got := VerifyTurn(f.rec, nil, f.exp, f.email)
+		if !got.Passed {
+			t.Fatalf("VerifyTurn() failed on clean reply: %+v", got.Checks)
+		}
+	})
+
 	cases := []struct {
 		name   string
 		mutate func(f *turnFixture)
@@ -991,6 +1000,24 @@ func TestVerifyTurn_Check7(t *testing.T) {
 			mutate: func(f *turnFixture) {
 				f.email.AllObserved = append(f.email.AllObserved, "alt@example.invalid")
 				f.rec.Result.StructuredOutput = []byte(`{"walkthrough":"ok","extra":{"ALT@EXAMPLE.INVALID":"hidden"}}`)
+			},
+		},
+		{
+			name: "duplicate key whose earlier value holds an email",
+			mutate: func(f *turnFixture) {
+				f.rec.Result.StructuredOutput = []byte(`{"walkthrough":"reviewer+test@example.invalid","walkthrough":"clean"}`)
+			},
+		},
+		{
+			name: "email inside an object name",
+			mutate: func(f *turnFixture) {
+				f.rec.Result.StructuredOutput = []byte(`{"walkthrough":"ok","owner reviewer+test@example.invalid":"clean"}`)
+			},
+		},
+		{
+			name: "u0040-escaped email in a shadowed duplicate",
+			mutate: func(f *turnFixture) {
+				f.rec.Result.StructuredOutput = []byte(`{"walkthrough":"reviewer+test\u0040example.invalid","walkthrough":"clean"}`)
 			},
 		},
 	}
