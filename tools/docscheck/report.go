@@ -613,7 +613,7 @@ func NextRunDir(outDir, page, shortCommit string, now time.Time) (string, error)
 	}
 
 	runDir := filepath.Join(slugDir, prefix+strconv.Itoa(maxN+1))
-	if err := os.MkdirAll(runDir, 0o755); err != nil {
+	if err := os.Mkdir(runDir, 0o755); err != nil {
 		return "", fmt.Errorf("create run directory %q: %w", runDir, err)
 	}
 	return runDir, nil

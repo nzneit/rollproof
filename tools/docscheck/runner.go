@@ -58,12 +58,11 @@ type turnRequest struct {
 }
 
 type turnOutcome struct {
-	passed         bool
-	signalled      bool
-	transcriptPath string
-	report         TurnReport
-	refused        []RefusedCall
-	artifactErr    error
+	passed          bool
+	signalled       bool
+	signalInFailure bool
+	transcriptPath  string
+	report          TurnReport
 }
 
 type runContext struct {
@@ -332,7 +331,7 @@ func runSingleReviewerTurn(
 		rc.interrupted = true
 	}
 	if !out.passed {
-		if out.signalled {
+		if out.signalInFailure {
 			rc.signalRecorded = true
 		}
 		rc.turns = append(rc.turns, out.report)
@@ -691,8 +690,11 @@ func failVerifierBatch(rc *runContext, out turnOutcome, blinded BlindedBatches, 
 	}
 	unverifiedReason := "verifier batch failed"
 	if out.signalled {
-		rc.signalRecorded = true
+		rc.interrupted = true
 		unverifiedReason = "stopped by signal"
+	}
+	if out.signalInFailure {
+		rc.signalRecorded = true
 	}
 	unrunNames := markUnrunVerifierBatches(rc, batchIdx+1, len(blinded.Batches))
 	msg := fmt.Sprintf("%s failed: %s", label, reason)
@@ -821,9 +823,8 @@ func handleTurnLaunchError(ctx context.Context, rc *runContext, req turnRequest,
 		failure = fmt.Sprintf("%s; write artifacts: %v", failure, artErr)
 	}
 	return turnOutcome{
-		passed:      false,
-		signalled:   ctx.Err() != nil,
-		artifactErr: artErr,
+		passed:    false,
+		signalled: ctx.Err() != nil,
 		report: TurnReport{
 			Label:     req.label,
 			Role:      req.role,
@@ -856,11 +857,10 @@ func buildTurnOutcome(
 		failure = summariseFailedChecks(tv.Checks, res.Signalled, res.TimedOut, artErr)
 	}
 	return turnOutcome{
-		passed:         passed,
-		signalled:      signalled,
-		transcriptPath: transcriptPath,
-		refused:        tv.Refused,
-		artifactErr:    artErr,
+		passed:          passed,
+		signalled:       signalled,
+		signalInFailure: !passed && res.Signalled,
+		transcriptPath:  transcriptPath,
 		report: TurnReport{
 			Label:           req.label,
 			Role:            req.role,

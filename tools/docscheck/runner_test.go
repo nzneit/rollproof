@@ -1508,6 +1508,215 @@ func TestRunner_FailClosedMatrix(t *testing.T) {
 				t.Fatalf("exit=%d line1=%q, want 2 / not verified: stopped by signal", code, lines[0])
 			}
 		})
+
+		t.Run("post-wait cancel on failing turn preserves failure and signal notice", func(t *testing.T) {
+			t.Run("reviewer check failure plus post-wait cancel keeps stopped by signal before verifier", func(t *testing.T) {
+				env := setupRunnerEnv(t, "user@example.invalid")
+				writeScenario(t, env, fakeClaudeScenario{
+					Email: "user@example.invalid",
+					Turns: []fakeClaudeTurn{
+						{
+							TotalCostUSD: 0.30,
+							StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+								Walkthrough: []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+								Outcome:     "stopped",
+								StoppedAt:   "docs/page.md:2",
+								Findings:    []Finding{makeFinding("docs/page.md", 2, "T1 kept")},
+							}),
+						},
+					},
+				})
+
+				rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "none", "docs/page.md"}, env.repoDir)
+				if err != nil {
+					t.Fatalf("prepareRunEnvironment: %v", err)
+				}
+				defer func() { _ = rEnv.lock.Release() }()
+
+				rc := newRunContext(rEnv)
+				snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+				if err != nil {
+					t.Fatalf("prepareSnapshotAndLimits: %v", err)
+				}
+				rc.snapRoot = snapRoot
+				rc.snapFiles = snapFiles
+				rc.section15 = section15
+
+				runReviewerStage(t.Context(), rc)
+
+				out := buildTurnOutcome(
+					turnRequest{label: "reviewer-2-platform", role: "reviewer", turn: 2, lens: "platform"},
+					LaunchResult{ExitCode: 0, Signalled: false},
+					TurnVerification{
+						Passed: false,
+						Checks: []CheckResult{{Check: "2 model and effort", Pass: false, Detail: "model mismatch"}},
+					},
+					LaterTurnCapUSD,
+					"",
+					nil,
+					true,
+				)
+				if !out.signalled || out.signalInFailure {
+					t.Fatalf("unexpected outcome flags: signalled=%v signalInFailure=%v", out.signalled, out.signalInFailure)
+				}
+				if out.signalled {
+					rc.interrupted = true
+				}
+				if out.signalInFailure {
+					rc.signalRecorded = true
+				}
+				rc.turns = append(rc.turns, out.report)
+				recordReviewerTurnFailure(rc, out.report.Label, out.report.Failure, nil)
+
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				runVerifierStage(ctx, rc)
+
+				var outBuf, errBuf bytes.Buffer
+				code := finishRun(ctx, rc, &outBuf, &errBuf)
+				lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+				if code != 2 || !strings.Contains(lines[0], "2 model and effort") || !strings.Contains(lines[0], "stopped by signal before verifier") {
+					t.Fatalf("exit=%d line1=%q, want both check failure and stopped by signal before verifier", code, lines[0])
+				}
+			})
+
+			t.Run("executeTurn validation failure cancelling ctx plus failVerifierBatch keeps both", func(t *testing.T) {
+				env := setupRunnerEnv(t, "user@example.invalid")
+				writeScenario(t, env, fakeClaudeScenario{
+					Email: "user@example.invalid",
+					Turns: []fakeClaudeTurn{
+						{
+							TotalCostUSD: 0.30,
+							StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+								Walkthrough: []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+								Outcome:     "stopped",
+								StoppedAt:   "docs/page.md:2",
+								Findings:    []Finding{makeFinding("docs/page.md", 2, "T1 kept")},
+							}),
+						},
+						{
+							TotalCostUSD:     0.20,
+							StructuredOutput: jsontext.Value(`{"verdicts":[]}`),
+						},
+					},
+				})
+
+				rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "none", "docs/page.md"}, env.repoDir)
+				if err != nil {
+					t.Fatalf("prepareRunEnvironment: %v", err)
+				}
+				defer func() { _ = rEnv.lock.Release() }()
+
+				rc := newRunContext(rEnv)
+				snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+				if err != nil {
+					t.Fatalf("prepareSnapshotAndLimits: %v", err)
+				}
+				rc.snapRoot = snapRoot
+				rc.snapFiles = snapFiles
+				rc.section15 = section15
+
+				runReviewerStage(t.Context(), rc)
+
+				blinded := BuildVerifierBatches(rc.passedFindings, rc.snapFiles, 42)
+				rc.verifierRan = true
+				rc.verifierSeed = blinded.Seed
+				rc.canonToBlind = blinded.CanonToBlind
+
+				ctx, cancel := context.WithCancel(t.Context())
+				out := executeTurn(ctx, rc, turnRequest{
+					label: "verifier-1",
+					role:  "verifier",
+					turn:  1,
+					dir:   filepath.Join(rc.env.runDir, "sessions", "verifier-1"),
+					spec: TurnSpec{
+						SnapRoot:     rc.snapRoot,
+						SessionID:    "11111111-1111-4111-8111-111111111111",
+						SystemPrompt: VerifierSystemPrompt(),
+						Stdin:        VerifierBatchStdin(rc.env.opts.Page, rc.env.opts.Goal, rc.section15, blinded.Batches[0]),
+						JSONSchema:   VerifierJSONSchema(),
+						CapUSD:       VerifierCapUSD,
+						Timeout:      DefaultTurnTimeout,
+					},
+					validate: func([]byte) ([]byte, error) {
+						cancel()
+						return nil, errors.New("bad verifier payload")
+					},
+				})
+				if !out.signalled || out.signalInFailure || out.passed {
+					t.Fatalf("unexpected executeTurn outcome: passed=%v signalled=%v signalInFailure=%v", out.passed, out.signalled, out.signalInFailure)
+				}
+
+				failVerifierBatch(rc, out, blinded, 0, "verifier-1")
+				var outBuf, errBuf bytes.Buffer
+				code := finishRun(ctx, rc, &outBuf, &errBuf)
+				lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+				if code != 2 || !strings.Contains(lines[0], "bad verifier payload") || !strings.Contains(lines[0], "stopped by signal") {
+					t.Fatalf("exit=%d line1=%q, want both bad verifier payload and stopped by signal", code, lines[0])
+				}
+			})
+
+			t.Run("RemapVerdicts failure after post-wait cancel keeps stopped by signal", func(t *testing.T) {
+				env := setupRunnerEnv(t, "user@example.invalid")
+				writeScenario(t, env, fakeClaudeScenario{
+					Email: "user@example.invalid",
+					Turns: []fakeClaudeTurn{
+						{
+							TotalCostUSD: 0.30,
+							StructuredOutput: marshalReviewerReply(t, ReviewerReply{
+								Walkthrough: []WalkthroughStep{{Step: 1, Action: "r", Where: "docs/page.md:2"}},
+								Outcome:     "stopped",
+								StoppedAt:   "docs/page.md:2",
+								Findings:    []Finding{makeFinding("docs/page.md", 2, "T1 kept")},
+							}),
+						},
+					},
+				})
+
+				rEnv, err := prepareRunEnvironment(t.Context(), []string{"--out", env.outDir, "--cards", "none", "docs/page.md"}, env.repoDir)
+				if err != nil {
+					t.Fatalf("prepareRunEnvironment: %v", err)
+				}
+				defer func() { _ = rEnv.lock.Release() }()
+
+				rc := newRunContext(rEnv)
+				snapRoot, snapFiles, section15, err := prepareSnapshotAndLimits(t.Context(), rEnv.opts, rEnv.cacheDir)
+				if err != nil {
+					t.Fatalf("prepareSnapshotAndLimits: %v", err)
+				}
+				rc.snapRoot = snapRoot
+				rc.snapFiles = snapFiles
+				rc.section15 = section15
+
+				runReviewerStage(t.Context(), rc)
+				blinded := BuildVerifierBatches(rc.passedFindings, rc.snapFiles, 42)
+				rc.verifierRan = true
+				rc.verifierSeed = blinded.Seed
+				rc.canonToBlind = blinded.CanonToBlind
+
+				out := buildTurnOutcome(
+					turnRequest{label: "verifier-1", role: "verifier", turn: 1},
+					LaunchResult{ExitCode: 0, Signalled: false},
+					TurnVerification{Passed: true, KnownCost: true},
+					0.20,
+					"",
+					nil,
+					true,
+				)
+				out.report.Status = "failed"
+				out.report.Failure = "unknown blinded ID"
+				failVerifierBatch(rc, out, blinded, 0, "verifier-1")
+
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				var outBuf, errBuf bytes.Buffer
+				code := finishRun(ctx, rc, &outBuf, &errBuf)
+				lines := strings.Split(strings.TrimSuffix(outBuf.String(), "\n"), "\n")
+				if code != 2 || !strings.Contains(lines[0], "unknown blinded ID") || !strings.Contains(lines[0], "stopped by signal") {
+					t.Fatalf("exit=%d line1=%q, want both remap error and stopped by signal", code, lines[0])
+				}
+			})
+		})
 	})
 }
 

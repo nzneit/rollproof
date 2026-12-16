@@ -501,12 +501,12 @@ func extractAttachments(turnEntries []map[string]any) ([]string, bool) {
 			hasEmpty = true
 			continue
 		}
-		attType := strings.TrimSpace(stringField(att, "type"))
-		if attType == "" {
+		rawType := stringField(att, "type")
+		if strings.TrimSpace(rawType) == "" {
 			hasEmpty = true
 			continue
 		}
-		types = append(types, attType)
+		types = append(types, rawType)
 	}
 	return types, hasEmpty
 }

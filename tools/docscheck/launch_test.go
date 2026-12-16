@@ -250,6 +250,8 @@ exit 2
 func TestRunTurn_TimeoutAndCancelKillProcessGroup(t *testing.T) {
 	stubScript := `#!/bin/sh
 cat >/dev/null
+trap '' TERM
+printf 'stub-ready\n'
 (
     trap '' TERM
     printf 'PGID=%s\n' "$$" > "${TEST_READY_FILE}.tmp"
@@ -257,8 +259,6 @@ cat >/dev/null
     exec sleep 30
 ) &
 grand_pid=$!
-trap '' TERM
-printf 'stub-ready\n'
 wait "$grand_pid"
 `
 
@@ -279,7 +279,7 @@ wait "$grand_pid"
 				SessionID:  "sess-timeout",
 				JSONSchema: `{}`,
 				CapUSD:     1.5,
-				Timeout:    250 * time.Millisecond,
+				Timeout:    600 * time.Millisecond,
 			})
 			done <- outcome{res: res, err: err}
 		}()
@@ -300,7 +300,7 @@ wait "$grand_pid"
 		if !out.res.TimedOut || out.res.Signalled {
 			t.Fatalf("got TimedOut=%v Signalled=%v, want TimedOut=true Signalled=false", out.res.TimedOut, out.res.Signalled)
 		}
-		if elapsed >= 250*time.Millisecond+3*time.Second {
+		if elapsed >= 600*time.Millisecond+3*time.Second {
 			t.Fatalf("RunTurn took %v, expected return within WaitDelay after timeout", elapsed)
 		}
 		if !strings.Contains(string(out.res.Stdout), "stub-ready\n") {

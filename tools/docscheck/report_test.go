@@ -548,6 +548,25 @@ func TestNextRunDir_SlugAndReviewFocus5(t *testing.T) {
 			t.Errorf("NextRunDir(%q, %q, %q) expected error, got nil", bad.out, bad.page, bad.sha)
 		}
 	}
+
+	if os.Geteuid() != 0 {
+		roOut := t.TempDir()
+		roSlug := filepath.Join(roOut, "docs__message-systems")
+		if err := os.MkdirAll(roSlug, 0o755); err != nil {
+			t.Fatalf("mkdir roSlug: %v", err)
+		}
+		if err := os.Chmod(roSlug, 0o555); err != nil {
+			t.Fatalf("chmod roSlug: %v", err)
+		}
+		t.Cleanup(func() {
+			if err := os.Chmod(roSlug, 0o755); err != nil {
+				t.Errorf("restore chmod roSlug: %v", err)
+			}
+		})
+		if _, err := NextRunDir(roOut, "docs/message-systems.md", "abcdef0", ts); err == nil {
+			t.Fatal("NextRunDir on read-only slugDir expected error, got nil")
+		}
+	}
 }
 
 func TestWriteRunOutputs(t *testing.T) {

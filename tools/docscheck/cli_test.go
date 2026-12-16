@@ -536,6 +536,30 @@ func TestResolvePreflight(t *testing.T) {
 			requireUsageError(t, err)
 		})
 
+		t.Run("broken symlink as out", func(t *testing.T) {
+			broken := filepath.Join(base, "broken-out")
+			if err := os.Symlink(filepath.Join(base, "missing-target"), broken); err != nil {
+				t.Fatalf("symlink failed: %v", err)
+			}
+			_, err := ResolvePreflight(t.Context(), parseOK(t, "--out", broken, "docs/first-run.md"), mainRepo)
+			msg := requireUsageError(t, err)
+			if !strings.Contains(msg, "broken symlink") {
+				t.Errorf("err = %q, want substring %q", msg, "broken symlink")
+			}
+		})
+
+		t.Run("broken symlink ancestor", func(t *testing.T) {
+			broken := filepath.Join(base, "broken-ancestor")
+			if err := os.Symlink(filepath.Join(base, "missing-target"), broken); err != nil {
+				t.Fatalf("symlink failed: %v", err)
+			}
+			_, err := ResolvePreflight(t.Context(), parseOK(t, "--out", filepath.Join(broken, "child", "grandchild"), "docs/first-run.md"), mainRepo)
+			msg := requireUsageError(t, err)
+			if !strings.Contains(msg, "broken symlink") {
+				t.Errorf("err = %q, want substring %q", msg, "broken symlink")
+			}
+		})
+
 		if os.Geteuid() != 0 {
 			t.Run("unwritable parent dir", func(t *testing.T) {
 				roParent := filepath.Join(base, "ro-parent")

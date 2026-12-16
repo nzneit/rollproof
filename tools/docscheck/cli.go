@@ -402,11 +402,6 @@ func resolveOutDir(ctx context.Context, rawOut, repoRoot, absRepoDir string) (st
 }
 
 func probeWritable(outDir string) error {
-	if linfo, err := os.Lstat(outDir); err == nil && linfo.Mode()&os.ModeSymlink != 0 {
-		if _, statErr := os.Stat(outDir); errors.Is(statErr, fs.ErrNotExist) {
-			return &UsageError{Msg: fmt.Sprintf("output path %q is a broken symlink", outDir)}
-		}
-	}
 	cur := outDir
 	for {
 		info, err := os.Stat(cur)
@@ -418,6 +413,9 @@ func probeWritable(outDir string) error {
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
 			return &UsageError{Msg: fmt.Sprintf("cannot access output path %q: %v", outDir, err)}
+		}
+		if linfo, lerr := os.Lstat(cur); lerr == nil && linfo.Mode()&os.ModeSymlink != 0 {
+			return &UsageError{Msg: fmt.Sprintf("output path %q is a broken symlink", cur)}
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {

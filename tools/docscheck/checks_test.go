@@ -1080,6 +1080,12 @@ func TestVerifyTurn_Check8(t *testing.T) {
 			},
 		},
 		{
+			name: "whitespace-padded allowed attachment type",
+			mutate: func(f *turnFixture) {
+				f.rec.Attachments = append(f.rec.Attachments, " date ")
+			},
+		},
+		{
 			name: "HasEmptyAttachmentType true",
 			mutate: func(f *turnFixture) {
 				f.rec.HasEmptyAttachmentType = true

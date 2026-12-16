@@ -517,6 +517,23 @@ func TestBuildTurnRecord_SlicingAndExtraction(t *testing.T) {
 			t.Fatalf("Attachments = %v", recValid.Attachments)
 		}
 
+		t.Run("preserves surrounding whitespace in attachment.type", func(t *testing.T) {
+			t.Parallel()
+			pSpace := writeTempJSONL(t, []string{
+				`{"type":"attachment","attachment":{"type":" date "}}`,
+			})
+			recSpace, err := BuildTurnRecord(nil, pSpace, 0)
+			if err != nil {
+				t.Fatalf("BuildTurnRecord() error = %v", err)
+			}
+			if recSpace.HasEmptyAttachmentType {
+				t.Fatal("HasEmptyAttachmentType = true, want false")
+			}
+			if !slices.Equal(recSpace.Attachments, []string{" date "}) {
+				t.Fatalf("Attachments = %q, want [%q]", recSpace.Attachments, " date ")
+			}
+		})
+
 		badFixtures := []struct {
 			name string
 			line string
