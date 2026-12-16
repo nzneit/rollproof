@@ -7,10 +7,11 @@ an AI session on an Opus model (Opus 5.5, at extra-high effort). On the same day
 critique at effort high read the written form. It found 1 critical, 14 important and 7 minor
 problems; the maintainer chose the changes and the file was amended. On 2026-12-15, eleven
 parallel section reviewers (flash tier) read the revised form against the repository and found
-5 critical, 23 deduplicated important and 16 minor problems. The maintainer ruled on the six
-design choices and approved folding in the mechanical fixes, pulling the remaining spike values
-into this document. This version holds all of them, and waits for the maintainer's review before
-any plan is written.
+5 critical, 23 deduplicated important and 16 minor problems; the maintainer ruled on the six
+design choices and approved folding in the mechanical fixes and spike values. A whole-document
+internal coherence review then found 3 critical, 8 important and 11 minor cross-section seams;
+the maintainer ruled on section 12's default-card fallback and baseline rules, and all fixes were
+folded in. This version waits for the maintainer's review before any plan is written.
 
 Every persona in this check is fictional, and all of its feedback is synthetic. No real person or
 real company is described.
@@ -22,7 +23,7 @@ runs it on demand, on a committed page, before or after an edit, and acts on wha
 
 A spike ran before this design: "Haiku persona agents as synthetic adopters". It lives outside
 the repository; the facts and scoring key that this design uses from it are carried inline in
-sections 6, 8, 9 and 12. On one test page with 10 known gaps, these were its results:
+sections 5 through 10 and 12. On one test page with 10 known gaps, these were its results:
 
 | Arm | Gaps found | False findings | True, useful clusters | Cost of the runs |
 | --- | --- | --- | --- | --- |
@@ -37,10 +38,11 @@ adds the cards back in a way that should not cost recall.
 
 **Success.**
 - The **acceptance runs** (section 12) show these things:
-  - The card turns pass section 12's pre-committed rule: they add at least 1 true, useful cluster
-    on average beyond turn 1, keep their false-finding share within turn 1's share plus 10 points,
-    and add more true, useful clusters than turns without a card. Failing this rule switches the
-    default `--cards` value per section 12 rather than failing the tool itself.
+  - The card turns pass section 12's pre-committed rule: they average at least 1 added true, useful
+    cluster beyond turn 1, keep their pooled false-finding share within the 4-run turn-1 baseline
+    plus 10 percentage points, and beat a qualifying `again` run's later turns on added true,
+    useful clusters. Failing this rule switches the default `--cards` value (to `again,again,again`
+    or `none`, per section 12) rather than failing the tool itself.
   - A run costs about $1 to $1.50.
   - The verifier passes section 12's mark audit.
   - No run presents an unchecked finding as checked.
@@ -77,7 +79,8 @@ go run ./tools/docscheck [flags] <page>
 
 `<page>` is a path from the repository's root, such as `docs/message-systems.md`. The tool
 normalises it with `path.Clean` (stripping a leading `./`), and rejects an absolute path, a path
-that leaves the root with `..`, or a path inside any excluded folder or file (section 5). The
+that leaves the root with `..`, a path inside any excluded folder or file (section 5), or a path
+that is not a regular file at `--commit` (such as a missing file or a directory). The
 command runs from the root of a clone or of a worktree, and behaves the same in bash and fish.
 The flags come before the page. Go's `flag.FlagSet` (with `flag.ContinueOnError`) stops at the
 first argument that is not a flag, so the tool exits 1 when it gets 0 or more than 1 argument
@@ -87,7 +90,7 @@ after the flags, and names them.
 | --- | --- | --- |
 | `--commit` | `HEAD` | The commit whose page and code the run reads |
 | `--cards` | `platform,actions,security` | The turns after the plain pass, in order: card slugs, `again`, or `none` |
-| `--goal` | none | What the reader wants from the page. Without it, the reader takes the purpose that the page states. |
+| `--goal` | none | What the reader wants from the page. Without it, the resolved goal is `"Use this page for what it says it is for."` |
 | `--out` | `rollproof-work/docs-check` beside the main clone | The folder that receives each run's folder |
 | `--max-usd` | `3` | The run's limit on cost, checked before each turn (section 10) |
 
@@ -104,13 +107,13 @@ repository.
 
 **Committed text only.** The tool resolves `--commit` to a full commit SHA with
 `git rev-parse --verify <commit>^{commit}`. When that resolved commit equals `HEAD`'s commit:
-- If `<page>` is untracked, newly staged, or modified in the index or working tree, the tool
-  exits 1 with `"commit the page first"`.
+- If `<page>` is untracked, newly staged, modified, deleted, or renamed in the index or working
+  tree, the tool exits 1 with `"commit the page first"`.
 - If other tracked files have uncommitted changes, the tool writes a warning line to `stderr`
   and records the dirty-tree note in `findings.md` and `run.json` (keeping `stdout`'s three-line
   layout intact).
 
-When `--commit` resolves to an older commit that is not `HEAD`, working-tree changes do not
+When `--commit` resolves to a commit other than `HEAD`, working-tree changes do not
 affect the snapshot and trigger no warning.
 
 **Exit codes**, after the tool's own scheme:
@@ -118,13 +121,14 @@ affect the snapshot and trigger no warning.
 - **2:** something is not verified, and the first line of `stdout` names it. Covers: any snapshot
   unpack or file-count error (section 5); missing section 15 of
   `docs/specs/2026-11-13-rollproof-design.md` at `--commit` (section 7); any section 9 turn check
-  failure, >50% quote-check failures, or verifier verdict-rule break; stopping at `--max-usd`;
-  or a stop signal (`SIGINT`/`SIGTERM`).
+  failure (including missing or invalid cost), >50% quote-check failures, or verifier verdict-rule
+  break; stopping a stage at `--max-usd`; or a stop signal (`SIGINT`/`SIGTERM`).
 - **1:** a usage or pre-run environment error (no run folder written): 0 or >1 arguments after
-  flags; a bad flag; an invalid `--commit`; a `<page>` that does not exist at the commit, is
-  inside an excluded path, or is uncommitted at `HEAD`; unknown, empty, mixed-`none`, or
-  duplicate `--cards`; a non-finite `--max-usd` or one below turn 1's cap ($1.50); another run
-  holding the lock (section 5); or an unwritable cache or `--out` folder.
+  flags; a bad flag; an invalid `--commit`; a `<page>` that is not a regular file at the commit,
+  is inside an excluded path, or is uncommitted at `HEAD`; unknown, empty, mixed-`none`, or
+  duplicate `--cards`; a non-finite `--max-usd` or one below turn 1's cap ($1.50); `claude`
+  missing from `PATH` or failing `--version`; another run holding the lock (section 5); or an
+  unwritable cache or `--out` folder.
 
 **The interface, designed twice.** A bun script, `bun tools/docs-check/run.ts <page>`, would
 adapt about 2,200 lines of the spike's TypeScript. It lost because this repository's CI runs only
@@ -134,33 +138,39 @@ standard library alone, and it lives in the root module as `package main` under 
 
 ## 4. One run, step by step
 
-1. **Pre-flight and snapshot.** The tool validates flags and `<page>`, resolves `--commit`, takes
-   its exclusive lock, unpacks the commit into a neutral folder (section 5), and reads section 15
-   of `docs/specs/2026-11-13-rollproof-design.md` from `--commit` (section 7). If section 15 is
-   missing or unpacking fails, the tool writes a `not verified` run folder, releases the lock, and
-   exits 2 before starting any session.
+1. **Pre-flight and snapshot.** The tool validates flags and `<page>`, resolves `--commit`, runs
+   `claude --version` to verify `claude` is executable on `PATH` and record its version for
+   `run.json`, takes its exclusive lock, unpacks the commit into a neutral folder (section 5), and
+   reads section 15 of `docs/specs/2026-11-13-rollproof-design.md` from `--commit` (section 7). If
+   section 15 is missing or unpacking fails, the tool writes a `not verified` run folder, releases
+   the lock, and exits 2 before starting any session.
 2. **The reviewer, turn 1: the plain pass.** One Sonnet session reads the page as a reader who is
-   new to rollproof. It walks through the page on paper, toward the goal, and reports every gap
-   (section 6). Immediately after turn 1 finishes, the tool runs checks 0 to 8 (section 9) and the
-   quote check (section 6). If turn 1 fails any check (including >50% of its findings failing the
-   quote check), turns 2 to n and the verifier do not run, the unrun turns are named, and the run
-   exits 2.
+   new to rollproof. It walks through the page on paper, toward the resolved goal, and reports
+   every gap (section 6). Immediately after turn 1 finishes, the tool runs checks 0 to 8
+   (section 9) and the quote check (section 6). If turn 1 fails any check (including >50% of its
+   findings failing the quote check or no known cost), turns 2 to n and the verifier do not run,
+   the unrun turns are named, and the run exits 2.
 3. **The reviewer, turns 2 to n: the cards.** The same session resumes once for each entry of
    `--cards`, in order. Before starting each turn, the tool checks the budget reservation
-   (section 10) and records the transcript's entry count (section 9). The turn's stdin holds the
-   card (for a card turn), the resolved goal, and the canonical IDs of quote-passing findings from
-   earlier passed turns, asking: "Read the page again as this reader. Name the earlier findings
-   that this reader would also raise, by their ids. Report what this reader adds. A turn with
-   nothing to add passes when it gives its reason." Immediately after each turn, the tool runs
-   checks 0 to 8 and the quote check. If a turn fails any check or has no known cost, no further
+   (section 10) and records the transcript's entry count (section 9). If the budget reservation
+   would exceed `--max-usd`, the tool stops starting further reviewer turns, marks the run
+   `not verified` (naming the unrun turns), and proceeds to Step 4 using the reserved verifier
+   budget. Otherwise, the turn's stdin holds the card (for a card turn), the resolved goal, and
+   each earlier quote-passing finding from passed turns as `<id> (<file>:<line>): <claim>`,
+   asking: "Read the page again as this reader. Name the earlier findings that this reader would
+   also raise, by their ids. Report what this reader adds. A turn with nothing to add passes when
+   it gives its reason." Immediately after each turn, the tool runs checks 0 to 8 and the quote
+   check. If a turn fails any check (including >50% quote failures or no known cost), no further
    turns run in the reviewer session; findings from earlier passed turns still go to the verifier,
    and the failed and unrun turns are named.
 4. **The verifier.** If 0 quote-passing findings exist across all passed reviewer turns, the
    verifier is skipped (no verifier session is recorded). Otherwise, a fresh Sonnet session checks
    the quote-passing findings against the snapshot in batches of at most 40 (section 7), without
-   seeing which turn raised each finding. If a verifier batch fails any check or breaks a verdict
-   rule, no further verifier batches run; that batch's findings and all remaining unverified
-   batches go to Group 4 (`Not verified`).
+   seeing which turn raised each finding. Before each verifier batch, the tool checks
+   `spent + 1.00 <= --max-usd` (section 10) and records the transcript's entry count (section 9).
+   If a batch would exceed `--max-usd`, fails any check (including no known cost), or breaks a
+   verdict rule, no further verifier batches run; that batch's findings and all remaining
+   unverified batches go to Group 4 (`Not verified`), and the run exits 2.
 5. **The output.** The tool writes the run's folder, prints the three-line summary to `stdout`
    (section 11), and releases its lock.
 
@@ -186,7 +196,8 @@ The sessions run one after another. Each turn has a time limit of 20 minutes.
   earlier reviews. The pages cite `docs/specs` as their source, so the reviewer is told that these
   folders are left out, and the verifier has a reason for findings about them (section 7).
 - It leaves out `tools/docscheck`, which holds this tool's cards, prompts and test fixtures.
-- It leaves out `AGENTS.md` and `CLAUDE.md`, which an agent could load as its own instructions.
+- It leaves out `AGENTS.md` and `CLAUDE.md` at any depth in the tree, which an agent could load as
+  its own instructions.
 - Passing any `<page>` inside these excluded paths is rejected with exit 1 (section 3).
 - **The unpacking.** The tool reads the archive with Go's `archive/tar`. It skips the PAX global
   header that `git archive` adds (which holds the full commit id). It refuses any non-local path
@@ -209,8 +220,8 @@ claude -p --safe-mode --restricted --tools Read,Grep,Glob --strict-mcp-config
 
 Every turn after the first in a session uses `--resume <session>` in the place of
 `--session-id`. A resumed session keeps its first system prompt. So the system prompt is the same
-on every turn of a session, and everything that belongs to one turn, such as the card, the goal
-and earlier finding IDs, goes in that turn's stdin.
+on every turn of a session, and everything that belongs to one turn, such as the card, the
+resolved goal and earlier findings (`<id> (<file>:<line>): <claim>`), goes in that turn's stdin.
 
 **Process group and teardown.** The tool starts each turn with `exec.CommandContext`, `cmd.Dir`
 set to the snapshot, and `SysProcAttr{Setpgid: true}` so the turn runs in its own process group.
@@ -244,17 +255,17 @@ spike-only fields (`kind`, `what_i_did`, `my_guess`, `situation`, `notice`, `per
 `also_raises`.
 
 **The reply** of each turn is a JSON object with these required top-level fields (validated by
-Check 1, section 9):
-- `walkthrough`: array of `{step: int, action: string, where: string}`. Must be non-empty on
-  turn 1; may be empty `[]` on any later turn (card or `again`).
+Check 1, section 9; all required non-empty strings below are checked after trimming whitespace):
+- `walkthrough`: array of `{step: int, action: string, where: string}` (non-empty `action` and
+  `where`). Must be non-empty on turn 1; may be empty `[]` on any later turn (card or `again`).
 - `outcome`: `"reached the goal on paper"`, `"stopped"` or `"gave up"`.
 - `stopped_at`: string. Must be `""` when `outcome` is `"reached the goal on paper"`, and
   non-empty otherwise.
 - `findings`: array of at most 15 items on turn 1, and at most 8 on a later turn.
 - `also_raises`: array of strings. Must be `[]` on turn 1; on a later turn, unique canonical IDs
   drawn strictly from the earlier-finding IDs given in that turn's stdin.
-- `no_findings_reason`: string. Must be non-empty (after trimming whitespace) when `findings` is
-  empty, and `""` when `findings` is non-empty.
+- `no_findings_reason`: string. Must be non-empty when `findings` is empty, and `""` when
+  `findings` is non-empty.
 
 **A finding** has these required fields:
 - `file` (non-empty string) and `line` (integer `>= 1`);
@@ -291,6 +302,11 @@ exact order immediately after each turn:
    whitespace collapse, and require case-sensitive exact substring containment (so a multi-line
    quote must fit within that 7-line window; else `not-near`).
 
+Once a finding passes the quote rule, the tool normalises its `file` to the clean repo-relative
+slash path inside the snapshot (stripping the snapshot root, any leading `./`, and any
+`:N`/`:A-B` suffix) before storing it, passing it to later turns' stdin or the verifier, or
+writing `findings.md`.
+
 **Too many set aside.** When more than half of a turn's findings fail the quote check
 (`failed * 2 > total`), the turn fails closed (section 9, exit 2). None of that turn's findings
 (not even quote-passing ones) enter `also_raises`, the verifier, or `findings.md`, and no further
@@ -304,9 +320,10 @@ The verifier is a fresh Sonnet session in the same snapshot, under the same comm
 same checks (section 9). If 0 quote-passing findings exist across all passed reviewer turns, the
 verifier is not called.
 
-**Pre-flight limits extraction.** Before turn 1 starts, the tool extracts section 15
-(`## 15. Not in the first release` up to `## 16.`) of `docs/specs/2026-11-13-rollproof-design.md`
-from `--commit`. If that file or heading cannot be found at `--commit`, the run fails closed
+**Pre-flight limits extraction.** Before turn 1 starts, the tool extracts section 15 (from the
+heading `## 15. Not in the first release` up to the next `## ` heading — currently `## 16. Sources`
+— or end of file) of `docs/specs/2026-11-13-rollproof-design.md` from `--commit`. If that file or
+the `## 15. Not in the first release` heading cannot be found at `--commit`, the run fails closed
 (exit 2) before spending any budget.
 
 **Its inputs, for each batch:**
@@ -337,6 +354,9 @@ own words can still reveal a card's setup, section 13).
   the reader's own repository that is not on disk. Its truth is `unverifiable`, and its reason is
   `setup artifact`.
 
+**The reply** of each verifier batch is a JSON object with one required field:
+- `verdicts`: array of verdict objects (one per finding in the batch).
+
 **A verdict** has these required fields:
 - `id` (string);
 - `truth`: `"true"`, `"false"` or `"unverifiable"`;
@@ -355,8 +375,10 @@ own words can still reveal a card's setup, section 13).
   `"unverifiable"`.
 - `truth_evidence` holds at least one place when `truth` is `"true"` or `"false"` (it may be `[]`
   when `truth` is `"unverifiable"`).
-- Each place in `truth_evidence` names a text file inside the snapshot and a line within
-  `1..lineCount(file)`.
+- Each place in `truth_evidence` resolves via section 6 Step 5's text-file rules (rejecting empty
+  paths, `~`, escaping paths, directories, binary files, missing files, and `:N`/`:A-B` suffixes
+  since `line` is a separate integer field) to a regular text file inside the snapshot, normalised
+  to its clean repo-relative slash path, with `1 <= line <= lineCount(file)`.
 - `same_as`, when non-null, names a finding that comes earlier in the verifier's order (so it never
   names itself and never makes a cycle) and shares the same `truth` value (never joining a `false`
   or `unverifiable` finding with a `true` finding).
@@ -406,11 +428,10 @@ then 8 bold-labelled fields (carrying no goal of its own):
 - `**What they push back on:**`
 
 **Goal composition.** Card files hold no `Their goal` field, avoiding any contradiction with
-`--goal`. In each card turn's stdin, the tool gives the resolved goal on its own (either the text
-of `--goal`, or `"Use this page for what it says it is for."` when `--goal` is omitted), followed
-by `"Apply this in the situation on the card below."` On section 12's acceptance runs, `--goal`
-supplies the shared system-and-goal brief and the card supplies the reader's constraints, CI,
-registry and container engine.
+`--goal`. In each card turn's stdin, the tool gives the resolved goal on its own (section 3),
+followed by `"Apply this in the situation on the card below."` On section 12's acceptance runs,
+`--goal` supplies the shared system-and-goal brief and the card supplies the reader's constraints,
+CI, registry and container engine.
 
 **The rules.**
 - Line 1 of every card file is the exact notice line (from the spike's `NOTICE.card`):
@@ -449,7 +470,8 @@ to read fails. No check passes on an empty or missing record.
    under `~/.claude/projects/*/`, requires `len(entries) > prevCount`, and defines
    `turnEntries = entries[prevCount:]`. On turn 1, `turnEntries` starts at index `0`, so any
    session-init attachments written before stdin are inspected. The stream's `init` and `result`
-   events must carry the launch's `session_id`; `init.cwd` must equal the snapshot root;
+   events must carry the launch's `session_id`; `init.cwd` (canonicalised with
+   `filepath.EvalSymlinks`) must equal the canonicalised snapshot root;
    `turnEntries` must contain a non-`tool_result` `user` entry (or `queue-operation` `enqueue`
    entry) whose trimmed text equals this turn's stdin (so repeated identical stdin on
    `--cards again,again,again` cannot match an earlier turn); every `tool_use` id in the stream's
@@ -474,21 +496,33 @@ to read fails. No check passes on an empty or missing record.
 3. **Allowed tools.** Every tool in `init.tools` and every `tool_use` call in `turnEntries` is
    `Read`, `Grep`, `Glob` or `StructuredOutput`.
 4. **Paths inside the snapshot.** For every `tool_use` call in `turnEntries`:
-   - `Read` checks `input.file_path`;
-   - `Grep` checks `input.path` (defaulting to the snapshot root when omitted);
-   - `Glob` checks `input.path` (defaulting to the snapshot root when omitted) and also checks
-     `input.pattern` whenever it begins with `~`, begins with `/`, or contains a `..` path
-     segment.
+   - `Read` checks `input.file_path` (required non-empty string);
+   - `Grep` checks `input.path` (defaulting to the snapshot root when omitted; non-empty string when
+     present);
+   - `Glob` checks `input.path` (defaulting to the snapshot root when omitted; non-empty string when
+     present) and also checks `input.pattern` (required non-empty string) whenever it begins with
+     `~`, begins with `/`, or contains a `..` path segment.
 
-   Every checked path is canonicalised (`filepath.EvalSymlinks`) against the snapshot root; any
-   missing/non-string path, `~` prefix, or path resolving outside the snapshot fails Check 4
-   unless the call's matching `user` `tool_result` entry records
-   `permissionDecision.decision == "reject"` (in which case the refusal and its `reasonCode` are
-   recorded and reported, and do not fail the turn). A call with no result reads as not refused.
+   Because section 5 forbids symlinks inside the snapshot while parent directories of the cache
+   folder may be symlinked, the tool checks containment without failing on nonexistent in-snapshot
+   paths (such as broken doc links or links to excluded `docs/specs`) or in-snapshot `Glob`
+   wildcards:
+   - Reject any missing/non-string/empty checked path, any `~` prefix, and any `Glob`
+     `input.pattern` with a `..` segment after a wildcard (`*`, `?`, `[`).
+   - Join a relative path to the snapshot root (or, for a relative `Glob` `input.pattern`, to its
+     checked `input.path`), clean with `filepath.Clean`, walk up to the longest existing ancestor,
+     canonicalise that ancestor with `filepath.EvalSymlinks`, re-attach any remaining suffix, and
+     verify the result equals or lies inside the canonicalised snapshot root (via `filepath.Rel`).
+   - Any violation fails Check 4 unless the call's matching `user` `tool_result` entry records
+     `permissionDecision.decision == "reject"` (in which case the refusal and its `reasonCode` are
+     recorded in `sessions/<turn>/checks` and `run.json`, summarised in `findings.md`'s header,
+     and do not fail the turn). A call with no result reads as not refused.
 5. **Login, not API key.** The stream's `init` event says `apiKeySource: "none"`, so the turn ran
    on the maintainer's login and not on an API key.
-6. **Normal completion.** The turn ended normally (`result.subtype == "success"` and
-   `result.is_error == false`), not on its budget cap, its time limit or an error.
+6. **Normal completion and known cost.** The turn ended normally (`result.subtype == "success"` and
+   `result.is_error == false`), not on its budget cap, its time limit or an error, and reported a
+   known valid `total_cost_usd` (present, finite, `>= 0`, and on a resumed turn `>=` the session's
+   previous `total_cost_usd`; section 10).
 7. **No email in reply.** The reply holds neither the account's email address nor the redaction
    marker `<account-email>` (case-insensitive across all string values).
 8. **Allowed context attachments.** For every entry in `turnEntries` with `type == "attachment"`,
@@ -520,17 +554,20 @@ because the tool writes the notice itself, and so does its handle check (section
 failure:
 - **Pre-flight unpack/file-count error or missing section 15 at `--commit`:** no LLM turn runs,
   and the run is not verified.
-- **Turn 1 fails** (any of checks 0 to 8, or >50% of quotes set aside): turns `2..n` and the
-  verifier do not run; nothing goes to `findings.md` groups 1–3; unrun turns are named.
+- **Turn 1 fails** (any of checks 0 to 8, >50% of quotes set aside, or no known cost): turns
+  `2..n` and the verifier do not run; turn 1's findings are omitted from all groups of
+  `findings.md`; unrun turns are named.
 - **A later reviewer turn fails** (any of checks 0 to 8, >50% of quotes set aside, or no known
   cost): no further turns run in the reviewer session; findings of earlier passed turns go on to
   the verifier; the failed turn's findings and `also_raises` are excluded from the verifier and
   from `findings.md`; the failed and unrun turns are named.
-- **A verifier batch fails or breaks a rule** (or has no known cost): no further verifier batches
-  run; that batch's and all remaining unverified batches' findings go to Group 4 (`Not verified`),
-  and never to Groups 1–3.
-- **The cost limit stops the run:** the turns that did not run are named, and any passed-turn
-  findings whose verifier batch did not run go to Group 4 (`Not verified`).
+- **A verifier batch fails or breaks a rule** (any of checks 0 to 8, verdict-rule break, or no
+  known cost): no further verifier batches run; that batch's and all remaining unverified batches'
+  findings go to Group 4 (`Not verified`), and never to Groups 1–3.
+- **The cost limit stops a stage:** hitting the card-turn reservation stops further reviewer turns
+  while still running the verifier on findings from earlier passed turns; hitting `--max-usd`
+  before a verifier batch stops further verifier batches and puts unverified findings in Group 4
+  (`Not verified`). In both cases, unrun turns or batches are named and the run exits 2.
 - **Ctrl-C or `SIGTERM`:** the tool stops the active turn's process group, charges that turn its
   whole cap, writes the run's folder as `not verified` (placing any unverified findings from
   earlier passed turns in Group 4), and releases its lock.
@@ -554,8 +591,8 @@ failure:
 - **Budget check before each turn (with verifier reservation):**
   - Before turn 1: `1.50 <= --max-usd` (already enforced by flag validation).
   - Before a card or `again` turn: `spent + 0.75 + 1.00 <= --max-usd`. Reserving one verifier
-    batch cap ($1.00) keeps card turns from spending over $2.00 on a default `--max-usd 3` run
-    and starving verification.
+    batch cap ($1.00) keeps turn 1 and card turns combined from exceeding $2.00 on a default
+    `--max-usd 3` run, preserving room for verification.
   - Before each verifier batch: `spent + 1.00 <= --max-usd`.
   If a check would pass `--max-usd`, the tool stops starting further turns of that stage and marks
   the run not verified (exit 2).
@@ -587,40 +624,53 @@ The run folder holds:
 - **`findings.md`,** the one file to read. It opens with the exact notice line:
   `Every persona in this check is fictional, and all of its feedback is synthetic. No real person or real company is described.`
   Then the status line (`verified`, or `not verified` with what failed, plus any dirty-tree note),
-  then the per-group counts (after `same_as` merging), total cost, and the model and effort read
-  back for each turn (or per session when uniform, calling out mismatches or missing entries on
-  failed turns). Then come five groups:
-  1. **Act on these:** the `true`, `useful` findings (after `same_as` merging). Ranked by
-     `severity` (`blocker > risky guess > friction > polish`), then by how many distinct turns
-     raised the item (descending), then deterministically by `file`, `line`, earliest turn, and
-     canonical ID. A turn counts at most once per merged item (set union of turns that reported a
-     member, named a member in `also_raises`, or reported a finding joined via `same_as`). Each
-     item shows:
+  then the per-group counts (after `same_as` merging), total cost, any Check 4 tool refusals
+  (`reasonCode`s, when non-zero), and the model and effort read back for each turn (or per session
+  when uniform, calling out mismatches or missing entries on failed turns). Then come five groups:
+  1. **Act on these:** the `true`, `useful` findings (after `same_as` merging). Ranked by the best
+     member's `severity` (`blocker > risky guess > friction > polish`), then by how many distinct
+     turns raised the item (descending), then deterministically by the best member's `file`,
+     `line`, turn number, and numeric canonical ID (`f1 < f2 < ... < f10`). A turn counts at most
+     once per merged item (set union of turns that reported a member, named a member in
+     `also_raises`, or reported a finding joined via `same_as`). Each item shows:
      - the cited `file` and `line`, `severity`, `quote` and `claim`;
      - the reader's `ask`;
-     - the verifier's `truth_evidence` (deduplicated across merged members);
+     - the verifier's `truth_evidence` (deduplicated across merged members, sorted by `file`,
+       `line`);
      - the turns that raised it, as `<turn>:<lens>` (e.g. `1:plain`, `2:again`, `3:again`).
-  2. **True, but not useful,** with `not_useful_reason`.
-  3. **False, unverifiable, or a setup artifact,** with `not_useful_reason` and the verifier's
-     `truth_evidence` (when present), ranked by `severity` then `file`, `line`, earliest turn, and
-     canonical ID. These show what the verifier took out.
+  2. **True, but not useful:** shows the same fields as Group 1 plus the best member's
+     `not_useful_reason`, ranked by the best member's `severity`, then `file`, `line`, turn number,
+     and numeric canonical ID.
+  3. **False, unverifiable, or a setup artifact:** shows `file`, `line`, `severity`, `quote`,
+     `claim`, the best member's `not_useful_reason`, deduplicated `truth_evidence` (when present,
+     sorted by `file`, `line`), and the `<turn>:<lens>` list, ranked by the best member's
+     `severity`, then `file`, `line`, turn number, and numeric canonical ID. These show what the
+     verifier took out.
   4. **Not verified:** findings from passed reviewer turns that were not verified — whether a
      verifier batch failed or broke a rule, `--max-usd` stopped before/during verification, or a
-     stop signal intervened — tagged with the reason.
-  5. **Quote not found:** findings set aside by section 6's quote or path check on passed turns.
+     stop signal intervened — showing `file`, `line`, `severity`, `quote`, `claim`, `ask`, the
+     turns that raised it (`<turn>:<lens>`, including any passed turn naming it in `also_raises`),
+     and the unverified reason, ranked by `severity`, then `file`, `line`, turn number, and numeric
+     canonical ID.
+  5. **Quote not found:** findings set aside by section 6's quote or path check on passed turns,
+     showing raw `file`, `line`, `severity`, `quote`, `claim`, `<turn>:<lens>`, and section 6's
+     failure code (`no-text`, `too-short`, `no-file`, `not-near`), ordered by turn number then
+     original index within that turn.
 
-  Findings from a failed reviewer turn (Check 0–8 or >50% quote failures) are omitted from
-  `findings.md` (keeping raw redacted artifacts in `sessions/` and `run.json`, and naming the
-  failed turn in the status line).
+  Findings from a failed reviewer turn (any of checks 0 to 8, >50% quote failures, or no known
+  cost) are omitted from all five groups of `findings.md` (keeping raw redacted artifacts in
+  `sessions/` and `run.json`, and naming the failed turn in the status line).
 
   **`same_as` grouping and best member.** Findings from failed verifier batches are never merged.
   For verified findings joined by `same_as`, the group goes where its best member goes, picking
   the best member deterministically: `Group 1 > Group 2 > Group 3`, then highest `severity`, then
-  earliest turn, then lowest canonical ID. The merged entry displays that best member's `file`,
-  `line`, `quote`, `claim`, `ask` and `severity`.
-- **`run.json`:** the same data, for a program to read. It adds the CLI's version, the flags, the
-  resolved commit, the dirty-tree flag, the turn order, the verifier's PRNG seed, ID mapping, and
-  each turn's cost.
+  earliest turn, then lowest numeric canonical ID (`f2 < f10`). The merged entry displays that
+  best member's `file`, `line`, `quote`, `claim`, `ask`, `severity` and (for Groups 2 and 3)
+  `not_useful_reason`.
+- **`run.json`:** the same data, for a program to read. It adds the CLI's version (from
+  `claude --version` in pre-flight), the flags, the resolved commit, the dirty-tree flag, the turn
+  order, the verifier's PRNG seed, ID mapping, any Check 4 tool refusals (`reasonCode`s), and each
+  turn's cost.
 - **`sessions/`:** one folder per attempted turn, named `reviewer-<n>-<lens>/` and
   `verifier-<n>/`, holding:
   - its command line and stdin;
@@ -629,12 +679,13 @@ The run folder holds:
     producing them).
   Every file written under the run folder has account emails redacted (section 9).
 
-**The terminal.** `stdout` always prints three lines:
+**The terminal.** On exit 0 and exit 2, `stdout` prints three lines:
 1. the status (`verified`, or `not verified: <failure>` on exit 2);
 2. the per-group counts and the total cost;
 3. the path of `findings.md`.
 
-Any dirty-tracked-files warning goes to `stderr` so line 1 of `stdout` always holds the status.
+Exit 1 writes its error to `stderr` and writes no run folder. Any dirty-tracked-files warning on
+exit 0 or exit 2 also goes to `stderr` so line 1 of `stdout` always holds the status.
 
 Nothing is written inside the repository by default. There is no marking step: the maintainer acts
 on `findings.md` directly.
@@ -643,52 +694,61 @@ on `findings.md` directly.
 
 **The Go tests,** which the floor runs on every pull request:
 - **CLI & pre-flight:** 0 or >1 args after flags, bad flags, `<page>` normalisation (`./`, `..`,
-  absolute), excluded `<page>` (exit 1), uncommitted `<page>` (exit 1), dirty tracked files
-  (`stderr` warning on `HEAD`, silent on older `--commit`), `--git-common-dir` absolute path and
-  bare repo resolution, `--cards` grammar (empty, mixed `none`, duplicate card slugs, repeated
-  `again`), `--max-usd` (`NaN`, `+Inf`, `< 1.50`), missing section 15 at `--commit` (exit 2
-  before Turn 1), and 0-finding run skipping the verifier.
-- **The snapshot:** exclusions (including `tools/docscheck`), PAX global header skipped, refused
-  non-local paths and links/devices (while accepting `a..b.md`), file count, and `flock`
-  contention without unlink races.
+  absolute), directory `<page>` (exit 1), excluded `<page>` (exit 1), uncommitted `<page>`
+  including deleted/renamed (exit 1), dirty tracked files (`stderr` warning on `HEAD`, silent on
+  non-`HEAD` `--commit`), `--git-common-dir` absolute path and bare repo resolution, `--cards`
+  grammar (empty, mixed `none`, duplicate card slugs, repeated `again`), `--max-usd` (`NaN`,
+  `+Inf`, `< 1.50`), missing `claude` on `PATH` (exit 1), missing section 15 at `--commit`
+  (exit 2 before Turn 1), and 0-finding run skipping the verifier.
+- **The snapshot:** exclusions (including `tools/docscheck` and `AGENTS.md`/`CLAUDE.md` at any
+  depth), PAX global header skipped, refused non-local paths and links/devices (while accepting
+  `a..b.md`), file count, and `flock` contention without unlink races.
 - **The cards:** `//go:embed` loading, opening notice line, heading and 8 fields, and the
   name-like-words check failing on an unlisted name and passing on the allowed list.
 - **The quote rule:** the spike's cases (`copy.test.ts`), Read `N\t` and `N→` prefixes, `:line`
-  suffix mismatch, out-of-range `line`, symlinked snapshot parent directory, directory/binary/`~`/
-  escaping citations, and >50% quote failures failing the turn closed and stopping later turns.
+  suffix mismatch, out-of-range `line`, symlinked snapshot parent directory, post-check `file`
+  normalisation to repo-relative form, directory/binary/`~`/escaping citations, and >50% quote
+  failures failing the turn closed and stopping later turns.
 - **Streams & transcripts:** reading lines of 2 MB with no scanner limit; small synthetic fixtures
   in the shape of the spike's sessions holding no real email.
 - **Every check (0 to 8), pass and fail:**
-  - Check 0: missing transcript, `>1` transcripts, pre-stdin attachment caught on turn 1,
-    identical stdin on `--cards again,again,again` sliced by `entries[prevCount:]`, missing
-    non-`<synthetic>` `assistant` or `api-request` entry.
+  - Check 0: missing transcript, `>1` transcripts, symlinked cache parent directory for `init.cwd`,
+    pre-stdin attachment caught on turn 1, identical stdin on `--cards again,again,again` sliced
+    by `entries[prevCount:]`, missing non-`<synthetic>` `assistant` or `api-request` entry.
   - Check 1: unknown field, wrong-case key, duplicate key, `null` `structured_output`, missing
-    required scalar/bool (`useful`, `line`, `same_as`), invalid `also_raises` / `stopped_at` /
-    `no_findings_reason` / findings cap.
+    required scalar/bool (`useful`, `line`, `same_as`), whitespace-only required strings, invalid
+    `also_raises` / `stopped_at` / `no_findings_reason` / findings cap, and verifier `verdicts`
+    wrapper validation.
   - Check 2: `assistant` and `api-request` model/effort mismatch, `<synthetic>`-only vacuous-pass
     rejected.
-  - Check 3 & 4: disallowed tool, `Grep`/`Glob` omitted `path`, escaping `Glob` pattern, outside
-    `Read`, and `--restricted` (`permissionDecision.decision == "reject"`) recorded and allowed.
-  - Check 5 & 6: non-`"none"` `apiKeySource`, error/cap/timeout exit.
+  - Check 3 & 4: disallowed tool, `Grep`/`Glob` omitted `path`, in-snapshot missing-file `Read`
+    (broken link or `docs/specs`) passing, in-snapshot wildcard `Glob` passing, escaping `Glob`
+    pattern (including `**/../*` and `../../etc/*`) failing, outside `Read`, and `--restricted`
+    (`permissionDecision.decision == "reject"`) recorded and allowed.
+  - Check 5 & 6: non-`"none"` `apiKeySource`, error/cap/timeout exit, and missing/non-finite/
+    negative/decreasing `total_cost_usd` failing Turn 1, later reviewer turns, and verifier
+    batches closed.
   - Check 7 & redaction: synthetic email redacted case-insensitively and JSON-escaped across every
     written file (`findings.md`, `run.json`, `sessions/*`); `--resume` reading turn 1's
     `session_context`; mismatch or missing source failing Check 7 while still redacting any email
     found in either source.
   - Check 8: all 10 allowed attachment types pass; an unlisted type fails closed and keeps that
     turn's findings out of `findings.md`.
-- **Money & signals:** `$1.00` verifier reservation before card turns, missing/negative/decreasing
-  `total_cost_usd` charged full cap and halting session resume, and `SIGINT`/`SIGTERM` process
-  group teardown.
+- **Money & signals:** `$1.00` verifier reservation before card turns (halting card turns while
+  still verifying earlier passed turns), pre-batch verifier budget stop (remaining findings to
+  Group 4), missing/negative/decreasing `total_cost_usd` charged full cap and halting session
+  resume, and `SIGINT`/`SIGTERM` process-group teardown.
 - **Verifier & output:** bidirectional verdict rules including non-empty `truth_evidence` for
-  `true`/`false`, `same_as` matching-truth rule, multi-batch `>40` findings via `--resume`, batch
-  failure stopping later batches (putting remaining findings in Group 4), `same_as` best-member
-  ranking, `also_raises` turn deduplication, `<turn>:<lens>` labels, 3-line `stdout`, and exit
+  `true`/`false` and text-file path validation, `same_as` matching-truth rule, multi-batch `>40`
+  findings via `--resume`, batch failure stopping later batches (putting remaining findings in
+  Group 4), `same_as` best-member ranking and numeric canonical ID order (`f2 < f10`),
+  `also_raises` turn deduplication, `<turn>:<lens>` labels, 3-line `stdout` on exit 0/2, and exit
   codes.
 - **One whole run against a fake `claude`.** `TestMain` intercepts a sentinel env var before
-  `m.Run()` so `claude` flags do not trip Go's test flag parser or coverage profile, running the
-  test binary itself as `claude` from a temp folder first on `PATH`. The test sets `PATH`, `HOME`
-  and `XDG_CACHE_HOME` with `t.Setenv` and calls the run entry function in-process (keeping
-  `main()` tiny so the floor's `crap` check counts full coverage).
+  `m.Run()` so `claude` flags (including `--version`) do not trip Go's test flag parser or
+  coverage profile, running the test binary itself as `claude` from a temp folder first on `PATH`.
+  The test sets `PATH`, `HOME` and `XDG_CACHE_HOME` with `t.Setenv` and calls the run entry
+  function in-process (keeping `main()` tiny so the floor's `crap` check counts full coverage).
 
 The tests that need a git repository make their own, because CI clones with a depth of 1. No test
 calls the real `claude`.
@@ -733,9 +793,10 @@ spike's `key.json`):
 
 **The scoring.** The AI session scores each run on `c6b95b9` against `K1`–`K10` above, and lists
 each match for the maintainer to check. A gap counts as found when a finding in Group 1
-(`Act on these`) matches it, and recall across all findings is reported beside it. Within each
-run, it scores turn 1 alone and all turns together. Each run's turn 1 is a sample of
-`--cards none`.
+(`Act on these`) matches it, and recall across all verified findings (Groups 1–3) is reported
+beside it. Within each run, it scores turn 1 alone (using turn 1's own unmerged verdicts, so a
+later turn joining a turn-1 Group-2 finding via `same_as` cannot inflate turn-1 recall) and all
+turns together. Each run's turn 1 is a sample of `--cards none`.
 
 **The verifier's marks.** Over the four runs on `c6b95b9`, the AI session audits against the
 snapshot source:
@@ -743,7 +804,8 @@ snapshot source:
 - every `unverifiable` (including `setup artifact`) mark;
 - up to 10 distinct `true, useful` marks chosen at random (all if fewer than 10, deduplicated
   across runs, checking both `truth` and `useful`);
-- up to 5 distinct `true, not useful` marks chosen at random (all if fewer than 5).
+- up to 5 distinct `true, not useful` marks chosen at random (all if fewer than 5, deduplicated
+  across runs, checking both `truth` and `useful`).
 
 The AI session lists every audited verdict with its source citation for the maintainer to verify.
 The verifier passes when at most 1 of the audited `false` + `unverifiable` marks and at most 1 of
@@ -754,22 +816,27 @@ the maintainer.
 - **Added beyond turn 1** (for a run): the count of distinct `same_as` clusters in Group 1
   (`Act on these`) that were not raised by turn 1 (neither reported by turn 1 nor joined to a
   turn-1 finding via `same_as`).
-- **False-finding share** (pooled): `false / (true + false + unverifiable)` over verified findings
-  from the turns in question (excluding `Quote not found` and `Not verified`). If the denominator
-  is `0` (`0/0`), the false-share check passes.
+- **False-finding share** (pooled): `false / (true + false + unverifiable)` over individual
+  (unmerged) verified findings from the turns in question (excluding `Quote not found` and
+  `Not verified`), so each finding belongs to one turn. If the denominator is `0` (`0/0`), the
+  false-share check passes.
+- **Turn-1 baseline:** the pooled false-finding share across turn 1 of all 4 runs on `c6b95b9`.
+- **Qualifying later turns** (evaluated separately for the 3 runs' card turns and for the 1
+  `again` run's later turns):
+  1. average at least `1.0` added true, useful cluster beyond turn 1; and
+  2. pooled false-finding share is at most the 4-run turn-1 baseline plus 10 percentage points.
 
-The default cards stay when, over the 3 runs with cards:
-- the card turns average at least `1.0` added true, useful cluster beyond turn 1;
-- the card turns' pooled false-finding share is at most the 3 runs' turn-1 pooled false-finding
-  share plus 10 percentage points;
-- the card turns average more added true, useful clusters than the `again` run's later turns.
+The default `--cards` value is chosen by these exhaustive cases:
+- **Both cards and `again` qualify:** default cards stay when cards average strictly more added
+  true, useful clusters than `again` (`card_avg > again_added`); otherwise (tie or `again`
+  higher), the default becomes `again,again,again`.
+- **Cards qualify and `again` does not:** default cards stay (an `again` run that fails either
+  quality bar is disqualified as a challenger).
+- **Cards do not qualify and `again` qualifies:** the default becomes `again,again,again`.
+- **Neither qualifies:** the default becomes `none`.
 
-If the cards fail the first or second test, the default becomes `none`. If they pass those two but
-fail the third, and the `again` run's later turns pass the first two (comparing `again`'s pooled
-false-finding share against the 4-run turn-1 pooled baseline), the default becomes
-`again,again,again`. Because one `again` run (and any small total of card-turn findings, e.g.
-`< 5` across the 3 runs) is a small sample, the maintainer reads the raw counts before the default
-changes.
+Because one `again` run (and any small total of card-turn findings, e.g. `< 5` across the 3 runs)
+is a small sample, the maintainer reads the raw counts before the default changes.
 
 **The yardsticks,** for context and not for the rule: the spike's plain Haiku arm found 8 of 10
 over 6 runs, 5.33 for one run, at 5% false. Its one Sonnet run found 6 of 10. Other judges scored
