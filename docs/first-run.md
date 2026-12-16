@@ -22,7 +22,7 @@ It is also written from the README at commit `cfd7e76`. Where the page and the d
 
 To make the first run below you need:
 
-- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`). The module names `go1.27.4` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-11-29).
+- **Go 1.27**, to build the tool from its source, since nothing is released (`go.mod`). The module names `go1.27.5` as its toolchain; the Go command takes it by itself when the machine has an older 1.27 (Run, 2026-12-13).
 - **A container engine**, Docker or nerdctl. The design calls Docker the supported engine, and nerdctl expected to work and not promised (design, section 9).
 
   The status in the README says where each has run, and that Podman is not promised. On a machine with Podman alone, the tool finds Podman.
