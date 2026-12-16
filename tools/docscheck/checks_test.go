@@ -1042,7 +1042,7 @@ func TestVerifyTurn_Check7(t *testing.T) {
 func TestVerifyTurn_Check8(t *testing.T) {
 	t.Parallel()
 
-	t.Run("all 10 allowed attachment types pass", func(t *testing.T) {
+	t.Run("all 11 allowed attachment types pass", func(t *testing.T) {
 		t.Parallel()
 		f := makePassingTurnFixture(t)
 		f.rec.Attachments = []string{
@@ -1055,11 +1055,12 @@ func TestVerifyTurn_Check8(t *testing.T) {
 			"session_context",
 			"silent_turn_reminder",
 			"structured_output",
+			"thinking_drop",
 			"total_tokens_reminder",
 		}
 		got := VerifyTurn(f.rec, nil, f.exp, f.email)
 		if !got.Passed {
-			t.Fatalf("VerifyTurn() failed when all 10 allowed attachments present: %+v", got.Checks)
+			t.Fatalf("VerifyTurn() failed when all 11 allowed attachments present: %+v", got.Checks)
 		}
 	})
 

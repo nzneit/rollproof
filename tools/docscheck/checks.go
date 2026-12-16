@@ -569,6 +569,7 @@ func isAllowedAttachmentType(attType string) bool {
 		"session_context",
 		"silent_turn_reminder",
 		"structured_output",
+		"thinking_drop",
 		"total_tokens_reminder":
 		return true
 	default:
