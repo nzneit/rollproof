@@ -235,7 +235,7 @@ func (x exit) beforeStart() verdict.Condition {
 // sentence that note gives for its image, when note is not nil and gives one.
 func podStateText(pod *corev1.Pod, note func(string) string) string {
 	if pod == nil {
-		return "the pod is " + string(corev1.PodUnknown)
+		return "the pod is Unknown"
 	}
 	var s strings.Builder
 	s.WriteString("the pod is " + string(pod.Status.Phase))
