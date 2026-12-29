@@ -29,7 +29,8 @@ updates:
     ignore:
       # The modules pin a pre-release of protobuf, so Dependabot also offers
       # release candidates. This range holds the candidates of 1.37.0 and not
-      # 1.37.0 itself.
+      # 1.37.0 itself. Once the modules pin a release, Dependabot offers no
+      # candidates.
       - dependency-name: "google.golang.org/protobuf"
         versions:
           - ">= 1.37.0-rc.1, < 1.37.0"
