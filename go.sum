@@ -89,8 +89,8 @@ github.com/monochromegane/go-gitignore v0.0.0-20200626010858-205db1a8cc00 h1:n6/
 github.com/monochromegane/go-gitignore v0.0.0-20200626010858-205db1a8cc00/go.mod h1:Pm3mSP3c5uWn86xMLZ5Sa7JB9GsEZySvHYXCTK4E9q4=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
-github.com/nzneit/gofloor v0.2.0 h1:d25ox5SgtclvKMTM3jWwPzMNTMOGbwsnJyZYrRLgK90=
-github.com/nzneit/gofloor v0.2.0/go.mod h1:D08+Ldby3H4aDwZD9Afl9drrJzWQ/uGsLi1Qc6DpxCk=
+github.com/nzneit/gofloor v0.3.0 h1:c+aJccuxDPl84tQeKKhMv/uVcGE165JORSK7JxOoHz0=
+github.com/nzneit/gofloor v0.3.0/go.mod h1:xmfGTNHEAOqAFHGZgTfizRfDFHOOeTpNN5Zn/GH+Ib4=
 github.com/onsi/ginkgo/v2 v2.33.0 h1:C8gBA6Uc2ZEubiV+SXiu5tZnMTwEmXHgkJwGozKtZf8=
 github.com/onsi/ginkgo/v2 v2.33.0/go.mod h1:+aXOY+vzZ5mu2iI2HpTZUPmM//oQfsNFX6gU9kNcA44=
 github.com/onsi/gomega v1.44.0 h1:eAiGl3Pw5jz5GQdDff0BcxYpAX1JxW8xD7mFUuwNfZQ=
